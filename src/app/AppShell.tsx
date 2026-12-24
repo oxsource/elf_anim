@@ -3,6 +3,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, GitBranch, TerminalSquare } from 'lucide-react';
 import clsx from 'clsx';
 import { chapters, milestoneLabels } from './chapters';
+import { useVisitedChapters } from './progress';
 
 function skipToMain() {
   const main = document.getElementById('main');
@@ -17,6 +18,7 @@ export function AppShell() {
   const navRef = useRef<HTMLElement>(null);
   const activeId = location.pathname.match(/\/ch\/(\d+)/)?.[1];
   const activeChapter = chapters.find((chapter) => chapter.id === activeId);
+  const visited = useVisitedChapters(activeId);
 
   // When the active chapter changes (including via Home links), keep its mobile chip visible.
   const scrollActiveChipIntoView = (event: FocusEvent<HTMLElement>) => {
@@ -59,9 +61,9 @@ export function AppShell() {
               <GitBranch className="h-3.5 w-3.5 text-code" aria-hidden="true" />
               Linux x86-64 · ELF64
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-data/30 bg-data/10 px-3 py-1 font-mono text-[11px] text-data">
-              <span className="h-1.5 w-1.5 rounded-full bg-data" aria-hidden="true" />
-              M0 · 工程底座
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rodata/35 bg-rodata/10 px-3 py-1 font-mono text-[11px] text-rodata">
+              <span className="h-1.5 w-1.5 rounded-full bg-rodata" aria-hidden="true" />
+              M1 · 文件视角
             </span>
           </div>
         </div>
@@ -116,7 +118,21 @@ export function AppShell() {
               ))}
             </ol>
           </nav>
-          <div className="border-t border-line/70 px-5 py-4">
+          <div className="space-y-3 border-t border-line/70 px-5 py-4">
+            <div>
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-wider text-muted">
+                <span>探索进度</span>
+                <span className="text-code">
+                  {visited.length} / {chapters.length}
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-code to-rodata transition-all"
+                  style={{ width: `${(visited.length / chapters.length) * 100}%` }}
+                />
+              </div>
+            </div>
             <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
               <TerminalSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-data" aria-hidden="true" />
               <span>
@@ -179,7 +195,7 @@ export function AppShell() {
 
           <footer className="border-t border-line/60 px-4 py-6 text-[11px] leading-5 text-muted sm:px-6 lg:px-10">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>ELF 漫游指南 · 方案 v0.3 · M0 工程底座</span>
+              <span>ELF 漫游指南 · 方案 v0.6 · M1 文件视角</span>
               <span className="font-mono">System V ELF gABI 4.1 · x86-64 psABI · Linux / glibc</span>
             </div>
           </footer>

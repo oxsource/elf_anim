@@ -4,18 +4,21 @@
 
 ## 当前状态
 
-**M0 已完成（2026-12-24）**，下一步进入 **M1 文件视角**：
+**M1 文件视角已完成（2026-12-24）**，下一步进入 **M2 生成、静态链接与链接脚本**：
 
-- Linux 验证环境：Colima v0.10.3（`vz`）+ Ubuntu 24.04.5 容器，GCC 13.3.0 / GNU ld 2.42 / glibc 2.39；
-- 6 个真实示例家族、26 个产物（21 个 ELF）、14 个源文件，全部由固定容器构建并写入 [`public/samples/manifest.json`](public/samples/manifest.json)；
-- 容器内 `verify.mjs`：310 项检查通过，10 个可运行产物的退出码/stdout 复现，连续两次重建字节一致；
-- 前端解析器已通过 23 个真实 ELF golden 测试（21 个文件的 header / program headers / section headers 对照 `readelf`）；
-- 工程壳：首页课程地图 + 11 个章节占位页 + 暗色实验室设计令牌；`lint` / `typecheck` / `test`（42 个测试）/ `build` 全部通过；
-- CI：`frontend`（lint/typecheck/test/build）与 `samples`（容器重建 + 校验 + 可复现性 diff）。
+- **M1 可交互章节**（`npm run dev` 后打开 <http://127.0.0.1:5173/>）：
+  - **序章**：一行 C 到退出的 8 站旅程地图、五种读者视角矩阵、六组真实样本卡片与本地学习进度；
+  - **第 1 章 ELF 头**：真实 `hello_pie` / `hello_nopie` / `hello.o`；64 字节十六进制 + ASCII 字节显微镜、20 个字段卡片、二进制位与大小端解码同步高亮；方向键/Home/End/Enter 键盘操作；`e_entry` 定位到 `PT_LOAD` / `.text` / 文件偏移；三步小端权重演示；两道小挑战；与 GNU `readelf -h` 原文逐字段对照；
+  - **第 2 章 节、段与符号**：可打开清单中全部 21 个真实 ELF；文件地图（1×/2×/4× 缩放、分类筛选、对齐空隙、PT_LOAD 叠层与 `memsz > filesz` 内存尾部）；视角透镜在文件偏移 / Section / Segment / Dynamic 四个视图间联动同一选中对象；`.bss` 文件 vs 内存教学滑杆（明确标注教学模拟）；符号表搜索/筛选、悬停仅高亮 `st_name` 字符串字节与定义节、UND 符号虚线追踪重定位；重定位表 `r_offset` / `r_info` / `r_addend` 拆解；
+- **解析器**（`src/core/elf`）：ELF32/64、大小端、程序头/节头（含扩展编号）、字符串表、`.symtab`/`.dynsym` 与 `SHT_SYMTAB_SHNDX`、`RELA/REL`、`.dynamic`、notes、GNU 符号版本表；统一入口 `parseElf()` 返回结构化错误不抛异常；
+- **真实样本与 golden**：6 个示例家族、26 个产物（21 个 ELF）、14 个源文件由固定 Ubuntu 24.04 容器构建；manifest 约 856 KB，`facts` 现覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions；前端 23 个 golden 测试将 21 个真实 ELF 的全部已解析字段与 GNU readelf 输出逐项对照；
+- **容器验证**：`verify.mjs` 310 项检查通过，10 个可运行产物的退出码/stdout 复现，连续两次重建字节一致；
+- **质量**：`lint` / `typecheck` / `test`（11 个文件、64 个测试）/ `build` 全部通过；生产 JS 约 158 KB gzip、CSS 约 7.9 KB gzip；减少动效由全局 CSS 媒体查询与 Framer Motion `useReducedMotion` 处理；
+- **CI**：`frontend`（lint/typecheck/test/build）与 `samples`（容器重建 + 校验 + 可复现性 diff）。
 
 ## 文档
 
-- 实现计划、章节设计、实测记录与路线图：[`docs/PLAN.md`](docs/PLAN.md)（v0.5）
+- 实现计划、章节设计、实测记录与路线图：[`docs/PLAN.md`](docs/PLAN.md)（v0.6）
 - 示例数据与 Linux 构建/验证环境：[`tools/samples/README.md`](tools/samples/README.md)
 
 ## 本地开发（前端）
@@ -25,11 +28,11 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 npm run lint
 npm run typecheck
-npm test           # 42 tests，含 21 个真实 ELF golden 对照
+npm test           # 64 tests，含 21 个真实 ELF golden 对照与 M1 交互/键盘测试
 npm run build
 ```
 
-Node 18.20.3 可运行；CI 使用 Node 20。当前解析器位于 `src/core/elf`：ELF 头、程序头、节头、节名解析与扩展编号，另有真实样本 golden 测试。
+Node 18.20.3 可运行；CI 使用 Node 20。当前解析器位于 `src/core/elf`，真实样本在 `public/samples/`，第 1–2 章交互分别在 `src/features/chapter01` 与 `src/features/chapter02`。
 
 ## 重新生成 / 校验示例（需要 Colima 或 Docker）
 

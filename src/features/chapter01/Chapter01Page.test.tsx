@@ -1,0 +1,165 @@
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../app/App';
+import { resetSamplesCache } from '../../data/samples';
+import { createSampleFetch } from '../../test/sampleFetch';
+
+function renderAt(path: string) {
+  return render(
+    <MemoryRouter
+      initialEntries={[path]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <App />
+    </MemoryRouter>,
+  );
+}
+
+function el<T extends Element>(selector: string): T {
+  const found = document.querySelector(selector);
+  if (!found) throw new Error(`missing element: ${selector}`);
+  return found as T;
+}
+
+function hexByte(offset: number): HTMLButtonElement {
+  return el<HTMLButtonElement>(`[data-offset="${offset}"]`);
+}
+
+beforeEach(() => {
+  window.localStorage.clear();
+  resetSamplesCache();
+  vi.stubGlobal('fetch', createSampleFetch());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetSamplesCache();
+});
+
+describe('Chapter 01 · ELF header byte microscope', () => {
+  it('renders real hello_pie bytes and links bytes ↔ fields ↔ decode bits', async () => {
+    renderAt('/ch/01');
+    expect(
+      screen.getByRole('heading', { level: 1, name: /ELF 头：文件的身份证/ }),
+    ).toBeInTheDocument();
+    await screen.findByTestId('header-hex-viewer');
+
+    // 64 real header bytes are rendered, initial selection is e_entry.
+    expect(document.querySelectorAll('[data-offset]')).toHaveLength(64);
+    expect(hexByte(24)).toHaveAttribute('data-field', 'entry');
+    expect(hexByte(24)).toHaveAttribute('data-active', 'true');
+    expect(hexByte(16)).toHaveAttribute('data-field', 'type');
+    expect(hexByte(16)).not.toHaveAttribute('data-active');
+
+    // e_entry hint is calculated from real program + section headers.
+    const entryHint = screen.getByTestId('entry-hint');
+    expect(entryHint).toHaveTextContent('0x0000000000001060');
+    expect(entryHint).toHaveTextContent('PT_LOAD[3]');
+    expect(entryHint).toHaveTextContent('.text');
+    expect(entryHint).toHaveTextContent('0x1060');
+
+    // Clicking a field card updates hex highlight + bit decoder together.
+    fireEvent.click(el('[data-field-card="type"]'));
+    expect(hexByte(16)).toHaveAttribute('data-active', 'true');
+    expect(hexByte(17)).toHaveAttribute('data-active', 'true');
+    expect(hexByte(24)).not.toHaveAttribute('data-active');
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
+    expect(screen.getByTestId('decoded-value')).toHaveTextContent('ET_DYN');
+    expect(screen.getByTestId('decoded-value')).toHaveTextContent('3 =');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0003');
+
+    // Hover previews another field, then reverts to the pinned selection.
+    fireEvent.mouseEnter(el('[data-field-card="machine"]'));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'machine');
+    expect(hexByte(18)).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x003e');
+    fireEvent.mouseLeave(el('[data-field-card="machine"]'));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
+
+    // Clicking a real byte selects its field.
+    fireEvent.click(hexByte(0));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'magic');
+    expect(hexByte(3)).toHaveAttribute('data-active', 'true');
+
+    // Arrow keys move across bytes and keep the field hover state in sync.
+    act(() => hexByte(0).focus());
+    fireEvent.keyDown(hexByte(0), { key: 'ArrowRight' });
+    expect(document.activeElement).toBe(hexByte(1));
+    expect(hexByte(0)).toHaveAttribute('data-active', 'true');
+    expect(hexByte(3)).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'magic');
+  });
+
+  it('runs the little-endian step demo and both header challenges on real bytes', async () => {
+    renderAt('/ch/01');
+    await screen.findByTestId('header-hex-viewer');
+
+    // Little-endian demo: e_type 03 00 -> 0x0003; switch to e_machine 3e 00 -> 0x003e.
+    const endian = screen.getByTestId('endian-demo');
+    fireEvent.click(within(endian).getByRole('button', { name: /下一步/ }));
+    expect(within(endian).queryByTestId('endian-result')).not.toBeInTheDocument();
+    fireEvent.click(within(endian).getByRole('button', { name: /下一步/ }));
+    expect(within(endian).getByTestId('endian-result')).toHaveTextContent('0x0003');
+    fireEvent.click(within(endian).getByRole('tab', { name: 'e_machine' }));
+    expect(within(endian).queryByTestId('endian-result')).not.toBeInTheDocument();
+    fireEvent.click(within(endian).getByRole('button', { name: /3\. 合成结果/ }));
+    expect(within(endian).getByTestId('endian-result')).toHaveTextContent('0x003e');
+
+    const challenge = screen.getByTestId('header-challenge');
+
+    // Type challenge: correct + wrong feedback with real evidence bytes.
+    fireEvent.click(within(challenge).getByRole('button', { name: /ET_DYN/ }));
+    expect(within(challenge).getByText(/回答正确/)).toBeInTheDocument();
+    fireEvent.click(within(challenge).getByRole('button', { name: /ET_REL/ }));
+    expect(within(challenge).getByText(/再看一眼偏移 16–17/)).toBeInTheDocument();
+
+    // Find e_entry start byte: wrong click then corrected click.
+    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
+    fireEvent.click(hexByte(16));
+    expect(within(challenge).getByText(/你点击的是偏移 16/)).toBeInTheDocument();
+    expect(within(challenge).getByText(/e_type/)).toBeInTheDocument();
+    fireEvent.click(within(challenge).getByRole('button', { name: /再试一次/ }));
+    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
+    fireEvent.click(hexByte(24));
+    expect(within(challenge).getByText(/正确！偏移 24/)).toBeInTheDocument();
+    expect(hexByte(24)).toHaveAttribute('data-active', 'true');
+
+    // Raw readelf -h output from the manifest is shown verbatim.
+    expect(screen.getByText(/Entry point address:\s+0x1060/)).toBeInTheDocument();
+    expect(screen.getByText(/Start of section headers:\s+14792/)).toBeInTheDocument();
+
+    // Visiting a chapter records progress in localStorage.
+    expect(JSON.parse(window.localStorage.getItem('elf-anim:progress:v1') ?? '[]')).toContain('01');
+  });
+
+  it('switches to the ET_REL hello.o artifact and resets header state', async () => {
+    renderAt('/ch/01');
+    await screen.findByTestId('header-hex-viewer');
+
+    fireEvent.change(screen.getByLabelText('选择真实样本'), {
+      target: { value: 'hello/hello.o' },
+    });
+
+    await waitFor(() => {
+      expect(el('[data-field-card="type"]')).toHaveTextContent('ET_REL');
+    });
+    expect(screen.getByTestId('decoded-value')).toHaveTextContent('0'); // e_entry = 0
+    const entryHint = screen.getByTestId('entry-hint');
+    expect(entryHint).toHaveTextContent('ET_REL');
+    expect(screen.queryByText('PT_LOAD[3]')).not.toBeInTheDocument();
+    expect(screen.getByText(/Entry point address:\s+0x0/)).toBeInTheDocument();
+
+    // Type challenge now expects ET_REL, and old feedback state was reset.
+    const challenge = screen.getByTestId('header-challenge');
+    expect(within(challenge).queryByText(/回答正确/)).not.toBeInTheDocument();
+    fireEvent.click(within(challenge).getByRole('button', { name: /ET_REL/ }));
+    expect(within(challenge).getByText(/回答正确/)).toBeInTheDocument();
+
+    // e_entry in hello.o still starts at byte offset 24; its value is zero.
+    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
+    fireEvent.click(hexByte(24));
+    expect(within(challenge).getByText(/正确！偏移 24/)).toBeInTheDocument();
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0000000000000000');
+  });
+});

@@ -1,7 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { resetSamplesCache } from '../data/samples';
+import { createSampleFetch } from '../test/sampleFetch';
 
 function renderAt(path: string) {
   return render(
@@ -14,16 +16,29 @@ function renderAt(path: string) {
   );
 }
 
+beforeEach(() => {
+  window.localStorage.clear();
+  resetSamplesCache();
+  vi.stubGlobal('fetch', createSampleFetch());
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  resetSamplesCache();
+});
+
 describe('App shell', () => {
-  it('renders the home page with the course map', () => {
+  it('renders the home page with the course map and live hero sample', async () => {
     renderAt('/');
     expect(
       screen.getByRole('heading', { level: 1, name: /从一个 ELF 文件/ }),
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '十一个单元，逐层拆开' })).toBeInTheDocument();
+    expect(await screen.findByTestId('hero-real-bytes')).toHaveTextContent('7f');
+    expect(screen.getByText(/真实产物 · hello\/hello_pie/)).toBeInTheDocument();
   });
 
-  it('renders a planned chapter page', () => {
+  it('renders a planned chapter page for later milestones', () => {
     renderAt('/ch/05');
     expect(
       screen.getByRole('heading', { level: 1, name: /链接控制脚本/ }),

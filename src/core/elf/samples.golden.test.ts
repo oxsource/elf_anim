@@ -3,7 +3,9 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { dynamicTagShortName } from './enums';
 import { parseElfHeader } from './header';
+import { parseElf } from './parse';
 import { parseProgramHeaders, parseSectionHeaders } from './tables';
 
 type GoldenSection = {
@@ -31,6 +33,62 @@ type GoldenProgramHeader = {
   align: number;
 };
 
+type GoldenSymbolTable = {
+  table: string;
+  entries: Array<{
+    index: number;
+    value: number;
+    size: number;
+    type: number;
+    bind: number;
+    visibility: number;
+    shndx: number;
+    name: string;
+  }>;
+};
+
+type GoldenRelocationSection = {
+  section: string;
+  entries: Array<{
+    offset: number;
+    info: number;
+    type: number;
+    typeName: string;
+    symbolIndex: number;
+    addend: number;
+    symbolName?: string;
+    symbolValue?: number;
+  }>;
+};
+
+type GoldenDynamicEntry = {
+  tag: number;
+  tagName: string;
+  value?: number;
+  string?: string;
+};
+
+type GoldenNotesSection = {
+  section: string;
+  entries: Array<{
+    owner: string;
+    dataSize: number;
+    type: number;
+    typeName: string;
+    buildId?: string;
+    abiOs?: string;
+    abiVersion?: string;
+    features?: string[];
+    isaNeeded?: string[];
+  }>;
+};
+
+type GoldenVersions = {
+  versym?: Array<{ index: number; name: string }>;
+  verdef?: Array<{ index: number; flags: number; names: string[] }>;
+  verneed?: Array<{ file: string; entries: Array<{ name: string; flags: number; index: number }> }>;
+};
+
 type GoldenArtifact = GoldenFile & {
   id: string;
   kind: string;
@@ -54,6 +112,11 @@ type GoldenArtifact = GoldenFile & {
     };
     programHeaders: GoldenProgramHeader[];
     sections: GoldenSection[];
+    symbols: GoldenSymbolTable[];
+    relocations: GoldenRelocationSection[];
+    dynamic?: { entries: GoldenDynamicEntry[] };
+    notes?: GoldenNotesSection[];
+    versions?: GoldenVersions;
   };
 };
 
@@ -80,7 +143,7 @@ const elfArtifacts = manifest.samples.flatMap((sample) =>
     .map((artifact) => ({ sampleId: sample.id, ...artifact, facts: artifact.facts! })),
 );
 
-describe('golden ELF facts against readelf (M0 samples)', () => {
+describe('golden ELF facts against readelf (real samples)', () => {
   it('ships the six expected sample families and 21 real ELF artifacts', () => {
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.samples.map((sample) => sample.id)).toEqual([
@@ -119,7 +182,7 @@ describe('golden ELF facts against readelf (M0 samples)', () => {
   });
 
   for (const artifact of elfArtifacts) {
-    it(`${artifact.path}: header, program headers and section headers match readelf`, () => {
+    it(`${artifact.path}: header, tables, symbols, relocations, dynamic, notes and versions match readelf`, () => {
       const bytes = new Uint8Array(readFileSync(path.join(SAMPLES_ROOT, artifact.path)));
 
       const headerResult = parseElfHeader(bytes);
@@ -181,6 +244,140 @@ describe('golden ELF facts against readelf (M0 samples)', () => {
           align: Number(section.addralign),
         })),
       ).toEqual(artifact.facts.sections);
+
+      const parsedResult = parseElf(bytes);
+      expect(parsedResult.ok, parsedResult.ok ? '' : parsedResult.error.message).toBe(true);
+      if (!parsedResult.ok) return;
+      const parsed = parsedResult.value;
+
+      // Symbol tables: names, binding/type/visibility, values, sizes and resolved section indices.
+      expect(
+        parsed.symbolTables.map((table) => ({
+          table: table.sectionName,
+          entries: table.entries.map((symbol) => ({
+            index: symbol.index,
+            value: Number(symbol.value),
+            size: Number(symbol.size),
+            type: symbol.type,
+            bind: symbol.bind,
+            visibility: symbol.visibility,
+            shndx: symbol.sectionIndex,
+            name: symbol.displayName,
+          })),
+        })),
+      ).toEqual(artifact.facts.symbols);
+
+      // Relocations: raw r_offset/r_info, decoded type, symbol and signed addend.
+      expect(
+        parsed.relocations.map((section) => ({
+          section: section.sectionName,
+          entries: section.entries.map((relocation) => {
+            const isRelative =
+              relocation.type === 8 || relocation.type === 37; /* RELATIVE | IRELATIVE */
+            return {
+              offset: Number(relocation.offset),
+              info: Number(relocation.info),
+              type: relocation.type,
+              typeName: relocation.typeName,
+              symbolIndex: relocation.symbolIndex,
+              addend: Number(relocation.addend),
+              ...(isRelative
+                ? {}
+                : {
+                    symbolName: relocation.symbolDisplayName,
+                    symbolValue: Number(relocation.symbolValue),
+                  }),
+            };
+          }),
+        })),
+      ).toEqual(artifact.facts.relocations);
+
+      // Dynamic section (only present on executables / shared objects with PT_DYNAMIC).
+      if (artifact.facts.dynamic) {
+        expect(parsed.dynamic, 'expected parsed dynamic section').toBeDefined();
+        expect(
+          parsed.dynamic?.entries.map((entry) => ({
+            tag: entry.tag,
+            tagName: dynamicTagShortName(entry.tag),
+            ...(entry.string !== undefined
+              ? { string: entry.string }
+              : { value: Number(entry.value) }),
+          })),
+        ).toEqual(artifact.facts.dynamic.entries);
+      } else {
+        expect(parsed.dynamic).toBeUndefined();
+      }
+
+      // Notes: owner/type/descriptor size plus decoded GNU build-id, ABI tag and properties.
+      if (artifact.facts.notes) {
+        expect(
+          parsed.notes.map((noteSection) => ({
+            section: noteSection.sectionName,
+            entries: noteSection.entries.map((note) => {
+              const features = note.properties?.find((property) => property.type === 0xc0000002)
+                ?.flags;
+              const isaNeeded = note.properties?.find(
+                (property) => property.type === 0xc0008002,
+              )?.flags;
+              return {
+                owner: note.owner,
+                dataSize: note.descSize,
+                type: note.type,
+                typeName: note.typeName,
+                ...(note.buildId ? { buildId: note.buildId } : {}),
+                ...(note.abiTag
+                  ? { abiOs: note.abiTag.osName, abiVersion: note.abiTag.version }
+                  : {}),
+                ...(features ? { features } : {}),
+                ...(isaNeeded ? { isaNeeded } : {}),
+              };
+            }),
+          })),
+        ).toEqual(artifact.facts.notes);
+      } else {
+        expect(parsed.notes).toEqual([]);
+      }
+
+      // GNU symbol versioning tables (only captured as golden facts for greet + libgreet).
+      if (artifact.facts.versions) {
+        const versions = parsed.versions;
+        expect({
+          ...(versions.versym
+            ? {
+                versym: versions.versym.entries.map((entry) => ({
+                  index: entry.index,
+                  name:
+                    entry.kind === 'local'
+                      ? '*local*'
+                      : entry.kind === 'global'
+                        ? '*global*'
+                        : entry.name,
+                })),
+              }
+            : {}),
+          ...(versions.verdef
+            ? {
+                verdef: versions.verdef.entries.map((entry) => ({
+                  index: entry.index,
+                  flags: entry.flags,
+                  names: entry.names,
+                })),
+              }
+            : {}),
+          ...(versions.verneed
+            ? {
+                verneed: versions.verneed.entries.map((need) => ({
+                  file: need.file,
+                  entries: need.entries.map((entry) => ({
+                    name: entry.name,
+                    flags: entry.flags,
+                    index: entry.index,
+                  })),
+                })),
+              }
+            : {}),
+        }).toEqual(artifact.facts.versions);
+      }
     });
   }
 });

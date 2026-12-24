@@ -2,6 +2,17 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, ScanLine } from 'lucide-react';
 import { chapterIcons } from './chapterIcons';
 import { chapters, milestoneLabels, pipelineStages, type ChapterDefinition } from './chapters';
+import { RealBadge } from '../components/Feedback';
+import { formatProgramFlags } from '../core/elf';
+import { useElfArtifact } from '../data/useElf';
+import { bytesHex, hexPad } from '../lib/format';
+
+function programPerms(flags: number): string {
+  const r = flags & 4 ? 'r' : '-';
+  const w = flags & 2 ? 'w' : '-';
+  const x = flags & 1 ? 'x' : '-';
+  return `${r}${w}${x}p`;
+}
 
 const lenses = [
   {
@@ -50,6 +61,7 @@ function scrollToChapters() {
 
 function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
   const Icon = chapterIcons[chapter.id] ?? Compass;
+  const ready = chapter.milestone === 'M1';
   return (
     <Link
       to={`/ch/${chapter.id}`}
@@ -62,8 +74,8 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
           </span>
           <div>
             <p className="font-mono text-[11px] tracking-[0.18em] text-muted">CH {chapter.id}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-data">
-              {milestoneLabels[chapter.milestone]}
+            <p className={`mt-0.5 text-[11px] font-medium ${ready ? 'text-rodata' : 'text-data'}`}>
+              {ready ? 'M1 · 已可交互' : milestoneLabels[chapter.milestone]}
             </p>
           </div>
         </div>
@@ -87,7 +99,7 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
       </div>
 
       <span className="mt-auto flex items-center gap-1.5 pt-5 text-[12px] font-medium text-code/90">
-        查看章节
+        {ready ? '开始探索' : '查看章节'}
         <ArrowRight
           className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
           aria-hidden="true"
@@ -98,81 +110,133 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
 }
 
 function HeroPreview() {
+  const state = useElfArtifact('hello/hello_pie');
+  const loads =
+    state.status === 'ready'
+      ? state.elf.programHeaders.filter((program) => program.type === 1)
+      : [];
+  const sectionChips =
+    state.status === 'ready'
+      ? state.elf.sections
+          .filter((section) =>
+            ['.text', '.rodata', '.data', '.bss', '.dynamic'].includes(section.name ?? ''),
+          )
+          .map((section) => {
+            const tone =
+              section.name === '.text'
+                ? 'border-code/25 bg-code/10 text-code'
+                : section.name === '.rodata'
+                  ? 'border-rodata/25 bg-rodata/10 text-rodata'
+                  : section.name === '.bss'
+                    ? 'border-dashed border-bss/40 bg-bss/10 text-bss'
+                    : section.name === '.dynamic'
+                      ? 'border-dyn/25 bg-dyn/10 text-dyn'
+                      : 'border-data/25 bg-data/10 text-data';
+            return { name: section.name ?? '', tone, size: section.size };
+          })
+      : [];
+
   return (
     <div className="panel relative overflow-hidden p-4 sm:p-5">
       <div className="grid-mask pointer-events-none absolute inset-0 opacity-70" aria-hidden="true" />
       <div className="relative">
-        <div className="flex items-center justify-between gap-2">
-          <span className="eyebrow">Lens preview</span>
-          <span className="rounded-full border border-line bg-ink/70 px-2 py-0.5 font-mono text-[10px] text-muted">
-            教学示意 · M1 接入真实 ELF
-          </span>
-        </div>
-
-        <div className="mt-4 grid gap-3">
-          <div className="rounded-xl border border-code/25 bg-ink/70 p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] font-semibold text-code">文件视角</span>
-              <span className="font-mono text-[10px] text-muted">offset · byte</span>
-            </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[11px]">
-              {['7f', '45', '4c', '46', '02', '01', '01', '00'].map((byte, index) => (
-                <span
-                  key={`${byte}-${index}`}
-                  className="rounded border border-code/20 bg-code/10 px-1.5 py-1 text-code"
-                >
-                  {byte}
-                </span>
-              ))}
-              <span className="px-1 py-1 text-muted">…</span>
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              <span className="rounded-md border border-code/25 bg-code/10 px-2 py-1 font-mono text-[10px] text-code">
-                .text
-              </span>
-              <span className="rounded-md border border-rodata/25 bg-rodata/10 px-2 py-1 font-mono text-[10px] text-rodata">
-                .rodata
-              </span>
-              <span className="rounded-md border border-data/25 bg-data/10 px-2 py-1 font-mono text-[10px] text-data">
-                .data
-              </span>
-              <span className="rounded-md border border-dashed border-bss/40 bg-bss/10 px-2 py-1 font-mono text-[10px] text-bss">
-                .bss
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-center gap-2 py-0.5" aria-hidden="true">
-            <span className="h-px flex-1 bg-gradient-to-r from-transparent via-line-strong to-transparent" />
-            <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono text-[10px] text-muted">
-              视角透镜：section ↔ segment ↔ runtime
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="eyebrow">Lens preview · live</span>
+          {state.status === 'ready' ? (
+            <RealBadge>真实产物 · hello/hello_pie</RealBadge>
+          ) : (
+            <span className="rounded-full border border-line bg-ink/70 px-2 py-0.5 font-mono text-[10px] text-muted">
+              {state.status === 'loading' ? '正在读取真实样本…' : '样本需要通过 HTTP 访问'}
             </span>
-            <span className="h-px flex-1 bg-gradient-to-r from-transparent via-line-strong to-transparent" />
-          </div>
-
-          <div className="rounded-xl border border-data/25 bg-ink/70 p-3.5">
-            <div className="flex items-center justify-between">
-              <span className="font-mono text-[11px] font-semibold text-data">运行时视角</span>
-              <span className="font-mono text-[10px] text-muted">vaddr · perms</span>
-            </div>
-            <div className="mt-2.5 space-y-1.5 font-mono text-[11px]">
-              {[
-                { label: 'PT_LOAD[0]', perms: 'r-xp', detail: '代码与 PLT', tone: 'text-code' },
-                { label: 'PT_LOAD[1]', perms: 'r--p', detail: '只读数据与动态表', tone: 'text-rodata' },
-                { label: 'PT_LOAD[2]', perms: 'rw-p', detail: '数据、GOT、.bss', tone: 'text-data' },
-              ].map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/70 px-2.5 py-1.5"
-                >
-                  <span className={`w-[86px] shrink-0 ${row.tone}`}>{row.label}</span>
-                  <span className="w-[42px] shrink-0 text-paper">{row.perms}</span>
-                  <span className="truncate text-[10px] text-muted">{row.detail}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          )}
         </div>
+
+        {state.status === 'ready' ? (
+          <div className="mt-4 grid gap-3">
+            <div className="rounded-xl border border-code/25 bg-ink/70 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-semibold text-code">文件视角</span>
+                <span className="font-mono text-[10px] text-muted">
+                  {state.bytes.length} B · e_entry {hexPad(state.elf.header.entry, 16)}
+                </span>
+              </div>
+              <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[11px]" data-testid="hero-real-bytes">
+                {bytesHex(state.bytes.subarray(0, 8)).split(' ').map((byte, index) => (
+                  <span
+                    key={`${byte}-${index}`}
+                    className="rounded border border-code/20 bg-code/10 px-1.5 py-1 text-code"
+                  >
+                    {byte}
+                  </span>
+                ))}
+                <span className="px-1 py-1 text-muted">…</span>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {sectionChips.map((section) => (
+                  <span
+                    key={section.name}
+                    className={`rounded-md border px-2 py-1 font-mono text-[10px] ${section.tone}`}
+                  >
+                    {section.name} · {section.size.toString(10)} B
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-center gap-2 py-0.5" aria-hidden="true">
+              <span className="h-px flex-1 bg-gradient-to-r from-transparent via-line-strong to-transparent" />
+              <span className="rounded-full border border-line bg-surface-2 px-2.5 py-1 font-mono text-[10px] text-muted">
+                视角透镜：section ↔ segment ↔ dynamic
+              </span>
+              <span className="h-px flex-1 bg-gradient-to-r from-transparent via-line-strong to-transparent" />
+            </div>
+
+            <div className="rounded-xl border border-data/25 bg-ink/70 p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[11px] font-semibold text-data">装载器视角 · 真实 PT_LOAD</span>
+                <span className="font-mono text-[10px] text-muted">vaddr · perms</span>
+              </div>
+              <div className="mt-2.5 space-y-1.5 font-mono text-[11px]">
+                {loads.slice(0, 4).map((program) => (
+                  <div
+                    key={program.index}
+                    className="flex items-center gap-2 rounded-lg border border-line/70 bg-surface/70 px-2.5 py-1.5"
+                  >
+                    <span className="w-[86px] shrink-0 text-data">PT_LOAD[{program.index}]</span>
+                    <span className="w-[42px] shrink-0 text-paper">{programPerms(program.flags)}</span>
+                    <span className="truncate text-[10px] text-muted">
+                      {hexPad(program.vaddr)} · {formatProgramFlags(program.flags).trim()} · memsz{' '}
+                      {program.memsz.toString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/ch/01?artifact=hello%2Fhello_pie"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-code/35 bg-code/10 px-3 py-2 text-[12px] font-medium text-code transition-colors hover:bg-code/15"
+              >
+                第 1 章 · 字节显微镜
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              <Link
+                to="/ch/02?artifact=hello%2Fhello_pie"
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-data/35 bg-data/10 px-3 py-2 text-[12px] font-medium text-data transition-colors hover:bg-data/15"
+              >
+                第 2 章 · 打开文件地图
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 rounded-xl border border-line/70 bg-ink/55 p-4 text-[12px] leading-6 text-muted">
+            {state.status === 'loading'
+              ? '正在从 public/samples/ 读取真实 hello_pie 字节，并从 ELF 头与程序头表生成这块预览…'
+              : `无法加载真实样本：${state.message}。请通过 npm run dev 或静态服务器访问页面。`}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -215,8 +279,8 @@ export function HomePage() {
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {[
               { value: '11', label: '章节单元' },
-              { value: '6', label: '核心交互模式' },
-              { value: '7', label: '读者视角' },
+              { value: '3', label: 'M1 可交互章节' },
+              { value: '21', label: '真实 ELF 产物' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-line/80 bg-surface/60 px-3 py-3">
                 <dt className="text-[11px] text-muted">{item.label}</dt>
@@ -308,7 +372,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            当前为 M0 工程底座；第 1–2 章及视角透镜将在 M1 接入真实 ELF 解析与交互。
+            M1 文件视角已上线：序章、第 1 章 ELF 头字节显微镜、第 2 章节/段/符号/重定位与视角透镜都可用真实 ELF 交互；其余章节按路线图逐步接入。
           </p>
         </div>
 

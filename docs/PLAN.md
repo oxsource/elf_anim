@@ -1,9 +1,9 @@
 # ELF 漫游指南：交互式 ELF 学习项目实现计划
 
-> 文档版本：v0.5（M0 已完成：环境、工程壳、首批真实样本、manifest、golden 校验与 CI）  
+> 文档版本：v0.6（M1 文件视角已完成：完整只读解析器、序章、第 1–2 章交互、视角透镜与 golden 对照）  
 > 日期：2026-12-24  
 > 工作目录：`elf_anim`  
-> 状态：M0 完成，下一步进入 M1 文件视角
+> 状态：M1 完成，下一步进入 M2 生成、静态链接与链接脚本
 
 ---
 
@@ -377,6 +377,8 @@ C 源码 → 预处理(.i) → 编译(.s) → 汇编(.o) → 静态链接 → �
 
 **M0 首批产物（2026-12-24）**：6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件、10 个可运行输出；`public/samples/manifest.json` 记录固定镜像摘要、GCC 13.3.0 / GNU ld 2.42 / glibc 2.39 基线、构建命令、SHA-256、readelf/objdump 原始输出、由 readelf 解析出的 golden facts 与真实运行 stdout/退出码。`verify.mjs` 的 310 项检查与前端 42 个单测通过，连续两次重建字节级一致。
 
+**M1 golden facts 扩展（2026-12-24）**：`tools/samples/readelf.mjs` 新增解析 readelf 的 symbols、relocations、dynamic、notes 与 GNU versionInfo 输出；manifest（`phase: "M1"`，约 856 KB）的 `facts` 现覆盖 21 个 ELF 的 header、program headers、section headers、symbols、relocations，以及存在时的 dynamic、notes、versions。`verify.mjs` 仍在容器内重跑全部工具输出并重建这些 facts 逐项比较，310 项检查通过。
+
 ### 5.2 构建与消费流程
 
 ```text
@@ -395,8 +397,8 @@ public/samples/
 - 源文件与构建脚本进入版本库；产物（二进制、文本与 manifest）一并提交，保证 macOS/Windows 上的前端开发不依赖本地 Linux 工具链；
 - 构建可复现：固定镜像摘要、`SOURCE_DATE_EPOCH=1767225600`、`-ffile-prefix-map`、`ar rcsD` 与 `LC_ALL=C`；连续两次重建的文件哈希与 manifest SHA-256 相同；
 - `verify.mjs` 在固定容器内重跑所有 `readelf`/`objdump`/`ar`/`nm` 上下文并逐字节比较，重跑 10 个可运行产物比较退出码与 stdout/stderr，校验工具链基线与全部 SHA-256；CI 再用 `git diff --exit-code -- public/samples` 确认跨环境重建一致；
-- 前端 golden 测试（`src/core/elf/samples.golden.test.ts`）用浏览器端解析器读取 21 个真实 ELF，与 manifest 中由 `readelf` 解析得到的 header / program headers / section headers 逐字段比对（23 个用例）；
-- 静态 glibc 示例体积较大，M0 用无 libc 的 `calc`/`tiny` 保持全部产物轻量（manifest 约 530 KB，`public/samples` 整目录不到 1 MB）；后续大样本按需懒加载（或 gzip/brotli 预压缩）。
+- 前端 golden 测试（`src/core/elf/samples.golden.test.ts`）用浏览器端解析器读取 21 个真实 ELF，与 manifest 中由 `readelf` 解析得到的 header / program headers / section headers / symbols / relocations / dynamic / notes / versions 逐字段比对（23 个用例，覆盖全部 21 个真实 ELF；动态与版本表 facts 存在于对应文件）；
+- 静态 glibc 示例体积较大，用无 libc 的 `calc`/`tiny` 保持全部产物轻量（M1 manifest 约 856 KB，`public/samples` 整目录约 1.2 MB）；后续大样本按需懒加载（或 gzip/brotli 预压缩）。
 
 ---
 
@@ -503,7 +505,7 @@ type Step<S> = {
 | 里程碑 | 范围 | 主要交付 | 退出标准 | 估算 |
 | --- | --- | --- | --- | --- |
 | **M0 工程底座（已完成）** | 脚手架、设计令牌、布局壳、工具链、示例构建管线、解析器骨架与测试框架 | 可运行的导航壳站点；Colima + Ubuntu 24.04 容器（已验证）；6 个示例家族 / 26 个产物 / 首版 `manifest.json`；`verify.mjs` + golden tests；CI 工作流 | `lint/typecheck/test/build` 通过（42 个测试）；`verify.mjs` 310 项检查通过；连续重建字节一致 | 2–3 人日 |
-| **M1 文件视角（MVP v0.1）** | `elf-core` 完整解析；序章、第 1–2 章；HexViewer、FileMap、Symbol/Reloc 面板、视角透镜 | 可打开真实 `hello`/`calc.o`，从字节读到节、段、符号、重定位，并切换 reader 视角 | 与 `readelf` 逐字段一致；跨视角联动一致；键盘/响应式/减少动效基线 | 5–7 人日 |
+| **M1 文件视角（MVP v0.1，已完成）** | `elf-core` 完整只读解析；序章、第 1–2 章；HexViewer、FileMap、Symbol/Reloc 面板、视角透镜 | 可打开 21 个真实 ELF（含 `hello` / `calc/main.o` / `libgreet.so.1`），从字节读到节、段、符号、重定位、动态项、notes、GNU 版本表；首页实时预览与本地学习进度 | 与 `readelf` 逐字段一致（23 个 golden 用例）；跨视角联动与键盘测试通过；64 个测试、`lint/typecheck/build` 通过；桌面/移动端截图抽查；减少动效由 CSS + `useReducedMotion` 处理 | 5–7 人日 |
 | **M2 生成、静态链接与链接脚本** | 第 3–5 章；编译流水线查看器；教学链接器与情景；链接脚本布局沙盘与真实 `tiny` 脚本变体 | 四栏流水线、重定位补丁、归档/冲突情景；“布局沙盘”与 `ld -T` 产物对照 | 重定位结果对照 `readelf/ld` 验证；脚本沙盘与真实 `readelf -S -l` 一致；所有情景有正确反馈 | 10–14 人日 |
 | **M3 装载与内存剧场** | 第 6 章；loader/paging 模拟；Three.js 场景与 2D 降级 | `execve` 时间线、ASLR/PIE 对比、4 级页表走查、缺页/TLB、section↔segment↔映射透镜 | 映射与页表不变量测试通过；3D 性能预算达标；2D 功能等价 | 7–10 人日 |
 | **M4 动态链接与 SONAME** | 第 7 章；PLT/GOT 模拟；SONAME 依赖链、库搜索路径、符号版本、RELRO 对比 | “电话交换台”调用流、SONAME 档案链、lazy/NOW 对比、搜索与版本实验 | 使用真实 PLT/GOT/重定位/`SONAME`/`NEEDED`；两种绑定模式、搜索与版本匹配状态正确 | 6–9 人日 |
@@ -520,14 +522,17 @@ type Step<S> = {
 
 **建议启动方式**：先批准并完成 **M0 → M1**，产出第一个可点击评审版本；每个里程碑结束做一次演示和复盘再进入下一阶段。若更想尽早看到“内存剧场”，可在 M1 完成后把 M3 提前做垂直切片，但需先确认解析器与装载状态模型稳定；第 5 章链接脚本的预置变体可与 M3 并行准备。
 
-**当前进展（2026-12-24，M0 完成）**
+**当前进展（2026-12-24，M1 完成）**
 
-- **M0 环境**：Colima v0.10.3（`vz`）+ Ubuntu 24.04.5 容器；GCC 13.3.0 / GNU ld 2.42 / glibc 2.39；`smoke.sh` 通过（固定镜像摘要与版本见 2.3）。
-- **示例管线**：`tools/samples/build.mjs`（由 `build.sh` 调用，宿主可用 `docker.sh`）在容器内真实构建 6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）与 14 个源文件，生成 `public/samples/manifest.json`（约 530 KB）；`verify.mjs` 在容器内重新执行 `readelf`/`objdump`/`ar`/`nm` 并逐字节比对，重新运行 10 个可运行产物，310 项检查通过；连续两次重建所有文件哈希一致。
-- **golden 对照**：`src/core/elf/samples.golden.test.ts` 用浏览器端解析器解析 21 个真实 ELF，与 manifest 中由 `readelf` 导出的 header（类/端序/类型/机器/入口/各表偏移数量）、program headers、section headers 逐字段比对，23 个用例通过。
-- **工程壳与质量**：Vite 5.4 + React 18 + TypeScript + Tailwind + Zustand；暗色实验室设计令牌、首页课程地图、11 个章节占位页与响应式导航；`lint` / `typecheck` / `test`（42 个测试）/ `build` 通过，生产 JS 约 65 KB gzip。引入 `framer-motion` 供后续动效使用。
-- **CI**：`.github/workflows/ci.yml` 包含 `frontend`（Node 20：lint、typecheck、test、build）与 `samples`（Docker 构建 Ubuntu 24.04 镜像 → 重建样本 → `verify.mjs` → `git diff --exit-code -- public/samples`）。
-- **下一步**：进入 M1（第 1–2 章、HexViewer / FileMap / Symbol / Reloc 面板与视角透镜），先补齐解析器的符号表、字符串表、重定位与动态段读取，再接入章节 UI。
+- **M0 基线**：Colima v0.10.3（`vz`）+ Ubuntu 24.04.5 容器；GCC 13.3.0 / GNU ld 2.42 / glibc 2.39；6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件；manifest 约 856 KB，`verify.mjs` 310 项检查通过。首次 git 提交 `9e9ff10` 归档 M0 成果。
+- **解析器（`src/core/elf`）**：在 ELF 头与表头解析之上新增 `strings.ts`（字符串表与 NUL 校验）、`symbols.ts`（`.symtab/.dynsym`、`SHT_SYMTAB_SHNDX` 扩展节索引、`@/@@` 版本显示名）、`relocations.ts`（`RELA/REL`、`r_offset/r_info/r_addend` 与符号解析）、`dynamic.ts`（`.dynamic` 到第一个 `DT_NULL`、`DT_NEEDED/SONAME/RUNPATH` 字符串、`DT_FLAGS*` 解码）、`notes.ts`（GNU build-id / ABI tag / x86 property）、`versions.ts`（`.gnu.version/_d/_r` 链式表）与 `parse.ts` 统一入口 `parseElf()`；所有错误都转为结构化 `ElfResult`，截断/非法输入不抛异常。
+- **golden 对照**：`tools/samples/readelf.mjs` 与 manifest 扩展了 symbols / relocations / dynamic / notes / versions facts；`samples.golden.test.ts` 的 23 个用例将 21 个真实 ELF 的全部已解析字段与 GNU readelf 输出逐项对照；新增合成 `SHN_XINDEX` 夹具与错误输入单测。
+- **序章（CH 00）**：全链路 8 站旅程地图、五读者视角矩阵、六组真实样本卡片（可点进第 2 章）、课程进度地图；访问章节写入 `localStorage`（`elf-anim:progress:v1`），首页/侧栏/序章显示探索进度。
+- **第 1 章（CH 01）**：真实 `hello_pie`/`hello_nopie`/`hello.o` 切换；64 字节十六进制 + ASCII 字节显微镜、20 个字段卡片、二进制位与大小端解码同步高亮；方向键/Home/End/Enter 键盘操作；`e_entry` 通过真实程序头与节头解析到 `PT_LOAD[3]` / `.text` / 文件偏移；三步小端权重演示；文件类型与“找出 e_entry 起始字节”两道挑战；`readelf -h` 原文与解析表对照。
+- **第 2 章（CH 02）**：可打开清单中全部 21 个真实 ELF；按偏移/大小渲染文件地图（缩放 1×/2×/4×、分类筛选、对齐空隙、节头表尾部），PT_LOAD 文件叠层与 `memsz > filesz` 内存尾部；视角透镜在文件偏移 / Section / Segment / Dynamic 四视图间联动同一选中对象，并给出“谁在读这张表”；`.bss` 文件 vs 内存教学滑杆（明确标注教学模拟）；符号表搜索/筛选、悬停仅高亮 `st_name` 字节与定义节、UND 虚线追踪卡片、点击固定；重定位表分组、`r_info` 拆解、调试重定位开关与公式提示；第 1 章 `e_entry` 可带参数跳转到第 2 章继续追踪。
+- **质量与构建**：`lint` / `typecheck` 通过；11 个测试文件共 64 个测试通过（含 21 个真实 ELF golden、视角映射单测、序章/两章交互与键盘测试）；`npm run build` 通过，生产 JS 约 158 KB gzip、CSS 约 7.9 KB gzip；桌面 1440px 与移动 390px 截图抽查无页面级横向溢出。减少动效由全局 CSS 媒体查询与 Framer Motion `useReducedMotion` 处理。
+- **CI**：`.github/workflows/ci.yml` 保持不变：`frontend`（Node 20：lint、typecheck、test、build）与 `samples`（Docker 构建 Ubuntu 24.04 镜像 → 重建样本 → `verify.mjs` → `git diff --exit-code -- public/samples`）。
+- **下一步**：进入 M2（第 3–5 章）：编译四栏流水线查看器、静态链接工作台与归档/弱强符号情景、链接脚本布局沙盘；追加 M2 样本变体（归档顺序错误、符号冲突/弱覆盖、更多链接脚本错误/合并布局）并保持真实产物 + golden 校验。
 
 ---
 
@@ -570,14 +575,14 @@ type Step<S> = {
 
 ## 9. 当前进展与下一步
 
-**M0 已完成（2026-12-24）**：Linux 验证环境、工程壳、首批真实样本与 `manifest.json`、容器内 `verify.mjs` 校验、golden tests 与 CI 工作流均已就绪（详见 2.3、5.1 与第 7 节进展）。
+**M0 与 M1 已完成（2026-12-24）**：M0 交付 Linux 验证环境、工程壳、首批真实样本、`manifest.json`、`verify.mjs` 与 CI；M1 交付完整只读 ELF 解析器、扩展 golden facts、序章、第 1–2 章交互、视角透镜、符号/重定位追踪与本地学习进度（详见 2.3、5.1 与第 7 节进展）。当前 `npm run dev` 即可在真实 ELF 上体验第 1、2 章。
 
-接下来进入 **M1 文件视角**：
+接下来进入 **M2 生成、静态链接与链接脚本**：
 
-1. **解析器补齐**：在 `src/core/elf` 实现字符串表、`.symtab/.dynsym`、`RELA` 重定位、`.dynamic`、notes 与 GNU 版本表读取，并继续用 manifest 中的 `readelf` 输出做 golden 对照（符号、重定位、动态项）。
-2. **章节 1（ELF 头字节显微镜）**：读取真实 `hello_pie`/`hello.o` 字节，字节 ↔ 字段 ↔ 位域联动；小端演示与 `e_entry` 查找挑战；`readelf -h` 对照。
-3. **章节 2（文件地图与视角透镜）**：基于真实样本渲染节布局、节/段叠层与 `.bss` 尺寸对比；符号追踪到 `.rela.*`；视角透镜在文件偏移、section、segment、dynamic 四个视图间联动。
-4. **样本补强**：按 M1 需求补充符号/重定位查看所需的样本字段（当前 `hello.o`、`calc/main.o` 已含 PLT32/PC32/64 重定位与 `.rela.data`）；在 M2 再追加归档/符号冲突/更多链接脚本变体。
+1. **样本变体与 golden 补强**：为 `calc` 追加归档顺序错误、强/弱符号冲突情景；为 `tiny` 追加 `.data` 未对齐导致的段合并、脚本 error、显式 `PHDRS` 等真实 `ld -T` 变体；保留现有 310 项校验并扩展 verify。
+2. **第 3 章（编译流水线）**：基于真实 `.i/.s/.o` 做 C → 预处理 → 汇编 → 目标文件四栏变形，`-O0` / `-O2` 对比与指令字节/重定位行映射；明确“回放真实构建产物，不在浏览器里编译 C”。
+3. **第 4 章（静态链接）**：多翻译单元与 `libcalc.a` 的链接工作台：符号决议、归档按需抽取、重定位打补丁公式；使用确定性教学地址并与真实 `readelf -r` / `ld` 产物对照验证。
+4. **第 5 章（链接脚本布局沙盘）**：默认脚本 vs 自定义 `MEMORY/SECTIONS/PHDRS/AT>`，支持教学子集并对照真实 `tiny_*` 产物的 `readelf -S -l` 与 `ld -Map`；明确区分链接控制脚本与版本脚本。
 
 仍保留的默认取舍：TLS、IFUNC、CET、`.ko`/eBPF 放“扩展卡片/选做”，不阻塞主线；发布目标为中文单语纯静态站点，移动端提供 2D 降级。
 

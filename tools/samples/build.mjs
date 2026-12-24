@@ -717,7 +717,7 @@ function main() {
   const manifest = {
     schemaVersion: 1,
     project: 'elf-anim',
-    phase: 'M0',
+    phase: 'M1',
     baseline: collectBaseline(),
     samples,
   };

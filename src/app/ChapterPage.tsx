@@ -39,7 +39,7 @@ export function ChapterPage() {
             {chapter.lens ?? '全视角'}
           </span>
           <span className="rounded-full border border-line bg-surface/70 px-3 py-1 font-mono text-[11px] text-muted">
-            规划中 · 内容将在 {chapter.milestone} 接入
+            规划中 · 内容将在 {chapter.milestone} 接入（M1 已上线序章、第 1–2 章）
           </span>
         </div>
 
@@ -84,8 +84,8 @@ export function ChapterPage() {
           <Clock3 className="h-5 w-5 text-data" aria-hidden="true" />
           <h2 className="mt-3 text-base font-semibold text-paper">当前进度</h2>
           <p className="mt-2 text-[13px] leading-6 text-muted">
-            我们正在搭建 M0 工程底座与真实 Linux 示例环境。本章的解析结果、动画与交互会在{' '}
-            {chapter.milestone} 逐步替换为可操作版本。
+            M1 文件视角已上线：序章、第 1 章（ELF 头字节显微镜）与第 2 章（节/段/符号/重定位与视角透镜）现在就能用真实 ELF 交互。本章的解析结果、动画与交互会在{' '}
+            {chapter.milestone} 接入。
           </p>
 
           <div className="mt-5 rounded-xl border border-line/80 bg-ink/50 p-3.5">
@@ -101,7 +101,14 @@ export function ChapterPage() {
               to="/ch/01"
               className="flex items-center justify-between rounded-xl border border-code/30 bg-code/10 px-3.5 py-2.5 text-[13px] font-medium text-code transition-colors hover:bg-code/15"
             >
-              先看第 1 章 ELF 头
+              去第 1 章：ELF 头字节显微镜
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/02"
+              className="flex items-center justify-between rounded-xl border border-data/30 bg-data/10 px-3.5 py-2.5 text-[13px] font-medium text-data transition-colors hover:bg-data/15"
+            >
+              去第 2 章：文件地图与视角透镜
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link

@@ -58,7 +58,7 @@ npm run samples:verify     # bash tools/samples/docker.sh verify
 npm run samples:smoke      # bash tools/samples/docker.sh smoke
 ```
 
-**当前校验规模**：6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件、10 个可运行输出；`verify.mjs` 的 310 项检查通过。
+**当前校验规模**：6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件、10 个可运行输出；`verify.mjs` 的 310 项检查通过（M1 起 facts 覆盖 symbols / relocations / dynamic / notes / versions，verify 会在容器内重新解析 readelf 文本并逐项比对；manifest 约 856 KB）。
 
 ## 目录与脚本
 
@@ -71,7 +71,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 | `verify.mjs` | 容器内复验脚本：工具链基线、文件哈希、工具输出逐字节、golden facts、运行输出 |
 | `smoke.sh` | 环境冒烟脚本 |
 | `env.mjs` | 固定镜像摘要、`SOURCE_DATE_EPOCH`、可复现构建环境与工具链采集 |
-| `readelf.mjs` | 把 GNU readelf 文本输出解析为数值 golden facts（header / program headers / section headers） |
+| `readelf.mjs` | 把 GNU readelf 文本输出解析为数值 golden facts（header / program headers / section headers / symbols / relocations / dynamic / notes / versionInfo） |
 | `src/<sample>/` | 示例源码、链接脚本、版本脚本；构建时复制到 `public/samples/src/<sample>/` |
 
 ## 示例与 manifest
@@ -82,7 +82,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 {
   "schemaVersion": 1,
   "project": "elf-anim",
-  "phase": "M0",
+  "phase": "M1",
   "baseline": {
     "image": "ubuntu:24.04@sha256:…",
     "distro": "Ubuntu 24.04.5 LTS",
@@ -104,7 +104,16 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
           "size": 0,
           "sha256": "…",
           "readelf": { "header": "…", "programHeaders": "…", "sections": "…", "symbols": "…", "relocations": "…" },
-          "facts": { "header": {}, "programHeaders": [], "sections": [] },
+          "facts": {
+            "header": {},
+            "programHeaders": [],
+            "sections": [],
+            "symbols": [],
+            "relocations": [],
+            "notes": [],
+            "dynamic": {},
+            "versions": {}
+          },
           "objdump": { "disassembly": "…" },
           "run": { "args": [], "exitCode": 126, "stdout": "", "stderr": "" }
         }
@@ -115,7 +124,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 }
 ```
 
-- 21 个 ELF 产物都有 `readelf` 原始上下文、`facts`（由 readelf 输出解析而来）和真实反汇编；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
+- 21 个 ELF 产物都有 `readelf` 原始上下文、`facts`（由 readelf 输出解析而来）和真实反汇编；`facts.dynamic` 仅存在于有 `.dynamic` 的文件，`facts.versions` 仅在采集了 `readelf -V` 的 `libgreet.so.1` 与 `greet` 上；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
 - `greet` 当前包含 `libgreet.so.1`、`greet`（默认 full RELRO）、`greet_lazy`（partial RELRO + lazy）、`greet_norelro`、`greet_nopie`；`tiny` 包含默认脚本、`link_flat.ld`、`link_lma.ld` 三种布局。
 - 后续里程碑会按计划追加：M2 归档顺序错误/弱强符号/更多链接脚本变体；M4 无 SONAME、版本不匹配、无 RUNPATH 等动态样本；M5 strip/独立调试信息/`.ko`/core/eBPF 等扩展。
 
