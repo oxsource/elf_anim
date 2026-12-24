@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0c1a23"/>
+  <rect x="6" y="6" width="52" height="52" rx="10" fill="none" stroke="#45c6f0" stroke-opacity=".45"/>
+  <text x="12" y="27" fill="#45c6f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">7f</text>
+  <text x="31" y="27" fill="#f2b45c" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">45</text>
+  <text x="12" y="46" fill="#f2b45c" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">4c</text>
+  <text x="31" y="46" fill="#45c6f0" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="15" font-weight="700">46</text>
+  <path d="M12 53h40" stroke="#e66fd0" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 5"/>
+</svg>

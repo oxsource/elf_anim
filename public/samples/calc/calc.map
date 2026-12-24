@@ -1,0 +1,447 @@
+Archive member included to satisfy reference by file (symbol)
+
+public/samples/calc/libcalc.a(mul.o)
+                              public/samples/calc/main.o (calc_mul)
+
+Merging program properties
+
+Removed property 0xc0000002 to merge public/samples/calc/main.o (0x3) and public/samples/calc/start.o (not found)
+Removed property 0xc0000002 to merge public/samples/calc/main.o (not found) and public/samples/calc/add.o (0x3)
+Removed property 0xc0000002 to merge public/samples/calc/main.o (not found) and public/samples/calc/libcalc.a(mul.o) (0x3)
+
+Discarded input sections
+
+ .note.GNU-stack
+                0x0000000000000000        0x0 public/samples/calc/start.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 public/samples/calc/main.o
+ .note.gnu.property
+                0x0000000000000000       0x20 public/samples/calc/main.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 public/samples/calc/add.o
+ .note.gnu.property
+                0x0000000000000000       0x20 public/samples/calc/add.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 public/samples/calc/libcalc.a(mul.o)
+ .note.gnu.property
+                0x0000000000000000       0x20 public/samples/calc/libcalc.a(mul.o)
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+*default*        0x0000000000000000 0xffffffffffffffff
+
+Linker script and memory map
+
+LOAD public/samples/calc/start.o
+LOAD public/samples/calc/main.o
+LOAD public/samples/calc/add.o
+LOAD public/samples/calc/libcalc.a
+                [!provide]                        PROVIDE (__executable_start = SEGMENT_START ("text-segment", 0x400000))
+                0x0000000000400190                . = (SEGMENT_START ("text-segment", 0x400000) + SIZEOF_HEADERS)
+
+.interp
+ *(.interp)
+
+.note.gnu.build-id
+                0x0000000000400190       0x24
+ *(.note.gnu.build-id)
+ .note.gnu.build-id
+                0x0000000000400190       0x24 public/samples/calc/start.o
+
+.hash
+ *(.hash)
+
+.gnu.hash
+ *(.gnu.hash)
+
+.dynsym
+ *(.dynsym)
+
+.dynstr
+ *(.dynstr)
+
+.gnu.version
+ *(.gnu.version)
+
+.gnu.version_d
+ *(.gnu.version_d)
+
+.gnu.version_r
+ *(.gnu.version_r)
+
+.rela.dyn       0x00000000004001b8        0x0
+ *(.rela.init)
+ *(.rela.text .rela.text.* .rela.gnu.linkonce.t.*)
+ *(.rela.fini)
+ *(.rela.rodata .rela.rodata.* .rela.gnu.linkonce.r.*)
+ *(.rela.data .rela.data.* .rela.gnu.linkonce.d.*)
+ *(.rela.tdata .rela.tdata.* .rela.gnu.linkonce.td.*)
+ *(.rela.tbss .rela.tbss.* .rela.gnu.linkonce.tb.*)
+ *(.rela.ctors)
+ *(.rela.dtors)
+ *(.rela.got)
+ .rela.got      0x00000000004001b8        0x0 public/samples/calc/start.o
+ *(.rela.bss .rela.bss.* .rela.gnu.linkonce.b.*)
+ *(.rela.ldata .rela.ldata.* .rela.gnu.linkonce.l.*)
+ *(.rela.lbss .rela.lbss.* .rela.gnu.linkonce.lb.*)
+ *(.rela.lrodata .rela.lrodata.* .rela.gnu.linkonce.lr.*)
+ *(.rela.ifunc)
+
+.rela.plt       0x00000000004001b8        0x0
+ *(.rela.plt)
+                [!provide]                        PROVIDE (__rela_iplt_start = .)
+ *(.rela.iplt)
+ .rela.iplt     0x00000000004001b8        0x0 public/samples/calc/start.o
+                [!provide]                        PROVIDE (__rela_iplt_end = .)
+
+.relr.dyn
+ *(.relr.dyn)
+                0x0000000000401000                . = ALIGN (CONSTANT (MAXPAGESIZE))
+
+.init
+ *(SORT_NONE(.init))
+
+.plt            0x0000000000401000        0x0
+ *(.plt)
+ *(.iplt)
+ .iplt          0x0000000000401000        0x0 public/samples/calc/start.o
+
+.plt.got
+ *(.plt.got)
+
+.plt.sec
+ *(.plt.sec)
+
+.text           0x0000000000401000       0xaf
+ *(.text.unlikely .text.*_unlikely .text.unlikely.*)
+ *(.text.exit .text.exit.*)
+ *(.text.startup .text.startup.*)
+ *(.text.hot .text.hot.*)
+ *(SORT_BY_NAME(.text.sorted.*))
+ *(.text .stub .text.* .gnu.linkonce.t.*)
+ .text          0x0000000000401000        0xf public/samples/calc/start.o
+                0x0000000000401000                _start
+ .text          0x000000000040100f       0x53 public/samples/calc/main.o
+                0x000000000040100f                main
+ .text          0x0000000000401062       0x18 public/samples/calc/add.o
+                0x0000000000401062                calc_add
+ .text          0x000000000040107a       0x35 public/samples/calc/libcalc.a(mul.o)
+                0x000000000040107a                calc_mul
+ *(.gnu.warning)
+
+.fini
+ *(SORT_NONE(.fini))
+                [!provide]                        PROVIDE (__etext = .)
+                [!provide]                        PROVIDE (_etext = .)
+                [!provide]                        PROVIDE (etext = .)
+                0x0000000000402000                . = ALIGN (CONSTANT (MAXPAGESIZE))
+                0x0000000000402000                . = SEGMENT_START ("rodata-segment", (ALIGN (CONSTANT (MAXPAGESIZE)) + (. & (CONSTANT (MAXPAGESIZE) - 0x1))))
+
+.rodata         0x0000000000402000        0xd
+ *(.rodata .rodata.* .gnu.linkonce.r.*)
+ .rodata        0x0000000000402000        0xd public/samples/calc/main.o
+
+.rodata1
+ *(.rodata1)
+
+.eh_frame_hdr
+ *(.eh_frame_hdr)
+ *(.eh_frame_entry .eh_frame_entry.*)
+
+.eh_frame
+ *(.eh_frame)
+ *(.eh_frame.*)
+
+.sframe
+ *(.sframe)
+ *(.sframe.*)
+
+.gcc_except_table
+ *(.gcc_except_table .gcc_except_table.*)
+
+.gnu_extab
+ *(.gnu_extab*)
+
+.exception_ranges
+ *(.exception_ranges*)
+                0x000000000040300d                . = DATA_SEGMENT_ALIGN (CONSTANT (MAXPAGESIZE), CONSTANT (COMMONPAGESIZE))
+
+.eh_frame
+ *(.eh_frame)
+ *(.eh_frame.*)
+
+.sframe
+ *(.sframe)
+ *(.sframe.*)
+
+.gnu_extab
+ *(.gnu_extab)
+
+.gcc_except_table
+ *(.gcc_except_table .gcc_except_table.*)
+
+.exception_ranges
+ *(.exception_ranges*)
+
+.tdata          0x000000000040300d        0x0
+                [!provide]                        PROVIDE (__tdata_start = .)
+ *(.tdata .tdata.* .gnu.linkonce.td.*)
+
+.tbss
+ *(.tbss .tbss.* .gnu.linkonce.tb.*)
+ *(.tcommon)
+
+.preinit_array  0x000000000040300d        0x0
+                [!provide]                        PROVIDE (__preinit_array_start = .)
+ *(.preinit_array)
+                [!provide]                        PROVIDE (__preinit_array_end = .)
+
+.init_array     0x000000000040300d        0x0
+                [!provide]                        PROVIDE (__init_array_start = .)
+ *(SORT_BY_INIT_PRIORITY(.init_array.*) SORT_BY_INIT_PRIORITY(.ctors.*))
+ *(.init_array EXCLUDE_FILE(*crtend?.o *crtend.o *crtbegin?.o *crtbegin.o) .ctors)
+                [!provide]                        PROVIDE (__init_array_end = .)
+
+.fini_array     0x000000000040300d        0x0
+                [!provide]                        PROVIDE (__fini_array_start = .)
+ *(SORT_BY_INIT_PRIORITY(.fini_array.*) SORT_BY_INIT_PRIORITY(.dtors.*))
+ *(.fini_array EXCLUDE_FILE(*crtend?.o *crtend.o *crtbegin?.o *crtbegin.o) .dtors)
+                [!provide]                        PROVIDE (__fini_array_end = .)
+
+.ctors
+ *crtbegin.o(.ctors)
+ *crtbegin?.o(.ctors)
+ *(EXCLUDE_FILE(*crtend?.o *crtend.o) .ctors)
+ *(SORT_BY_NAME(.ctors.*))
+ *(.ctors)
+
+.dtors
+ *crtbegin.o(.dtors)
+ *crtbegin?.o(.dtors)
+ *(EXCLUDE_FILE(*crtend?.o *crtend.o) .dtors)
+ *(SORT_BY_NAME(.dtors.*))
+ *(.dtors)
+
+.jcr
+ *(.jcr)
+
+.data.rel.ro
+ *(.data.rel.ro.local* .gnu.linkonce.d.rel.ro.local.*)
+ *(.data.rel.ro .data.rel.ro.* .gnu.linkonce.d.rel.ro.*)
+
+.dynamic
+ *(.dynamic)
+
+.got            0x0000000000403010        0x0
+ *(.got)
+ .got           0x0000000000403010        0x0 public/samples/calc/start.o
+ *(.igot)
+                0x0000000000403010                . = DATA_SEGMENT_RELRO_END (., (SIZEOF (.got.plt) >= 0x18)?0x18:0x0)
+
+.got.plt        0x0000000000403010        0x0
+ *(.got.plt)
+ .got.plt       0x0000000000403010        0x0 public/samples/calc/start.o
+ *(.igot.plt)
+ .igot.plt      0x0000000000403010        0x0 public/samples/calc/start.o
+
+.data           0x0000000000403010       0x18
+ *(.data .data.* .gnu.linkonce.d.*)
+ .data          0x0000000000403010        0x0 public/samples/calc/start.o
+ .data          0x0000000000403010       0x18 public/samples/calc/main.o
+                0x0000000000403010                names
+ .data          0x0000000000403028        0x0 public/samples/calc/add.o
+ .data          0x0000000000403028        0x0 public/samples/calc/libcalc.a(mul.o)
+
+.data1
+ *(.data1)
+                0x0000000000403028                _edata = .
+                [!provide]                        PROVIDE (edata = .)
+                0x0000000000403028                . = ALIGN (ALIGNOF (NEXT_SECTION))
+                0x0000000000403028                __bss_start = .
+
+.bss            0x0000000000403028        0x8
+ *(.dynbss)
+ *(.bss .bss.* .gnu.linkonce.b.*)
+ .bss           0x0000000000403028        0x0 public/samples/calc/start.o
+ .bss           0x0000000000403028        0x4 public/samples/calc/main.o
+                0x0000000000403028                calc_accumulator
+ .bss           0x000000000040302c        0x0 public/samples/calc/add.o
+ .bss           0x000000000040302c        0x0 public/samples/calc/libcalc.a(mul.o)
+ *(COMMON)
+                0x0000000000403030                . = ALIGN ((. != 0x0)?0x8:0x1)
+ *fill*         0x000000000040302c        0x4 
+
+.lbss
+ *(.dynlbss)
+ *(.lbss .lbss.* .gnu.linkonce.lb.*)
+ *(LARGE_COMMON)
+                0x0000000000403030                . = ALIGN (0x8)
+                0x0000000000403030                . = SEGMENT_START ("ldata-segment", .)
+
+.lrodata
+ *(.lrodata .lrodata.* .gnu.linkonce.lr.*)
+
+.ldata          0x0000000000405030        0x0
+ *(.ldata .ldata.* .gnu.linkonce.l.*)
+                0x0000000000405030                . = ALIGN ((. != 0x0)?0x8:0x1)
+                0x0000000000405030                . = ALIGN (0x8)
+                0x0000000000403030                _end = .
+                [!provide]                        PROVIDE (end = .)
+                0x0000000000405030                . = DATA_SEGMENT_END (.)
+
+.stab
+ *(.stab)
+
+.stabstr
+ *(.stabstr)
+
+.stab.excl
+ *(.stab.excl)
+
+.stab.exclstr
+ *(.stab.exclstr)
+
+.stab.index
+ *(.stab.index)
+
+.stab.indexstr
+ *(.stab.indexstr)
+
+.comment        0x0000000000000000       0x2d
+ *(.comment)
+ .comment       0x0000000000000000       0x2d public/samples/calc/main.o
+                                         0x2e (size before relaxing)
+ .comment       0x000000000000002d       0x2e public/samples/calc/add.o
+ .comment       0x000000000000002d       0x2e public/samples/calc/libcalc.a(mul.o)
+
+.gnu.build.attributes
+ *(.gnu.build.attributes .gnu.build.attributes.*)
+
+.debug
+ *(.debug)
+
+.line
+ *(.line)
+
+.debug_srcinfo
+ *(.debug_srcinfo)
+
+.debug_sfnames
+ *(.debug_sfnames)
+
+.debug_aranges  0x0000000000000000       0xc0
+ *(.debug_aranges)
+ .debug_aranges
+                0x0000000000000000       0x30 public/samples/calc/start.o
+ .debug_aranges
+                0x0000000000000030       0x30 public/samples/calc/main.o
+ .debug_aranges
+                0x0000000000000060       0x30 public/samples/calc/add.o
+ .debug_aranges
+                0x0000000000000090       0x30 public/samples/calc/libcalc.a(mul.o)
+
+.debug_pubnames
+ *(.debug_pubnames)
+
+.debug_info     0x0000000000000000      0x23d
+ *(.debug_info .gnu.linkonce.wi.*)
+ .debug_info    0x0000000000000000       0x39 public/samples/calc/start.o
+ .debug_info    0x0000000000000039       0xf8 public/samples/calc/main.o
+ .debug_info    0x0000000000000131       0x6f public/samples/calc/add.o
+ .debug_info    0x00000000000001a0       0x9d public/samples/calc/libcalc.a(mul.o)
+
+.debug_abbrev   0x0000000000000000      0x1ae
+ *(.debug_abbrev)
+ .debug_abbrev  0x0000000000000000       0x28 public/samples/calc/start.o
+ .debug_abbrev  0x0000000000000028       0xbd public/samples/calc/main.o
+ .debug_abbrev  0x00000000000000e5       0x4f public/samples/calc/add.o
+ .debug_abbrev  0x0000000000000134       0x7a public/samples/calc/libcalc.a(mul.o)
+
+.debug_line     0x0000000000000000      0x17b
+ *(.debug_line .debug_line.* .debug_line_end)
+ .debug_line    0x0000000000000000       0x4f public/samples/calc/start.o
+ .debug_line    0x000000000000004f       0x6c public/samples/calc/main.o
+ .debug_line    0x00000000000000bb       0x53 public/samples/calc/add.o
+ .debug_line    0x000000000000010e       0x6d public/samples/calc/libcalc.a(mul.o)
+
+.debug_frame    0x0000000000000000       0xc0
+ *(.debug_frame)
+ .debug_frame   0x0000000000000000       0x40 public/samples/calc/main.o
+ .debug_frame   0x0000000000000040       0x40 public/samples/calc/add.o
+ .debug_frame   0x0000000000000080       0x40 public/samples/calc/libcalc.a(mul.o)
+
+.debug_str      0x0000000000000000      0x123
+ *(.debug_str)
+ .debug_str     0x0000000000000000      0x123 public/samples/calc/start.o
+                                         0x35 (size before relaxing)
+ .debug_str     0x0000000000000123       0xe7 public/samples/calc/main.o
+ .debug_str     0x0000000000000123       0xa3 public/samples/calc/add.o
+ .debug_str     0x0000000000000123       0xaa public/samples/calc/libcalc.a(mul.o)
+
+.debug_loc
+ *(.debug_loc)
+
+.debug_macinfo
+ *(.debug_macinfo)
+
+.debug_weaknames
+ *(.debug_weaknames)
+
+.debug_funcnames
+ *(.debug_funcnames)
+
+.debug_typenames
+ *(.debug_typenames)
+
+.debug_varnames
+ *(.debug_varnames)
+
+.debug_pubtypes
+ *(.debug_pubtypes)
+
+.debug_ranges
+ *(.debug_ranges)
+
+.debug_addr
+ *(.debug_addr)
+
+.debug_line_str
+                0x0000000000000000       0x7d
+ *(.debug_line_str)
+ .debug_line_str
+                0x0000000000000000       0x7d public/samples/calc/start.o
+                                         0x22 (size before relaxing)
+ .debug_line_str
+                0x000000000000007d       0x49 public/samples/calc/main.o
+ .debug_line_str
+                0x000000000000007d       0x46 public/samples/calc/add.o
+ .debug_line_str
+                0x000000000000007d       0x46 public/samples/calc/libcalc.a(mul.o)
+
+.debug_loclists
+ *(.debug_loclists)
+
+.debug_macro
+ *(.debug_macro)
+
+.debug_names
+ *(.debug_names)
+
+.debug_rnglists
+ *(.debug_rnglists)
+
+.debug_str_offsets
+ *(.debug_str_offsets)
+
+.debug_sup
+ *(.debug_sup)
+
+.gnu.attributes
+ *(.gnu.attributes)
+
+/DISCARD/
+ *(.note.GNU-stack)
+ *(.gnu_debuglink)
+ *(.gnu.lto_*)
+OUTPUT(public/samples/calc/calc elf64-x86-64)

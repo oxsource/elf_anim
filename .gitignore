@@ -1,0 +1,14 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+.vite
+coverage
+playwright-report
+test-results
+
+# local-only environment files
+.env
+.env.*
+!.env.example

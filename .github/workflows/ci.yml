@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend checks
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit + golden tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+  samples:
+    name: Reproducible Linux samples
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Ubuntu 24.04 samples image
+        run: bash tools/samples/docker.sh image
+
+      - name: Rebuild samples in the pinned container
+        run: bash tools/samples/docker.sh build
+
+      - name: Verify manifest, golden facts and runtime outputs
+        run: bash tools/samples/docker.sh verify
+
+      - name: Ensure rebuilt samples are reproducible
+        run: git diff --exit-code -- public/samples

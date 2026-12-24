@@ -1,0 +1,599 @@
+# ELF 漫游指南：交互式 ELF 学习项目实现计划
+
+> 文档版本：v0.5（M0 已完成：环境、工程壳、首批真实样本、manifest、golden 校验与 CI）  
+> 日期：2026-12-24  
+> 工作目录：`elf_anim`  
+> 状态：M0 完成，下一步进入 M1 文件视角
+
+---
+
+## 1. 项目定位
+
+**一句话**：把“一个 C 程序如何变成 ELF 文件、又如何变成一个 Linux 进程”做成一条可走、可点、可回放的交互式旅程。
+
+**目标读者**
+
+- 读过或正在读《程序员的自我修养——链接、装载与库》的开发者；
+- 想系统理解编译、链接、装载、动态链接，但被 `readelf` 输出和抽象概念卡住的人；
+- 需要为调试、性能分析、二进制安全打基础的工程师或高年级学生。
+
+**学完后应该能回答**
+
+1. 同一个 ELF 文件，为什么链接器、内核、动态链接器、调试器“看到”的结构不一样？section 和 segment 分别给谁用？
+2. 一行 C 代码怎样经过预处理、编译、汇编，变成一个带重定位的 `.o` 文件？
+3. 静态链接器如何做符号解析、归档成员提取和重定位？链接控制脚本又如何决定节放在哪些地址、如何组成 segment？
+4. 内核怎样把一个 ELF 文件映射成进程地址空间？PIE、ASLR、按需分页在其中起什么作用？
+5. `SONAME`、`DT_NEEDED`、搜索路径与符号版本如何决定运行时加载哪个 `.so`？第一次调用 `puts` 为什么要经过 PLT、GOT 和动态链接器？
+6. `_start` 到 `main` 之间发生了什么？TLS、构造函数和退出流程在哪里？
+7. RELRO、NX、PIE、CET、Build ID 等现代 Linux 特性怎样体现在 ELF 字段里？
+
+**明确不做的事**
+
+- 不是完整编译器、链接器或 x86-64 模拟器；
+- 不是生产级 ELF 分析/反汇编工具；
+- v1 只深入支持 **Linux x86-64、ELF64、小端、System V ABI + glibc/GNU binutils 参考行为**；
+- 不在浏览器里真正执行机器码或启动 Linux 内核；运行时场景是**由真实 ELF 数据驱动的教学模拟**，且会在界面上明确标注。
+
+---
+
+## 2. 规范与技术基线
+
+### 2.1 “最新 ELF 规范”的实际情况
+
+ELF 通用规范并没有一个不断快速迭代的新版本：公开的 System V ELF gABI 最新草案仍是 **4.1（2013-06-10）**，此后新增的大量实用特性主要出现在处理器补充规范、Linux 内核、glibc 和 GNU binutils 中。因此本项目采用“**稳定通用基线 + 可追溯的 Linux 扩展**”策略，而不是笼统地说“按最新规范”。
+
+| 层面 | 采用基线 | 在项目中的用途 |
+| --- | --- | --- |
+| ELF 通用格式 | System V ELF gABI 4.1（latest draft，2013-06-10） | ELF 头、节、符号、重定位、程序头、动态段等通用结构 |
+| x86-64 处理器补充 | System V AMD64 psABI 1.0 / 当前 master（仍在修订） | 重定位类型、PLT/GOT、TLS、CET 属性、栈布局等 |
+| Linux ABI | `elf(5)`、`execve(2)`、`ld.so(8)`，内核 `binfmt_elf` 与 glibc 动态链接器行为 | 装载、辅助向量、解释器、动态链接、符号查找 |
+| 参考实现 | 固定摘要的 Ubuntu 24.04 容器（实测：Ubuntu 24.04.5 LTS / GCC 13.3.0 / GNU binutils 2.42 / glibc 2.39-0ubuntu8.14） | 所有示例二进制、反汇编、重定位、运行输出都在其中生成并记录版本 |
+| 灵感来源 | 《程序员的自我修养——链接、装载与库》 | 章节主题与学习路径的启发；所有图文与动画均为原创 |
+
+**内容真实性标记**：每个关键画面上都提供三种小标签，避免把教学简化误当成 Linux 源码事实。
+
+- `真实产物`：数值直接来自真实 ELF 文件或真实命令输出；
+- `参考实现`：描述 glibc/GNU binutils 的具体行为，版本写入清单；
+- `教学模拟`：为了可视化而简化的流程或合成地址，明确说明与真实内核/硬件的差异。
+
+### 2.2 示例产物可复现
+
+每个示例都在 Linux 容器中构建，并生成 `manifest.json` 记录：
+
+- 容器镜像摘要、GCC/binutils/glibc 版本；
+- 完整编译与链接命令；
+- 输入源文件与二进制 SHA-256；
+- `readelf -h -l -S -s -r -d -n`、`objdump -dr -M intel` 等输出摘要；
+- 预期运行输出（如构造函数/析构函数顺序）。
+
+浏览器端以真实二进制为准，`src/core/elf` 解析结构，预生成的 JSON 只补充反汇编、源码行映射与命令输出，避免“前端图和真实文件各说各话”。
+
+### 2.3 Linux 验证环境：Colima + Ubuntu 24.04 容器（已实测）
+
+开发机为 macOS Intel（`x86_64`），没有本地 `readelf`、GNU ld 或 Docker。因此用 **Colima（Lima + Apple Virtualization.framework）** 启动 Linux 虚拟机，再在虚拟机内用 Docker 运行固定摘要的 **Ubuntu 24.04 容器**，作为示例产物构建与运行时验证环境。
+
+```text
+macOS 13.7.8 x86_64
+  └─ Colima v0.10.3 / Lima 2.3.1 VM（vmType=vz，virtiofs，2 CPU / 4 GiB RAM / 30 GiB 磁盘）
+       │  Ubuntu 24.04.4 LTS，Linux 6.8.0-117-generic（真实 Linux 内核）
+       └─ Docker（client 29.10.2 / server 29.5.2 / buildx v0.39.1）
+            └─ Ubuntu 24.04.5 LTS 容器（ubuntu:24.04@sha256:541f4bc6…）
+                 ├─ GCC 13.3.0 / GNU ld & as 2.42 / glibc 2.39-0ubuntu8.14
+                 ├─ tools/samples/build.sh → build.mjs：编译 6 个示例家族并生成 manifest（26 个产物 / 21 个 ELF）
+                 ├─ tools/samples/verify.mjs：重跑 readelf/objdump/ar 与运行输出，逐项校验（已通过）
+                 └─ tools/samples/smoke.sh：环境冒烟验证（已通过）
+```
+
+**为什么分两层**
+
+- **Ubuntu 24.04 容器**锁住用户态工具链：GCC、GNU ld、GNU binutils、glibc 与动态链接器都来自固定基线；加上基础镜像摘要、包版本与产物 SHA-256，构成可复现构建清单。
+- **Colima Linux VM** 提供真实 Linux 内核：`execve`、页错误、ASLR、`/proc/<pid>/maps`、`ld.so` 与 `LD_DEBUG` 等运行时观察是真实内核行为，而不是前端模拟。本次 Colima 的 VM 镜像本身就是 Ubuntu 24.04 系（内核 6.8.0-117-generic），但容器与 VM 的内核/用户态版本仍分别记录，不能互相替代。
+- `.ko` 模块加载、系统级 core 策略等依赖具体内核配置的能力不在容器内验证（仍作为可选扩展，必要时另起 Lima Ubuntu cloud VM 或 CI）。
+
+**启动与验证命令**
+
+```bash
+# 可选：网络受限时在启动 Colima 的 shell 中设置代理
+export https_proxy=http://127.0.0.1:7890 http_proxy=http://127.0.0.1:7890 \
+       all_proxy=socks5://127.0.0.1:7890 no_proxy=localhost,127.0.0.1,::1
+
+colima start --cpu 2 --memory 4 --disk 30
+colima status
+
+# 构建 Ubuntu 24.04 用户态基线（国内网络可用 APT_MIRROR 加速）
+docker build --build-arg APT_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/ubuntu \
+  -t elf-anim/samples tools/samples
+
+# 冒烟验证：编译/运行 hello，检查 ELF 头、程序头、动态段、LD_DEBUG、maps、ASLR
+docker run --rm -v "$PWD":/work -w /work elf-anim/samples \
+  bash tools/samples/smoke.sh
+```
+
+**本次实测结果（2026-12-24）**
+
+| 项目 | 实测值 / 结论 |
+| --- | --- |
+| 宿主机 | macOS 13.7.8（Intel `x86_64`，4 核 / 16 GiB，空余磁盘约 165 GiB） |
+| Colima / Lima / Docker | Colima v0.10.3、Lima 2.3.1、Docker client 29.10.2、server 29.5.2、buildx v0.39.1 |
+| VM 驱动与挂载 | `vmType=vz`（macOS Virtualization.framework）、`mountType=virtiofs`；2 CPU / 4 GiB / 30 GiB |
+| VM | Ubuntu 24.04.4 LTS，`Linux 6.8.0-117-generic x86_64` |
+| 容器基础镜像 | `ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09`（Ubuntu 24.04.5 LTS） |
+| 用户态工具链 | GCC/g++ 13.3.0、GNU ld/as 2.42、glibc 2.39-0ubuntu8.14 |
+| 冒烟结果 | `gcc -g -O0 hello.c` 与 `gcc -c` 成功；`readelf` 读出 ELF64 PIE、13 个程序头、`PT_INTERP=/lib64/ld-linux-x86-64.so.2`；两次运行 `main/puts/stack` 地址不同（PIE+ASLR 生效）；`LD_DEBUG=libs` 与 `/proc/self/maps` 可用；`randomize_va_space=2` |
+| 默认编译特征 | 该 GCC 默认生成 **PIE + `BIND_NOW`（full RELRO）+ `.plt.sec`/IBT 相关布局**。因此示例要显式构建 `-Wl,-z,lazy` / `-Wl,-z,norelro` 版本才能演示惰性绑定与无 RELRO 对照，并在清单中记录工具链版本 |
+
+**安装备注（Intel macOS 13 实测）**
+
+- Homebrew 在当前 Intel + macOS 13 上没有 `lima` / `colima` / `docker` 的预编译 bottle，会从源码编译 Go、Lima、Docker CLI，实测耗时很长且被中断。因此本机实际使用官方预编译发行包安装：
+  - Lima v2.3.1（官方 `Darwin-x86_64` 压缩包）→ `/usr/local/opt/lima`，并链接 `limactl` 与 `lima` 包装脚本到 `/usr/local/bin`（Colima 依赖命令名 `lima`，只装 `limactl` 会报 `lima not found`）；
+  - Colima v0.10.3（官方 `Darwin-x86_64` 二进制）→ `/usr/local/opt/colima/colima` → `/usr/local/bin/colima`；
+  - Docker CLI 29.10.2（官方静态压缩包）→ `/usr/local/opt/docker-cli/docker` → `/usr/local/bin/docker`；
+  - buildx v0.39.1 → `~/.docker/cli-plugins/docker-buildx`。
+- 在较新的 macOS（有 bottle）上可直接 `brew install colima docker docker-buildx`，效果相同。官方预编译二进制只是替代安装路径，不改变验证基线。
+- 首次 `colima start` 会下载 Colima 的 Ubuntu 24.04 最小云镜像（`ubuntu-24.04-minimal-cloudimg-amd64-docker.raw.gz`，约 358 MB），本次网络约 20 分钟；缓存在 `~/Library/Caches/colima/caches/`，之后启动很快。
+- Colima 0.10.x 在 Intel + macOS 13 启动 `vz` 时会打印“Linux 6.12 需要 macOS 15.5+”的通用警告；本次镜像内核为 6.8.0，实际启动、`colima ssh` 与 Docker 均正常。若未来升级到 6.12+ 内核，Intel + 旧 macOS 需要改用 `qemu`（另装 QEMU）或升级 macOS/换机器。
+
+**代理与 APT 镜像（本机网络实测）**
+
+- Colima 启动时会把宿主机的 `127.0.0.1` 代理自动改写为 VM 网关地址（本次日志显示 `http://192.168.5.2:7890`）写入 Docker daemon 配置，`docker pull ubuntu:24.04` 正常。
+- 但给 `docker build` 传 `http_proxy=http://192.168.5.2:7890` 时，`apt` 连接该代理超时/极慢。实测容器直连 `http://mirrors.tuna.tsinghua.edu.cn/ubuntu` 可用（约 4.4 MB/s），因此 Dockerfile 提供 `APT_MIRROR` 构建参数：国内网络构建时传入清华镜像，默认仍为 `archive.ubuntu.com`；不要把 `http_proxy` 构建参数塞进 apt 层。
+- 代理地址与镜像选择属于本机/网络环境配置，不提交进仓库；`Dockerfile` 只保留通用的 `APT_MIRROR` 参数。
+
+**日常约定**
+
+- 日常前端开发**不需要**启动 Colima；只有重建/校验示例产物和做运行时实验时才需要。空闲时用 `colima stop` 释放资源。
+- 仓库位于 `$HOME` 下，`virtiofs` 默认挂载可访问；示例构建统一通过 `-v "$PWD":/work -w /work` 挂载仓库运行。
+- `tools/samples/Dockerfile` 固定基础镜像摘要；实际 GCC、GNU ld、binutils、glibc 版本写入 `public/samples/manifest.json`（M0 随示例构建脚本生成）。
+- 回退路径：GitHub Actions 的 `ubuntu-24.04` runner、远程 Linux 主机，或直接用 Lima 启动 Ubuntu cloud 镜像（需要验证内核相关能力时）。
+
+**验证边界**
+
+| 能力 | 容器内验证 | 说明 |
+| --- | --- | --- |
+| GCC 编译、静态链接、重定位 | 可以 | 真实 Ubuntu 24.04 用户态工具链 |
+| `ld -T` 链接脚本与真实布局 | 可以 | 真实 GNU ld 2.42；与第 5 章沙盘逐项对照 |
+| `SONAME/DT_NEEDED/RUNPATH`、版本脚本 | 可以 | 真实 `readelf -d`、真实 `ld.so`（glibc 2.39） |
+| `LD_DEBUG`、lazy/NOW、`/proc/<pid>/maps`、ASLR | 可以 | 在 Colima VM 的真实内核 6.8 上观察；冒烟已覆盖部分能力 |
+| 非 root 用户的搜索路径/setuid 特例 | 可配置 | 容器内创建普通用户并设置权限后验证 |
+| `.ko` 加载、内核版本相关行为、系统级 core 策略 | 不适用 | 容器内不做；可选扩展另用 Ubuntu VM/CI |
+
+---
+
+## 3. 体验设计：一条主线，多重视角
+
+### 3.1 主线与视角矩阵
+
+```text
+C 源码 → 预处理(.i) → 编译(.s) → 汇编(.o) → 静态链接 → 链接控制脚本布局 → ELF → 装载 → 动态链接 → 运行 → 退出
+                                                              │
+                                                  多视角透镜（文件 / 节 / 段 / 动态表 / 进程）
+```
+
+- **文件视角**：偏移、字节、节、符号表、字符串表、重定位表、动态段；
+- **运行时视角**：虚拟地址、段/页映射、栈与辅助向量、PLT/GOT、堆/库映射、CPU 寄存器与调用栈；
+- **同步关系**：在任一视角选中一个对象（一个符号、一条重定位、一个段、一个页），其他视角自动高亮它的对应物。例如点中 `.rela.plt` 里 `puts` 的重定位，段视图高亮所属 `PT_LOAD`，内存视图高亮对应 GOT 槽位。
+
+同一个 ELF 文件，不同角色只“看见”自己关心的结构。本项目把这些读者做成可切换的**视角透镜**：
+
+| 视角 | 主要读取的结构 | 关心的问题 | 典型工具 / 接口 | 对应章节 |
+| --- | --- | --- | --- | --- |
+| 文件 / 字节 | ELF 头、偏移、原始字节 | 这些字节是什么？在文件哪里？ | hexdump、`readelf -h` | 1 |
+| 链接器 | section、`.symtab`、`.rela.*`、归档、链接控制脚本 | 符号如何决议？输入节如何合并、放在哪个地址？ | GNU ld、`nm`、`readelf -S/-s/-r` | 2、4、5 |
+| 装载器（内核） | program header、`PT_LOAD`、`PT_INTERP`、`PT_GNU_*` | 哪些区间以什么权限映射？入口在哪？ | `execve`、`readelf -l`、`/proc/<pid>/maps` | 2、6 |
+| 动态链接器 | `PT_DYNAMIC`、`.dynsym/.dynstr`、hash/version 表、`.rela.plt/.rela.dyn`、GOT/PLT、`DT_NEEDED/DT_SONAME/DT_RUNPATH` | 依赖谁？符号从哪来？GOT 何时被改写？ | `ld.so`、`readelf -d`、`ldconfig` | 7 |
+| 调试 / 分析 | `.symtab`、`.debug_*`、`.eh_frame`、Build ID、`.gnu_debuglink` | 源码行、函数名、unwind 信息在哪？ | gdb、addr2line、`objdump -g` | 9 |
+| 运行时 / 进程 | 页表、VMA、栈与 `auxv`、TLS/TCB、调用栈 | 此刻内存里有什么？CPU 在做什么？ | `/proc/<pid>/maps`、gdb、strace | 6、8 |
+| 安全 | `PT_GNU_STACK`、`PT_GNU_RELRO`、`PT_GNU_PROPERTY`、`DT_FLAGS*`、notes | 哪些缓解措施开启？证据是哪几个字段？ | `readelf`、checksec | 7、9 |
+
+> **section 给链接器与调试器看，segment 给内核装载器与动态链接器看。** 两者描述同一份文件的不同切法：第 2 章先建立叠层关系，第 5 章展示链接器如何通过脚本生成节与段，第 6 章展示内核如何按段映射，第 7 章展示动态链接器如何按 `PT_DYNAMIC` 工作。
+
+### 3.2 六种核心交互模式
+
+1. **可回放时间线**：每章是一组确定的步骤快照，支持播放/暂停、单步前进后退、调速、点击事件跳转、键盘操作；每一步都有短说明、对应源码行或真实命令输出。
+2. **字节联动**：图、字段卡片、十六进制视图三者双向高亮；点字段跳到字节，点字节反查字段。
+3. **视角透镜**：同一示例在文件偏移、section、segment、动态表、进程映射等视图之间切换；选中对象保持不变，只改变“谁在看、看到什么”，帮助理解同一份数据的多重身份。
+4. **对比实验**：`-O0` vs `-O2`、默认链接脚本 vs 自定义脚本、PIE vs no-PIE、ASLR 开/关、lazy vs NOW、有/无 SONAME、partial vs full RELRO、strip vs 未 strip。
+5. **打开引擎盖**：每个结论旁可展开真实 `readelf` / `objdump` / `ldd` 命令与输出，并标明“在哪个示例文件上运行”。
+6. **小测与挑战**：即时反馈，答错时可直接跳回相关步骤，而不是只给对错。
+
+### 3.3 视觉与可访问性
+
+- **视觉方向**：深色“系统实验室”风格，十六进制与表格用等宽字体；文件视图偏冷色蓝图，运行时视图偏暖色机房；统一色义如下：
+
+| 语义 | 建议颜色 | 用途 |
+| --- | --- | --- |
+| 代码/可执行 | 青蓝 | `.text`、PLT、RX 段 |
+| 只读数据 | 青绿 | `.rodata`、R 段 |
+| 可写数据 | 琥珀 | `.data`、RW 段 |
+| 零填充 | 紫色虚线轮廓 | `.bss`、memsz 超出 filesz 的部分 |
+| 动态链接/重定位 | 品红 | `.dynamic`、`.rela.*`、GOT/PLT 跳转 |
+| 符号/调试元数据 | 中性灰 | `.symtab`、`.strtab`、`.debug_*` |
+| 可写/错误/未解析 | 红/橙红 | 未定义符号、冲突、无 RELRO |
+
+- 颜色之外同时使用纹理/图标/文字标签，保证色觉障碍用户可读；
+- 所有动画提供“减少动效”模式（直接跳到终态）和 2D 替代视图；
+- 键盘可操作时间线、标签页和十六进制视图；图表和 3D 场景提供文字摘要；
+- 中文界面为主，术语保留英文并用悬浮/侧栏解释；不依赖外部 CDN 字体或脚本。
+
+---
+
+## 4. 章节设计
+
+### 4.1 总览
+
+| # | 章节 | 回答的问题 | 标志性交互 | 里程碑 |
+| --- | --- | --- | --- | --- |
+| 序 | 一张地图，多重视角 | 这门课怎么走？同一个文件为什么有不同读法？ | 全链路地图、视角透镜、示例程序介绍 | M1 |
+| 1 | ELF 头：文件的身份证 | 前 64 个字节到底说了什么？ | 字节显微镜、大小端翻转、找入口点 | M1 |
+| 2 | 节、段与符号：文件里的地图 | `.text/.data/.bss` 在哪里？section 和 segment 是什么关系？ | 文件地图、符号追踪、section/segment 叠层与视角矩阵 | M1 |
+| 3 | 从 C 到机器码：编译流水线 | 一行 C 如何变成带重定位的 `.o`？ | 四栏流水线、`-O0/-O2` 对比、指令字节联动 | M2 |
+| 4 | 静态链接：符号决议与重定位 | 多个 `.o` 和归档如何合成可执行文件？ | 链接工作台、归档成员提取、重定位补丁动画 | M2 |
+| 5 | 链接控制脚本：谁决定地址与布局 | `.text` 为什么在这个地址？脚本如何影响节与段？ | “布局沙盘”：默认脚本 vs 自定义 `MEMORY/SECTIONS/PHDRS/AT>`，真实 `ld -T` 产物 | M2 |
+| 6 | 装载：从文件到进程 | 内核如何把段映射进地址空间？ | Three.js“内存剧场”、页表走查、缺页、ASLR | M3 |
+| 7 | 动态链接：第一次调用 `puts` 与 SONAME 链 | 为什么要绕 PLT/GOT？`SONAME` 如何决定加载谁？ | 电话交换台式调用流、SONAME 依赖链、lazy/NOW、搜索路径与符号版本 | M4 |
+| 8 | 运行时接力：从 `_start` 到退出 | `main` 前后发生了什么？TLS 在哪里？ | 调用栈时间线、寄存器面板、双线程 TLS 对比 | M5 |
+| 9 | 安全、调试与 ELF 家族 | RELRO/NX/PIE 如何从字段看出来？ | 加固仪表盘、strip 实验、ELF 家族图鉴 | M5 |
+| 10 | 综合实验室 | 我能不能独立读懂一个 ELF？ | “Hello 的一生”总时间线、上传本地 ELF、挑战模式 | M6 |
+
+### 4.2 分章详述
+
+#### 序章：一张地图，多重视角
+
+- **学什么**：全书路线；`hello` 示例从源码到退出的位置；文件偏移与虚拟地址是两套坐标；链接器、装载器、动态链接器、调试器各自读取哪些表；后续每章会拆开哪一层。
+- **交互与效果**：首页是一张可缩放的全链路地图，示例 ELF 文件从左侧“文件”滑入右侧“地址空间”的预览动画；点击任一站点跳到对应章节。用户可以选择“先看文件，再看进程”或按推荐顺序学习。
+- **数据与边界**：只做导览，不引入未经解释的数值。
+- **验收**：所有章节入口可达；进度保存在本地 `localStorage`。
+
+#### 第 1 章：ELF 头——文件的身份证
+
+- **学什么**：`e_ident`（魔数、`EI_CLASS`、`EI_DATA`、`EI_VERSION`、`EI_OSABI`）；`e_type`、`e_machine`、`e_version`、`e_entry`、`e_phoff`、`e_shoff`、`e_flags` 与各表项大小/数量字段；小端字节序；`e_entry` 是虚拟地址而不是文件偏移；ELF64 头 64 字节与 ELF32 头 52 字节的布局差异。
+- **交互与效果**：
+  - “字节显微镜”：上方是带偏移的十六进制与 ASCII，中间是字段卡片，下方是二进制位与解码结果；悬停/点击任意一侧，其余两侧同步高亮；
+  - 点击 `e_entry` 时同时显示它的十六进制值与“如何从程序头找到入口代码”的下一步提示；
+  - 小端演示：把 `02 00`、`3e 00` 等字节翻转组合成 `0x0002`、`0x003e` 的过渡动画；
+  - 小挑战：“找出 `e_entry` 对应的字节”“这个文件是 ET_REL 还是 ET_DYN？”；
+  - 显示真实 `readelf -h` 输出对照。
+- **数据与边界**：全部来自真实 `hello` / `calc.o` 的字节，`elf-core` 实时解析；不模拟。
+- **验收**：头部所有字段解析正确；截断或非法魔数文件有友好提示；与 `readelf -h` 逐字段一致。
+
+#### 第 2 章：节、段与符号——文件里的地图
+
+- **学什么**：节头表字段（`sh_name/sh_type/sh_flags/sh_addr/sh_offset/sh_size/sh_link/sh_info/sh_addralign/sh_entsize`）；常见节（`.text/.rodata/.data/.bss/.symtab/.strtab/.dynsym/.dynstr/.rela.text/.eh_frame/.comment/.note.*`）；`SHT_NOBITS` 与 `.bss` 不占文件字节；符号表项（`st_name/st_info/st_other/st_shndx/st_value/st_size`）、绑定/类型/可见性、未定义符号；重定位表项的 `r_offset`、`r_info`、`r_addend`；**section 供链接与调试使用，segment 供内核装载使用**，二者不是一一对应；同一文件在链接器、装载器、动态链接器、调试器眼中的不同切面。
+- **交互与效果**：
+  - “文件地图”：按文件偏移画出节的色块与对齐空隙，支持缩放、筛选和点击；
+  - 点击节显示十六进制、ASCII、解析后的表项（如 `.symtab` 显示为可读表格）；悬停符号时只高亮其对应的 `st_name` 字符串字节与定义所在节；
+  - “符号追踪”：从 `main` 或未定义符号跳到 `.rela.text` 中的引用；未定义符号用虚线连接到其重定位条目；
+  - “section → segment 叠层”：切换后显示每个 `PT_LOAD` 覆盖了哪些节、哪些空隙被一起读入，以及 `.bss` 如何从 `p_memsz > p_filesz` 中“长出来”；
+  - “视角透镜”：在文件偏移、section、segment、dynamic 四个视图间切换，保持同一选中对象联动，并用提示卡说明“谁在读这张表、为什么需要它”；
+  - 文件大小 vs 内存大小滑杆：拖动显示 `.bss` 只增加内存尺寸，不增加文件尺寸。
+- **数据与边界**：真实 `hello` 与目标文件；解析器结果与 `readelf -S -s -r -l` 对照。
+- **验收**：节、符号、字符串、重定位解码正确；扩展节数量/越界输入不崩溃；四种视角的同一对象联动高亮一致；颜色与图例一致。
+
+#### 第 3 章：从 C 到机器码——编译流水线
+
+- **学什么**：预处理（宏展开、头文件包含、条件编译）→ 编译（生成汇编）→ 汇编（生成 `ET_REL` 目标文件）→ 链接前的状态；为什么 `.o` 中代码地址从 0 开始、外部符号与字符串引用要靠重定位；编译器优化 `-O0` 与 `-O2` 的差别；调试信息 `-g` 如何帮助源码行对应。
+- **交互与效果**：
+  - 四栏“流水线”：C 源码 → 预处理输出 → Intel 语法汇编 → `.o`（节地图 + 十六进制 + 重定位列表）；
+  - 点“下一步”逐阶段变形，每一步高亮新产生的部分（例如宏在 `.i` 中消失、字符串字面量进入 `.rodata`、`call` 指令留下 `R_X86_64_PLT32`/`PC32` 占位）；
+  - 点击某条汇编指令，高亮它对应的二进制字节和（若存在）重定位条目；
+  - `-O0` / `-O2` 切换：并排显示汇编行数、代码节大小、被优化掉的指令，并解释“优化不是魔法，是删/换了什么”；
+  - 命令抽屉展示真实 `gcc` 命令与 `objdump -dr -M intel` 输出。
+- **数据与边界**：真实 GCC 输出与 `.o` 文件预生成；**不在浏览器中编译 C**，界面明确说明这是回放真实构建产物。
+- **验收**：源码行、汇编、字节、重定位之间的映射来自构建清单而非手工编造；两种优化级别可切换。
+
+#### 第 4 章：静态链接——符号决议与重定位
+
+- **学什么**：静态链接的完整步骤——符号解析（强符号/弱符号/COMMON/未定义）、静态归档 `.a` 的成员提取规则与顺序敏感性、输入节合并、重定位计算、入口点与 `crt` 目标文件；常见 x86-64 重定位：`R_X86_64_64`、`R_X86_64_PC32`、`R_X86_64_PLT32`、`R_X86_64_32S` 等；地址如何进一步由链接控制脚本决定见第 5 章。
+- **交互与效果**：
+  - “链接工作台”：左栏放 `main.o`、`add.o` 与 `libcalc.a`，中栏是符号决议表（每个符号来自哪个目标文件、强/弱、保留/丢弃），右栏是逐渐成形的输出节与重定位列表；
+  - 逐步播放：合并符号表 → 按需从归档抽取成员（未被引用的成员保持灰色，解释“为什么没有链进来”）→ 合并同名输入节 → 对每条重定位执行“打补丁”：放大显示重定位位置前后字节、公式与代入值；
+  - 情景切换：两个强符号冲突 → 链接错误；强符号覆盖弱符号；把 `-lcalc` 放到引用它的目标文件前面 → 未定义引用；循环依赖时用 `--start-group/--end-group`；
+  - 可选高级开关：`-ffunction-sections -fdata-sections -Wl,--gc-sections` 的节回收效果。
+- **数据与边界**：真实 `.o`、归档与重定位表；重定位计算先使用教学用确定性地址，不保证与 GNU ld 逐字节相同，但公式与结果对照真实 `readelf -r` / `ld` 验证；真实脚本产物与完整布局控制由第 5 章展示。
+- **验收**：支持的重定位计算正确；冲突/顺序场景与 GNU ld 语义一致；能明确说出“链接器不是把文件拼在一起，而是在决议符号和改写地址”。
+
+#### 第 5 章：链接控制脚本——谁决定地址与布局
+
+- **学什么**：链接控制脚本（linker script，`ld -T` / `-Wl,-T`）与符号版本脚本（version script，`--version-script`）的区别；GNU ld 默认脚本（`ld --verbose`）；`ENTRY`、`MEMORY` 内存区域、`SECTIONS` 中的输入节与输出节、位置计数器 `.`、`ALIGN`、`KEEP`、`AT>`/`AT`（VMA 与 LMA 分离）、符号定义与 `PROVIDE/HIDDEN`、`/DISCARD/`、`ASSERT`、`INCLUDE`；`PHDRS` 如何显式控制 `PT_LOAD` 等段及其权限；输出节如何被归入段；为什么引导程序、内核、嵌入式项目需要自定义脚本；GNU ld 与 lld 对脚本子集支持的差异（本项目以 GNU ld 为准）。
+- **交互与效果（“布局沙盘”）**：
+  - 用 `tiny` 示例：左侧切换默认脚本与自定义 `link.ld`，中间显示 `.text/.rodata/.data/.bss` 输出节的地址、大小与对齐空隙，右侧实时生成 `PT_LOAD` 段条带与权限；切换脚本时地址和段的变化以过渡动画呈现；
+  - 可调参数：`ENTRY`、`MEMORY` 起始地址/大小、输出节起始地址、对齐、`AT>` 加载地址、是否把 `.data` 放进单独段、`KEEP` 关键节等；每次改动同步显示对 `readelf -S -l` 与 map 文件的影响；
+  - “脚本实验”提供若干预置脚本变体（由 Linux 容器中的真实 GNU ld 构建）：如 ROM+RAM 两段布局、`.data` 独立加载地址（LMA ≠ VMA）、显式 `PHDRS`、未对齐导致段合并；浏览器内切换预置变体并对比真实产物，不在浏览器里运行 `ld`；
+  - “脚本 vs 版本脚本”对照卡：`-Wl,-T,link.ld` 改变节/段布局与地址，`--version-script=greet.map` 控制符号的导出/隐藏与版本节点（如 `global: greet; local: *;`），混用/混淆时的现象；
+  - 常见错误演示：输出节未按页对齐导致权限被合并扩大、`KEEP` 遗漏导致 `--gc-sections` 回收入口或关键节、`AT>` 使用不当导致 LMA 与 VMA 错位。
+- **数据与边界**：预置脚本变体全部由 Linux 容器内真实 GNU ld 构建，`readelf -S -l`、`ld -Map` 与加载后的 `readelf -l` 作为校验基准；可交互沙盘运行的是**教学布局模拟器**，只支持脚本语义子集，不替代 GNU ld；界面区分“真实产物”与“教学沙盘”。
+- **验收**：每个预置脚本变体的沙盘结果与真实 `readelf -S -l` 的地址、权限、段归属一致；能解释输入节→输出节→段、VMA/LMA 与 `AT>`、`MEMORY`/`SECTIONS`/`PHDRS` 的作用；能区分链接控制脚本与符号版本脚本。
+
+#### 第 6 章：装载——从文件到进程
+
+- **学什么**：承接第 5 章的布局，内核只看 program header：`PT_LOAD`、`PT_INTERP`、`PT_PHDR`、`PT_DYNAMIC`、`PT_TLS`、`PT_GNU_STACK`、`PT_GNU_RELRO`、`PT_GNU_EH_FRAME`、`PT_GNU_PROPERTY`；`p_offset/p_vaddr/p_filesz/p_memsz/p_flags/p_align`；装载偏置（ET_EXEC 无偏置，ET_DYN/PIE 加随机基址）；`p_vaddr ≡ p_offset (mod p_align)`；`.bss` 零填充；`execve` 建立初始栈（`argc/argv/envp/auxv`）与寄存器；`AT_PHDR/AT_ENTRY/AT_BASE`；4 级页表、TLB、按需分页与页错误；`/proc/<pid>/maps` 权限。
+- **交互与效果（Three.js 主场景“内存剧场”）**：
+  - 2.5D 正交/轻等距场景，从左到右：**ELF 文件与段** → **虚拟地址空间** → **MMU/TLB 与 4 级页表** → **物理内存帧与 CPU**；总线用发光包动画表示取指/页表访问/缺页处理；
+  - 时间线步骤：`execve` 校验 → 映射主程序与解释器 → 建立栈与 `auxv` → 设置寄存器并跳入入口 → 第一次取指（页错误）→ 页表走查（PML4→PDPT→PD→PT）→ TLB 命中/未命中 → 后续取指；
+  - 可交互：点击任意 `PT_LOAD` 聚焦映射范围；开关 ASLR（重新随机基址，观察入口、GOT、栈地址一起变化）；切换 PIE / no-PIE；点击 `.bss` 或代码页触发按需分页；侧栏同步 `/proc/<pid>/maps` 风格表格与寄存器（`rip/rsp/rbp/rdx`）；通过“视角透镜”一键切回 section 视图，观察同一段代码/数据在链接器眼中的位置；
+  - 2D SVG 降级视图保留相同的分段映射、页表走查和地址数值，移动端/无 WebGL/减少动效时自动使用；
+  - 配套“小文件”示例 `tiny`（无 libc 的静态 ELF，含默认脚本与自定义脚本版本）让映射关系一目了然，再用真实 PIE `greet` 看 glibc 场景的复杂性。
+- **数据与边界**：程序头、段权限、`p_vaddr/p_offset/p_filesz/p_memsz/p_align` 为真实值；**基址随机值、物理帧、页表项、栈地址为教学模拟**，不执行真实机器码；`auxv` 字段含义按 Linux x86-64 参考；明确标注“非内核源码回放”。
+- **验收**：所有 `PT_LOAD` 映射区间/权限/零填充由 ELF 计算得出；页表走查结果与虚拟地址一致；ASLR/PIE 切换保持入口与 GOT 地址自洽；从 section 视图切到 segment/映射视图时同一对象正确联动；桌面 60fps 目标，移动端可用降级方案。
+
+#### 第 7 章：动态链接——第一次调用 `puts` 与 SONAME 链
+
+- **学什么**：`ET_DYN` 共享对象与位置无关代码；`PT_INTERP`（`ld-linux-x86-64.so.2`）；`.dynamic`（`DT_NEEDED/DT_SONAME/DT_STRTAB/DT_SYMTAB/DT_JMPREL/DT_PLTGOT/DT_FLAGS/DT_FLAGS_1/DT_RUNPATH/DT_RPATH`）；`SONAME` 的生成与传播链（链接时 `-Wl,-soname,libgreet.so.1` → 开发符号链接 `libgreet.so` → 使用方写入 `DT_NEEDED=libgreet.so.1` → 运行时查找）；`-lgreet` 与 `-l:libgreet.so.1` 的区别、无 SONAME 时的行为、`ldconfig` 缓存与 `ld.so` 搜索顺序（`DT_RPATH` → `LD_LIBRARY_PATH` → `DT_RUNPATH` → 缓存 → 默认目录，setuid 等特例在界面标注）；GOT 与 PLT、`.rela.plt`/`.rela.dyn`、lazy 与 NOW、`.got.plt` 初始布局、解析与回填 GOT；`LD_PRELOAD` 与符号抢占；符号版本脚本（version script）与 `.gnu.version/.gnu.version_d/.gnu.version_r` 的匹配；`dlopen/dlsym`、IFUNC 概念；partial RELRO 与 full RELRO。
+- **交互与效果（“电话交换台” + “SONAME 档案链”）**：
+  - 调用流时间线：`call puts@plt` → 首次进入 PLT 桩 → 跳到 GOT 槽（初始指向回跳桩）→ 携带重定位索引进入解析器 → 在 `libgreet.so.1`/`libc.so.6` 中查找符号 → 把真实地址写回 GOT → 跳转 `puts`；第二次调用时高亮“GOT 已填好，直接过去”；
+  - 右侧实时显示真实 `.plt` 指令字节、GOT 槽内容、对应的 `.rela.plt` 项与解析日志风格输出；
+  - 开关：lazy（`-z lazy`，GOT 可写）vs NOW（`-z now`，加载时全部解析，GOT 随后只读），切换后观察惰性解析步骤消失、RELRO 映射权限变成 `r--p` 的差异；
+  - “SONAME 链条”：以文件依赖图展示 `greet --DT_NEEDED--> libgreet.so.1`，区分构建期 `-lgreet` 命中的 `libgreet.so` 开发符号链接与运行期实际加载的 `libgreet.so.1`；切换情景：正常 SONAME、未设置 SONAME、SONAME 与文件名不一致、库不在搜索路径、`LD_LIBRARY_PATH`/`RUNPATH` 改变解析结果；每步同步显示 `readelf -d` 的 `SONAME/NEEDED/RUNPATH` 字段与 `ld.so` 实测日志；
+  - “库搜索路径实验”：组合切换 `LD_PRELOAD`、`RUNPATH`、`RPATH`、`LD_LIBRARY_PATH`、`ld.so.cache`，看最终选中哪个库；拖动一个同名 `LD_PRELOAD` 库演示符号抢占；
+  - “符号版本实验”：用版本脚本 `greet.map` 导出 `GREET_1.0` / `GREET_2.0`，切换依赖库版本，观察 `.gnu.version`、`DT_VERNEED` 的匹配结果与真实 loader 的版本缺失报错；
+  - 附加卡片：`dlopen/dlsym`、IFUNC、`LD_DEBUG=bindings` 输出对照。
+- **数据与边界**：真实 `greet`/`libgreet.so.1` 的 PLT/GOT 字节、动态段、`DT_NEEDED`/`DT_SONAME`/`DT_RUNPATH`、版本表与重定位项来自解析器与构建清单；`libc` 内部查找、解析器步骤、缓存查找和搜索顺序是简化流程并标 `参考实现`/`教学模拟`；默认目录、`ld.so.cache` 与 setuid 限制因发行版而异，以构建清单记录的容器版本为准；不同 glibc/binutils 版本的 PLT 细节会变化（如 `.plt.sec`、IBT），不把 glibc 内部步骤说成唯一实现。
+- **验收**：PLT/GOT/重定位数值与真实文件一致；lazy 与 NOW 的状态转换、GOT 权限差异、搜索路径结果正确；SONAME 链条与真实 `readelf -d`、符号链接和 `ld.so` 行为一致；版本匹配/不匹配场景与容器内真实 loader 报错一致。
+
+#### 第 8 章：运行时接力——从 `_start` 到退出
+
+- **学什么**：可执行文件的入口为什么通常是 `_start` 而非 `main`；`_start` 如何准备参数并调用 `__libc_start_main`；`__libc_start_main` 的初始化职责（简化）；`.init_array`/`.fini_array`、`_init/_fini`；构造函数/析构函数与 `atexit` 顺序；`return` 从 `main` 返回后的 `exit` 流程与 `_exit` 直接退出的区别；x86-64 调用约定中的栈对齐与寄存器；线程局部存储 TLS（`.tdata/.tbss`、`PT_TLS`、`%fs` 基址、不同 TLS 模型）；vDSO 与系统调用边界。
+- **交互与效果**：
+  - “运行时接力”时间线：调用栈、寄存器（`rip/rsp/rbp/rdi/rsi/rdx`）与相关内存并排；单步显示 `_start → __libc_start_main → 初始化 → init_array → main → exit → atexit → fini_array → _exit`；每步标注“真实 ELF 数据”或“glibc 参考流程（简化）”；
+  - TLS 演示：两个模拟线程并排，各自拥有同一份 `.tdata/.tbss` 的独立副本，`%fs` 指向各自 TCB；切换线程时观察 `__thread` 变量地址变化；
+  - vDSO 卡片：点击 `clock_gettime` 走 vDSO 快路径，或切换为 `syscall` 慢路径进入内核；
+  - “为什么 `printf` 在 `main` 之前不能用？”等小测。
+- **数据与边界**：真实示例的构造/析构/`atexit` 输出顺序、`.init_array/.fini_array`、`PT_TLS` 与重定位来自真实二进制；glibc 内部函数名与流程随版本变化，界面用 `参考实现` 标注，不逐指令模拟。
+- **验收**：时间线顺序与真实运行输出一致；TLS 镜像、偏移与 `PT_TLS` 数据一致；简化处有说明。
+
+#### 第 9 章：安全、调试与 ELF 家族
+
+- **学什么**：常见二进制加固及其 ELF 字段来源——PIE（ET_DYN + `DF_1_PIE`/入口等）、NX（`PT_GNU_STACK` 无执行位）、RELRO（`PT_GNU_RELRO` + `DF_BIND_NOW/DF_1_NOW`）、栈保护（`__stack_chk_fail` 符号引用，启发式）、FORTIFY（`*_chk` 符号，启发式）、CET（`PT_GNU_PROPERTY` / `.note.gnu.property` 中的 IBT/SHSTK 位）；Build ID（`.note.gnu.build-id`）；符号剥离与独立调试信息（`strip`、`objcopy --only-keep-debug`、`.gnu_debuglink`）；`readelf/objdump/nm/ldd` 的安全使用提醒；ELF 家族：`ET_REL`、`ET_EXEC`、`ET_DYN`、`ET_CORE`，以及 Linux 下的内核模块 `.ko`、eBPF ELF 等扩展。
+- **交互与效果**：
+  - “加固仪表盘”：对 `greet_lazy`、`greet_now`、`greet_norelro` 等变体显示检查结果；每个徽章可点开“证据链”：对应字段、原始字节、`readelf` 输出、解释以及“这不是完整安全评估”的提示；
+  - “strip 实验室”：切换未剥离/已剥离/带 `.gnu_debuglink` 的版本，观察 `.symtab`、`.debug_*` 消失或外置，而 `.dynsym` 仍保留；
+  - “ELF 家族图鉴”：用真实 `.o`、静态 EXEC、PIE、共享库、核心转储（可选）、`.ko`/eBPF（可选）卡片对比 `e_type/e_machine/e_entry/phoff/shoff`；未生成真实样本的类别只做“扩展阅读”，不放伪造文件。
+- **数据与边界**：仪表盘只根据解析出的真实字段与符号做**启发式**判断，不冒充专业安全扫描器；所有判断都能展开证据。
+- **验收**：加固差异能在字段层解释；strip 前后差异正确；所有徽章可追溯。
+
+#### 第 10 章：综合实验室
+
+- **“Hello 的一生”总时间线**：把前面章节串成一条可播放的长时间线，从一行 C 代码、链接脚本布局到进程退出；每个事件可在“文件 / 地址空间 / 调用栈”三个面板间联动跳转，并随时用视角透镜切换读法。
+- **自由探索**：上传本地 ELF（仅浏览器本地解析，不上传服务器）；用视角透镜查看头部、节、段、符号、重定位、动态段（含 `SONAME/NEEDED/RUNPATH`）、版本表、notes 与加固启发式结果。对 ELF32/大端/其他架构给出清晰的支持范围提示；文件大小限制（建议 64 MB），大文件放入 Web Worker 解析。
+- **挑战模式**：10–15 道题与操作任务，例如“找出 `puts` 对应的 PLT 桩与 GOT 槽”“解释为什么 `.bss` 不占文件空间”“根据链接脚本写出 `.data` 的 VMA/LMA”“解释 `SONAME`、`NEEDED` 与符号链接的关系”“预测 ASLR 后入口地址如何变化”“根据 `readelf -r` 算出一个重定位结果”；答错可一键回到对应章节步骤。
+- **命令速查与延伸阅读**：`readelf/objdump/nm/ldd/ldconfig/strace` 常用选项、安全注意事项、规范链接。
+- **验收**：上传解析健壮、无网络上传、错误可恢复；总时间线和章节互相跳转；视角透镜在自由探索中可用；完成状态可见。
+
+---
+
+## 5. 示例程序与数据管线
+
+### 5.1 示例家族
+
+| 示例 | 服务章节 | 内容与构建变体 |
+| --- | --- | --- |
+| `hello` | 序、1、2 | 最小 C 程序（`puts` + 返回值），默认 PIE + `-g`；另有 `-no-pie` 版本便于看固定地址 |
+| `pipeline` | 3 | 包含宏、条件编译、静态函数、全局/静态变量、字符串字面量；生成 `.i`、`.s`、`.o`，`-O0` 与 `-O2` 两套 |
+| `calc` | 4 | 多翻译单元：`start.S`、`main.c`、`add.c`、`mul.c`、`log.c` → `start.o/main.o/add.o/mul.o/log.o`；`libcalc.a` 只含 `mul.o` 与 `log.o`；`main.o` 的 `.rela.text` 含 PLT32/PC32，`.rela.data` 含 3 个 `R_X86_64_64`；真实链接 `calc`（无 libc 静态非 PIE，退出码 126）与 `calc.map`。M0 已生成；归档顺序错误/弱覆盖/`--gc-sections` 情景在 M2 追加 |
+| `tiny` + `link.ld` 变体 | 5、6 | 无 libc 的 freestanding 静态 ELF（`_start` 直接 `write/exit` 系统调用）。M0 已生成 `tiny_default`（默认脚本）、`tiny_flat`（`link_flat.ld`：`MEMORY/SECTIONS/PHDRS`，三个可运行 `PT_LOAD`）、`tiny_lma`（`link_lma.ld`：`.data` 的 VMA 在 RAM、LMA 在 ROM，仅用于布局观察）；未对齐导致的段合并/error 情景在 M2 追加 |
+| `greet` + `libgreet.so.1` | 2、6、7、9 | `libgreet.so.1` 设置 `SONAME=libgreet.so.1`，`greet.map` 导出 `GREET_1.0` 的 `greet/greet_version`；构建时临时创建 `libgreet.so` 开发符号链接、链接后删除；M0 已生成四个真实消费者：`greet`（默认 PIE + full RELRO/BIND_NOW）、`greet_lazy`（`-z relro,-z lazy`）、`greet_norelro`（`-z norelro,-z lazy`）、`greet_nopie`，均带 `DT_RUNPATH=$ORIGIN`。无 SONAME、版本不匹配、无 RUNPATH、剥离/独立调试信息等变体在 M4/M5 追加 |
+| `runtime` | 8 | 构造函数、析构函数、`atexit`、`__thread` 变量（`-ftls-model=initial-exec`）；M0 已生成并记录真实 stdout 顺序（ctor → main → atexit → dtor），包含 `PT_TLS`、`.tdata/.tbss` |
+| 可选扩展 | 9 | `.ko` 内核模块、`ET_CORE` 核心转储、eBPF ELF；仅在 Linux 构建环境中真实生成并通过校验后加入，否则只作为延伸阅读文字 |
+
+**M0 首批产物（2026-12-24）**：6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件、10 个可运行输出；`public/samples/manifest.json` 记录固定镜像摘要、GCC 13.3.0 / GNU ld 2.42 / glibc 2.39 基线、构建命令、SHA-256、readelf/objdump 原始输出、由 readelf 解析出的 golden facts 与真实运行 stdout/退出码。`verify.mjs` 的 310 项检查与前端 42 个单测通过，连续两次重建字节级一致。
+
+### 5.2 构建与消费流程
+
+```text
+tools/samples/ (Dockerfile + docker.sh + build.sh/build.mjs + verify.mjs + smoke.sh + src/)
+        │  Linux 容器内真实编译、运行、抓取 readelf/objdump/ar 输出
+        ▼
+public/samples/
+  ├─ manifest.json                  # baseline + 6 samples + 26 artifacts + readelf/objdump/run/facts
+  ├─ src/<sample>/…                 # 提交的源文件副本（供前端显示与反汇编行号引用）
+  ├─ hello/ pipeline/ calc/ tiny/ greet/ runtime/   # 真实产物
+        │  fetch（静态资源）
+        ▼
+浏览器：elf-core 解析真实字节（结构事实） + manifest 补充反汇编/源码映射/输出 + 章节模拟器生成步骤快照
+```
+
+- 源文件与构建脚本进入版本库；产物（二进制、文本与 manifest）一并提交，保证 macOS/Windows 上的前端开发不依赖本地 Linux 工具链；
+- 构建可复现：固定镜像摘要、`SOURCE_DATE_EPOCH=1767225600`、`-ffile-prefix-map`、`ar rcsD` 与 `LC_ALL=C`；连续两次重建的文件哈希与 manifest SHA-256 相同；
+- `verify.mjs` 在固定容器内重跑所有 `readelf`/`objdump`/`ar`/`nm` 上下文并逐字节比较，重跑 10 个可运行产物比较退出码与 stdout/stderr，校验工具链基线与全部 SHA-256；CI 再用 `git diff --exit-code -- public/samples` 确认跨环境重建一致；
+- 前端 golden 测试（`src/core/elf/samples.golden.test.ts`）用浏览器端解析器读取 21 个真实 ELF，与 manifest 中由 `readelf` 解析得到的 header / program headers / section headers 逐字段比对（23 个用例）；
+- 静态 glibc 示例体积较大，M0 用无 libc 的 `calc`/`tiny` 保持全部产物轻量（manifest 约 530 KB，`public/samples` 整目录不到 1 MB）；后续大样本按需懒加载（或 gzip/brotli 预压缩）。
+
+---
+
+## 6. 技术架构
+
+### 6.1 技术栈
+
+| 层 | 选择 | 原因 |
+| --- | --- | --- |
+| 构建 | Vite 5.4 + TypeScript（strict） | 当前机器 Node 18.20.3 可直接运行；生态成熟、构建快；后续可升级 Node/Vite |
+| 框架 | React 18.3 + React Router 6 | 组件生态成熟，与 R3F 兼容稳定 |
+| 样式 | Tailwind CSS 3.4 + CSS 变量设计令牌 | 快速建立一致的主题、色义与响应式布局 |
+| 动效 | Motion（framer-motion 11 系列） | 2D 过渡、布局动画、`prefers-reduced-motion` 支持 |
+| 3D | Three.js + @react-three/fiber 8 + @react-three/drei 9 | 仅在内存剧场等必要场景使用，React 18 兼容 |
+| 状态 | Zustand（章节局部）+ URL 查询参数（可选深链） | 轻量；步骤、开关可分享、可测试 |
+| 图标 | lucide-react | 轻量、风格统一 |
+| 测试 | Vitest + Testing Library + Playwright | 解析器/模拟器单测、章节交互 E2E |
+| 质量 | ESLint + Prettier + tsc --noEmit | 统一风格与类型检查 |
+
+> 不引入后端服务；可作为纯静态站点部署。上传分析完全在浏览器本地完成。
+
+### 6.2 目录结构（建议）
+
+```text
+elf_anim/
+├─ docs/PLAN.md
+├─ public/samples/…              # 真实 ELF 与构建清单
+├─ src/
+│  ├─ app/                       # 路由、布局、顶部生命周期条、章节导航
+│  ├─ core/
+│  │  ├─ elf/                    # 纯 TS 解析器：header/phdr/shdr/symbols/relocs/dynamic/notes
+│  │  ├─ sim/                    # link / layout(脚本) / loader / paging / dynlink / runtime 模拟器
+│  │  └─ format/                 # hex、枚举名、大端/小端、位域解码
+│  ├─ chapters/                  # ch00 … ch10，每章自带步骤模型与面板
+│  ├─ components/                # HexViewer、FileMap、Timeline、Inspector、SourceDrawer、Quiz…
+│  ├─ three/                     # MemoryTheater 场景、实例化页块、总线动画、2D fallback
+│  └─ styles/
+├─ tools/samples/                # Dockerfile、build.sh、verify.mjs、源文件
+└─ tests/                        # 解析器 golden、模拟器单测、E2E、无障碍检查
+```
+
+### 6.3 核心设计：状态快照 + 可回放时间线
+
+每个章节的模拟器是**纯函数状态机**，不直接操作动画或 DOM：
+
+```ts
+type Step<S> = {
+  id: string;
+  title: string;
+  caption: string;
+  snapshot: S;           // 该步完整的可渲染状态
+  highlight?: string[];  // 需要强调的字段/对象 id
+  sources?: string[];    // readelf/objdump 命令或源码行引用
+};
+
+// 示例：链接/装载/PLT 模拟器输出 Step<S>[]，UI 只负责渲染 snapshot 与过渡
+```
+
+- UI 根据 `snapshot` 渲染，Motion/Three.js 只负责在相邻快照间做视觉过渡；
+- 播放 = 推进步骤索引；单步/后退/跳转/深链（如 `#/ch06?step=6&pie=0&aslr=1`）都只是改索引；
+- 解析器和模拟器与 React/Three.js 解耦，便于单元测试和未来抽取为独立包；
+- 3D 场景中**数值和关系永远来自 snapshot**，Three.js 只负责空间布局与流动感，避免“动画好看但讲错”。
+
+### 6.4 解析器范围（`src/core/elf`）
+
+- 支持：ELF64、小端、x86-64 范围内的 ELF 头、程序头、节头、符号表（`.symtab`/`.dynsym`、`SHT_SYMTAB_SHNDX`）、字符串表、重定位表（`RELA` 为主，识别 `REL` 并提示）、动态段、note（GNU Build ID、GNU property、ABI tag）、GNU hash/版本表（读取与展示）；
+- 扩展编号处理：`e_shnum == 0` 时读取 section 0 的 `sh_size`；`e_shstrndx == SHN_XINDEX` 时读取 section 0 的 `sh_link`；`e_phnum == PN_XNUM` 的处理；
+- 64 位字段在核心层用 `BigInt`/安全转换，避免 JS `Number` 精度问题；所有偏移与长度做边界检查，解析失败返回结构化错误而不是抛异常到 UI；
+- 对 ELF32、大端、其他架构：识别魔数与类别，返回“暂不支持深入解析”的说明（后续可扩展）；
+- **不负责反汇编**：反汇编与源码行映射来自固定工具链生成并校验的 JSON；
+- **不解释链接控制脚本**：第 5 章的 `sim/layout` 只支持教学脚本子集；预置脚本变体由容器内真实 GNU ld 构建，沙盘结果与真实 `readelf -S -l` / `ld -Map` 对照。
+
+### 6.5 Three.js 使用策略
+
+- **只在必要处使用**：第 6 章“内存剧场”是主场景；第 8 章可复用一个轻量 CPU/寄存器/调用栈视图（若 2D 更清晰则退回 2D），其余章节以 HTML/SVG 为主。
+- **2.5D 正交/轻等距**而非自由漫游：标签用 DOM 叠加层（`Html`）保证中文清晰；页块使用 `InstancedMesh`，总线数据包用少量动画对象，不建大量独立 mesh。
+- **按需渲染**：只在本章可见且正在动画/交互时渲染，降低 DPR 上限（如 1.5–1.75），离屏/隐藏标签页暂停；监听 WebGL context lost 并可恢复。
+- **降级路径**：无 WebGL、移动端低端设备、`prefers-reduced-motion` 用户使用 2D SVG 视图；2D 与 3D 共用同一组 snapshot，保证事实一致。
+- **懒加载**：Three.js 相关代码只在进入第 6/8 章时加载，不进入首屏包。
+
+### 6.6 性能与无障碍预算
+
+- 首屏路由 JS（gzip，不含懒加载 Three 块）目标 ≤ 200 KB；
+- 示例资源按章节懒加载；>1 MB 的上传文件在 Web Worker 解析，主线程无 >50 ms 长任务；
+- 桌面中端设备 3D 目标 60fps（最低 30fps 可接受），否则提示切换 2D；
+- 键盘可完成全部核心操作；焦点可见；语义化标题与表格；SVG/3D 场景提供文字摘要；
+- 颜色对比度 ≥ 4.5:1（正文），颜色不作为唯一信息通道。
+
+### 6.7 测试与内容校验
+
+- **解析器**：以真实 ELF 为夹具，与 `readelf` 关键字段逐项对比（golden JSON）；覆盖截断文件、非法偏移、超大计数、空节表、无节头（stripped）、扩展编号等；对核心解析函数做随机畸形输入测试；
+- **模拟器**：装载不变量（段范围、权限、`p_filesz ≤ p_memsz`、零填充、对齐同余、ASLR 自洽）；重定位公式；链接脚本沙盘与真实 `readelf -S -l` 对比；`SONAME/NEEDED` 链与版本匹配；PLT/GOT 状态；TLS/退出顺序；
+- **视角一致性**：同一对象（符号、重定位、段、页）在 section/segment/dynamic/运行时视图中的 id 映射有一致性测试，跨视图高亮不得指向不同目标；
+- **端到端**：每章至少一个主流程 + 一个对比开关 + 键盘/减少动效流程；上传解析 happy path 与错误路径；
+- **内容核查清单**：每个数字可追溯到二进制或命令输出；每个简化步骤有 `教学模拟`/`参考实现` 标记；示例版本变更时重新跑校验并更新截图/文案；
+- **CI**：lint、类型检查、单测、构建、示例重建校验；发布前 Playwright 与 Lighthouse 检查。
+
+---
+
+## 7. 路线图与工作量评估
+
+> 估算按“一名熟悉前端与系统编程的开发者、内容脚本已就绪”计；AI 辅助可缩短编码周期，但内容审校、交互打磨和真实产物验证仍需保留。
+
+| 里程碑 | 范围 | 主要交付 | 退出标准 | 估算 |
+| --- | --- | --- | --- | --- |
+| **M0 工程底座（已完成）** | 脚手架、设计令牌、布局壳、工具链、示例构建管线、解析器骨架与测试框架 | 可运行的导航壳站点；Colima + Ubuntu 24.04 容器（已验证）；6 个示例家族 / 26 个产物 / 首版 `manifest.json`；`verify.mjs` + golden tests；CI 工作流 | `lint/typecheck/test/build` 通过（42 个测试）；`verify.mjs` 310 项检查通过；连续重建字节一致 | 2–3 人日 |
+| **M1 文件视角（MVP v0.1）** | `elf-core` 完整解析；序章、第 1–2 章；HexViewer、FileMap、Symbol/Reloc 面板、视角透镜 | 可打开真实 `hello`/`calc.o`，从字节读到节、段、符号、重定位，并切换 reader 视角 | 与 `readelf` 逐字段一致；跨视角联动一致；键盘/响应式/减少动效基线 | 5–7 人日 |
+| **M2 生成、静态链接与链接脚本** | 第 3–5 章；编译流水线查看器；教学链接器与情景；链接脚本布局沙盘与真实 `tiny` 脚本变体 | 四栏流水线、重定位补丁、归档/冲突情景；“布局沙盘”与 `ld -T` 产物对照 | 重定位结果对照 `readelf/ld` 验证；脚本沙盘与真实 `readelf -S -l` 一致；所有情景有正确反馈 | 10–14 人日 |
+| **M3 装载与内存剧场** | 第 6 章；loader/paging 模拟；Three.js 场景与 2D 降级 | `execve` 时间线、ASLR/PIE 对比、4 级页表走查、缺页/TLB、section↔segment↔映射透镜 | 映射与页表不变量测试通过；3D 性能预算达标；2D 功能等价 | 7–10 人日 |
+| **M4 动态链接与 SONAME** | 第 7 章；PLT/GOT 模拟；SONAME 依赖链、库搜索路径、符号版本、RELRO 对比 | “电话交换台”调用流、SONAME 档案链、lazy/NOW 对比、搜索与版本实验 | 使用真实 PLT/GOT/重定位/`SONAME`/`NEEDED`；两种绑定模式、搜索与版本匹配状态正确 | 6–9 人日 |
+| **M5 运行时与安全** | 第 8–9 章；运行时时间线、TLS、加固仪表盘、strip 实验、家族图鉴 | `_start→main→exit` 时间线、双线程 TLS、加固证据链 | 输出顺序与真实示例一致；徽章可追溯；可选扩展样本经过真实构建校验 | 6–8 人日 |
+| **M6 综合与发布（v1.0）** | 第 10 章；上传解析；挑战/进度；性能/无障碍收尾；部署与文档 | 总时间线、自由探索、题库、静态站点上线 | E2E 通过；Lighthouse 性能/无障碍 ≥ 90；无 P0 缺陷 | 5–7 人日 |
+
+**合计**：约 **41–58 人日**；加上内容审校和缓冲，按 **45–65 人日**排期。
+
+**三个可评审节点**
+
+1. **MVP v0.1（M0+M1）**：文件视角与视角透镜闭环，验证解析器、数据管线和视觉语言；
+2. **核心体验闭环 v0.5（M0–M4）**：从源码、链接与布局，到装载、动态链接与 SONAME 的主线可完整演示；
+3. **完整版 v1.0（M0–M6）**：运行时、安全、综合实验室与自由探索全部就位。
+
+**建议启动方式**：先批准并完成 **M0 → M1**，产出第一个可点击评审版本；每个里程碑结束做一次演示和复盘再进入下一阶段。若更想尽早看到“内存剧场”，可在 M1 完成后把 M3 提前做垂直切片，但需先确认解析器与装载状态模型稳定；第 5 章链接脚本的预置变体可与 M3 并行准备。
+
+**当前进展（2026-12-24，M0 完成）**
+
+- **M0 环境**：Colima v0.10.3（`vz`）+ Ubuntu 24.04.5 容器；GCC 13.3.0 / GNU ld 2.42 / glibc 2.39；`smoke.sh` 通过（固定镜像摘要与版本见 2.3）。
+- **示例管线**：`tools/samples/build.mjs`（由 `build.sh` 调用，宿主可用 `docker.sh`）在容器内真实构建 6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）与 14 个源文件，生成 `public/samples/manifest.json`（约 530 KB）；`verify.mjs` 在容器内重新执行 `readelf`/`objdump`/`ar`/`nm` 并逐字节比对，重新运行 10 个可运行产物，310 项检查通过；连续两次重建所有文件哈希一致。
+- **golden 对照**：`src/core/elf/samples.golden.test.ts` 用浏览器端解析器解析 21 个真实 ELF，与 manifest 中由 `readelf` 导出的 header（类/端序/类型/机器/入口/各表偏移数量）、program headers、section headers 逐字段比对，23 个用例通过。
+- **工程壳与质量**：Vite 5.4 + React 18 + TypeScript + Tailwind + Zustand；暗色实验室设计令牌、首页课程地图、11 个章节占位页与响应式导航；`lint` / `typecheck` / `test`（42 个测试）/ `build` 通过，生产 JS 约 65 KB gzip。引入 `framer-motion` 供后续动效使用。
+- **CI**：`.github/workflows/ci.yml` 包含 `frontend`（Node 20：lint、typecheck、test、build）与 `samples`（Docker 构建 Ubuntu 24.04 镜像 → 重建样本 → `verify.mjs` → `git diff --exit-code -- public/samples`）。
+- **下一步**：进入 M1（第 1–2 章、HexViewer / FileMap / Symbol / Reloc 面板与视角透镜），先补齐解析器的符号表、字符串表、重定位与动态段读取，再接入章节 UI。
+
+---
+
+## 8. 方案评估：取舍、风险与边界
+
+### 8.1 关键取舍
+
+| 议题 | 备选方案 | 选择 | 理由 |
+| --- | --- | --- | --- |
+| 2D 还是全 3D | 全 Three.js / 纯 2D / 混合 | **2D 为主，Three.js 只做内存与总线场景** | 文本、字节、表格用 2D 最清晰、可访问、易测试；3D 留给“空间关系 + 流动感”真正有价值的地方，避免炫技拖累性能和可读性 |
+| 真实编译还是预构建 | 浏览器内 WASM 编译器 / 预构建真实产物 + 回放 | **预构建 + 版本锁定** | 浏览器内编译体积大、慢且会分散重点；预构建产物可完全真实、可复现、可校验。后续若确需“改代码看结果”，再评估远程编译服务或 WASM 子集 |
+| 真实虚拟机还是教学模拟 | 浏览器内 x86 模拟器 / 教学模拟 | **教学模拟** | 全系统模拟过重且会掩盖 ELF 概念；模拟层保留真实 ELF 字段/地址关系，同时明确标注合成部分 |
+| 支持架构 | 多架构同时 / x86-64 优先 | **x86-64 优先** | 与《程序员的自我修养》和 Linux 服务器/桌面主流一致；psABI 成熟；解析器结构预留后续扩展 ARM64/ELF32 的空间 |
+| 视角组织 | 只做“文件 / 运行”两栏 / 显式多视角透镜 | **以 section/segment 为骨架的多视角透镜** | section 给链接器/调试器，segment 给内核/动态链接器；不把同一文件的不同读法混成一张图，也不拆成互不关联的章节 |
+| 链接控制脚本 | 只提概念 / 浏览器内运行完整 ld / 真实脚本产物 + 教学沙盘子集 | **真实脚本产物 + 教学沙盘子集** | 链接脚本是布局与段的来源，值得独立一章；浏览器内跑 GNU ld 不现实，用预置真实变体校验沙盘，既准确又可交互 |
+| 数据来源 | 手工写示例数据 / 解析真实文件 | **解析真实文件 + 工具链注释** | 避免“教学数据与真实 ELF 不符”；解析器本身也可测试、可复用 |
+| 部署形态 | 前后端 / 纯静态 | **纯静态、无后端** | 成本低、易部署、上传文件不出浏览器，隐私友好 |
+
+### 8.2 主要风险与应对
+
+| 风险 | 影响 | 应对 |
+| --- | --- | --- |
+| 规范/工具链版本漂移 | 文案、截图、二进制行为对不上 | 固定容器与示例清单；所有命令写入 `manifest.json`；章节标注参考版本；升级工具链作为显式任务重新生成并跑 golden tests |
+| 简化流程被误认为真实 | 学到错误心智模型 | 三级标签（真实产物/参考实现/教学模拟）；关键简化点旁直接说明；复杂步骤优先展示真实字段，再讲简化流程 |
+| glibc 内部细节随版本变化 | 动态链接/启动流程讲解过时 | 只把 `_start→__libc_start_main→main` 等稳定骨架写成主线，内部函数名和优化路径标为“参考实现”；不逐指令模拟 glibc |
+| 链接脚本方言差异 | GNU ld 与 lld/不同版本对脚本子集支持不同，沙盘结果与实际不符 | 以清单中的 GNU ld 版本为准；预置脚本变体全部真实构建并用 `readelf -S -l`/`ld -Map` 校验；沙盘只支持声明的子集并明确标注；不承诺任意脚本兼容 |
+| SONAME/搜索路径的发行版差异 | 搜索顺序、默认目录、`ld.so.cache`、setuid 行为被误解 | 以固定容器 glibc 为参考并记录版本；区分稳定规则与特例；构建期开发符号链接与运行期实际文件都展示；用真实 `ld.so` 输出验证关键情景 |
+| 多视角联动不一致 | 同一对象在不同视图指向不同节/段/槽位 | 统一由 `elf-core` 的 section/program header 索引与 symbol/reloc id 派生视图模型；共享对象 id；加入跨视角高亮一致性测试 |
+| 3D 性能与移动端体验 | 卡顿、耗电、低端机不可用 | Three.js 懒加载、实例化、按需渲染、DPR 上限；2D 等价降级；性能预算纳入验收 |
+| 范围膨胀 | 无限加特性，主线做不完 | 明确 v1 非目标；可选扩展（`.ko`、core、eBPF、AArch64、远程编译）单列，不阻塞 M0–M6；链接脚本只做教学子集；里程碑门禁 |
+| 本机缺少 Linux 工具链 | 示例产物难生成 | 已采用 **Colima（`vz`）+ Ubuntu 24.04 容器**（见 2.3，已验证）：容器内真实 GCC/binutils/glibc 构建并校验，Colima VM 提供真实 Linux 内核跑运行时实验；产物与清单提交，日常开发消费静态产物；CI 用同一 Dockerfile 复验。`.ko` 等内核相关验证不放入容器 |
+| 不可信上传文件 | 解析崩溃、内存占用 | 边界检查、结构化错误、BigInt 安全转换、Web Worker、文件大小限制、优先测试畸形输入；不执行上传文件中的任何代码 |
+| 内容版权 | 侵权风险 | 只参考规范、man-pages、工具文档与书籍的章节思路；图表、动画、文案全部原创；参考链接集中列出 |
+
+### 8.3 方案结论
+
+方案在教学目标、真实性和前端可实现性之间取得了较好的平衡：**真实 ELF 产物保证“讲的是真的”，多视角透镜保证“不同读者看到的结构不混在一起”，确定性快照状态机保证“动画讲得准”，混合 2D/3D 保证“看得懂、跑得动”**。最大风险不是前端技术，而是内容准确性与范围控制；因此里程碑中把解析器 golden tests、示例版本清单、真实 `ld`/`ld.so` 对照和内容标签作为硬性退出标准。
+
+---
+
+## 9. 当前进展与下一步
+
+**M0 已完成（2026-12-24）**：Linux 验证环境、工程壳、首批真实样本与 `manifest.json`、容器内 `verify.mjs` 校验、golden tests 与 CI 工作流均已就绪（详见 2.3、5.1 与第 7 节进展）。
+
+接下来进入 **M1 文件视角**：
+
+1. **解析器补齐**：在 `src/core/elf` 实现字符串表、`.symtab/.dynsym`、`RELA` 重定位、`.dynamic`、notes 与 GNU 版本表读取，并继续用 manifest 中的 `readelf` 输出做 golden 对照（符号、重定位、动态项）。
+2. **章节 1（ELF 头字节显微镜）**：读取真实 `hello_pie`/`hello.o` 字节，字节 ↔ 字段 ↔ 位域联动；小端演示与 `e_entry` 查找挑战；`readelf -h` 对照。
+3. **章节 2（文件地图与视角透镜）**：基于真实样本渲染节布局、节/段叠层与 `.bss` 尺寸对比；符号追踪到 `.rela.*`；视角透镜在文件偏移、section、segment、dynamic 四个视图间联动。
+4. **样本补强**：按 M1 需求补充符号/重定位查看所需的样本字段（当前 `hello.o`、`calc/main.o` 已含 PLT32/PC32/64 重定位与 `.rela.data`）；在 M2 再追加归档/符号冲突/更多链接脚本变体。
+
+仍保留的默认取舍：TLS、IFUNC、CET、`.ko`/eBPF 放“扩展卡片/选做”，不阻塞主线；发布目标为中文单语纯静态站点，移动端提供 2D 降级。
+
+---
+
+## 10. 参考来源
+
+- System V Application Binary Interface — ELF gABI（latest draft, 2013-06-10）：<https://www.sco.com/developers/gabi/latest/contents.html>
+- System V ABI — AMD64 Architecture Processor Supplement（x86-64 psABI 1.0 / master）：<https://gitlab.com/x86-psABIs/x86-64-ABI>
+- Linux man-pages：`elf(5)` <https://man7.org/linux/man-pages/man5/elf.5.html>、`execve(2)` <https://man7.org/linux/man-pages/man2/execve.2.html>、`ld.so(8)` <https://man7.org/linux/man-pages/man8/ld.so.8.html>、`ldconfig(8)` <https://man7.org/linux/man-pages/man8/ldconfig.8.html>、`dlopen(3)` <https://man7.org/linux/man-pages/man3/dlopen.3.html>
+- Linux 内核文档：<https://docs.kernel.org/>
+- GNU binutils 文档（GNU ld、readelf、objdump 等）：<https://sourceware.org/binutils/docs/>
+- GNU ld 链接控制脚本（Scripts）：<https://sourceware.org/binutils/docs/ld/Scripts.html>
+- GNU ld 符号版本脚本（VERSION）：<https://sourceware.org/binutils/docs/ld/VERSION.html>
+- glibc 动态链接器与 ABI 相关文档：<https://sourceware.org/glibc/wiki/ABIList>、<https://sourceware.org/glibc/manual/latest/html_node/Dynamic-Linker.html>
+- Colima（macOS 上的容器运行时虚拟机）：<https://github.com/abiosoft/colima>、<https://colima.run/docs/>
+- Lima（Colima 底层 Linux 虚拟机管理）：<https://lima-vm.io/>
+- checksec（仅作为加固检查项的对照参考）：<https://github.com/slimm609/checksec.sh>
+- 俞甲子、石凡、潘爱民：《程序员的自我修养——链接、装载与库》（学习路径与主题灵感来源）

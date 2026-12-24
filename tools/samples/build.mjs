@@ -1,0 +1,742 @@
+#!/usr/bin/env node
+/**
+ * Build all real ELF samples inside the pinned Ubuntu 24.04 container and
+ * generate public/samples/manifest.json.
+ *
+ * Run inside the container:
+ *   bash tools/samples/build.sh
+ */
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import path from 'node:path';
+import {
+  BASE_IMAGE,
+  BUILD_ENV,
+  OUT_ROOT,
+  REPO_ROOT,
+  SOURCE_DATE_EPOCH,
+  collectBaseline,
+} from './env.mjs';
+import { collectFacts } from './readelf.mjs';
+
+const TOOLS_SRC = path.join(REPO_ROOT, 'tools', 'samples', 'src');
+const REPRO_FLAG = `-ffile-prefix-map=${REPO_ROOT}=.`;
+const MAX_BUFFER = 64 * 1024 * 1024;
+
+let currentCommands = [];
+
+function normalizeText(text) {
+  return text.replaceAll(REPO_ROOT, '<repo>');
+}
+
+function quoteArg(arg) {
+  const normalized = normalizeText(arg);
+  if (/^[A-Za-z0-9_@%+=:,./-]+$/.test(normalized)) return normalized;
+  return `'${normalized.replaceAll("'", "'\\''")}'`;
+}
+
+function renderCommand(cmd, args) {
+  return [cmd, ...args].map(quoteArg).join(' ');
+}
+
+function run(cmd, args, { record = true, cwd = REPO_ROOT, allowFailure = false } = {}) {
+  const result = spawnSync(cmd, args, {
+    cwd,
+    env: BUILD_ENV,
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0 && !allowFailure) {
+    throw new Error(
+      `command failed (${result.status}): ${renderCommand(cmd, args)}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  }
+  if (record) {
+    const display = renderCommand(cmd, args);
+    currentCommands.push(display);
+    console.log(`  $ ${display}`);
+  }
+  return result;
+}
+
+function mustRun(cmd, args) {
+  const result = run(cmd, args, { record: false });
+  return result.stdout;
+}
+
+function sha256File(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+
+function fileInfo(relToOut) {
+  const abs = path.join(OUT_ROOT, relToOut);
+  return { size: statSync(abs).size, sha256: sha256File(abs) };
+}
+
+function walkFiles(dir, base = dir) {
+  const files = [];
+  for (const name of readdirSync(dir).sort()) {
+    const abs = path.join(dir, name);
+    const stat = statSync(abs);
+    if (stat.isDirectory()) {
+      files.push(...walkFiles(abs, base));
+    } else if (stat.isFile()) {
+      files.push(path.relative(base, abs).split(path.sep).join('/'));
+    }
+  }
+  return files;
+}
+
+function copySources(sampleId) {
+  const from = path.join(TOOLS_SRC, sampleId);
+  const to = path.join(OUT_ROOT, 'src', sampleId);
+  cpSync(from, to, { recursive: true });
+  return walkFiles(to).map((relative) => ({
+    path: `src/${sampleId}/${relative}`,
+    ...fileInfo(`src/${sampleId}/${relative}`),
+  }));
+}
+
+function prepareSample(sampleId) {
+  currentCommands = [];
+  mkdirSync(path.join(OUT_ROOT, sampleId), { recursive: true });
+  const sources = copySources(sampleId);
+  return sources;
+}
+
+const READELF_CONTEXT_ARGS = {
+  header: ['-h'],
+  programHeaders: ['-lW'],
+  sections: ['-SW'],
+  symbols: ['-sW'],
+  relocations: ['-rW'],
+  dynamic: ['-dW'],
+  notes: ['-nW'],
+  versionInfo: ['-VW'],
+};
+
+function captureElfContexts(relToRepo, extraContexts = []) {
+  const contexts = {};
+  for (const key of ['header', 'programHeaders', 'sections', 'symbols', 'relocations']) {
+    contexts[key] = mustRun('readelf', [...READELF_CONTEXT_ARGS[key], relToRepo]);
+  }
+
+  const dynamic = mustRun('readelf', [...READELF_CONTEXT_ARGS.dynamic, relToRepo]);
+  if (dynamic.includes('Dynamic section')) contexts.dynamic = dynamic;
+
+  const notes = mustRun('readelf', [...READELF_CONTEXT_ARGS.notes, relToRepo]);
+  if (notes.trim().length > 0) contexts.notes = notes;
+
+  for (const extra of extraContexts) {
+    if (!READELF_CONTEXT_ARGS[extra]) throw new Error(`unknown readelf context: ${extra}`);
+    contexts[extra] = mustRun('readelf', [...READELF_CONTEXT_ARGS[extra], relToRepo]);
+  }
+
+  return contexts;
+}
+
+function captureObjdump(relToRepo, kind) {
+  const base = kind === 'elf-object' ? ['-dr'] : ['-d'];
+  return mustRun('objdump', [...base, '-M', 'intel', '-l', relToRepo]);
+}
+
+function runArtifact(relToOut, { args = [], expectExit = 0, expectStdout, expectStderr = '' } = {}) {
+  const abs = path.join(OUT_ROOT, relToOut);
+  const result = spawnSync(abs, args, {
+    cwd: path.dirname(abs),
+    env: BUILD_ENV,
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== expectExit) {
+    throw new Error(
+      `run ${relToOut}: exit code ${result.status}, expected ${expectExit}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  }
+  if (expectStdout !== undefined && result.stdout !== expectStdout) {
+    throw new Error(
+      `run ${relToOut}: stdout mismatch\n--- expected ---\n${expectStdout}\n--- actual ---\n${result.stdout}`,
+    );
+  }
+  if (result.stderr !== expectStderr) {
+    throw new Error(
+      `run ${relToOut}: stderr mismatch\n--- expected ---\n${expectStderr}\n--- actual ---\n${result.stderr}`,
+    );
+  }
+  return {
+    args,
+    exitCode: result.status,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
+}
+
+function elfArtifact(relToOut, spec) {
+  const relToRepo = `public/samples/${relToOut}`;
+  const contexts = captureElfContexts(relToRepo, spec.extraReadelf ?? []);
+  const artifact = {
+    id: relToOut.split('/').slice(1).join('/'),
+    path: relToOut,
+    kind: spec.kind,
+    description: spec.description,
+    ...fileInfo(relToOut),
+    readelf: contexts,
+    facts: collectFacts(contexts),
+  };
+  if (spec.disassemble) {
+    artifact.objdump = { disassembly: captureObjdump(relToRepo, spec.kind) };
+  }
+  if (spec.run) {
+    artifact.run = runArtifact(relToOut, spec.run);
+  }
+  return artifact;
+}
+
+function archiveArtifact(relToOut, spec) {
+  const relToRepo = `public/samples/${relToOut}`;
+  const members = mustRun('ar', ['t', relToRepo]);
+  const symbolIndex = mustRun('nm', ['-s', relToRepo]);
+  return {
+    id: relToOut.split('/').slice(1).join('/'),
+    path: relToOut,
+    kind: 'archive',
+    description: spec.description,
+    ...fileInfo(relToOut),
+    archive: { members, symbolIndex },
+  };
+}
+
+function textArtifact(relToOut, spec) {
+  return {
+    id: relToOut.split('/').slice(1).join('/'),
+    path: relToOut,
+    kind: spec.kind ?? 'text',
+    description: spec.description,
+    ...fileInfo(relToOut),
+  };
+}
+
+function noteCommand(display) {
+  currentCommands.push(display);
+  console.log(`  $ ${display}`);
+}
+
+const S = (sampleId, file) => `public/samples/src/${sampleId}/${file}`;
+const O = (sampleId, file) => `public/samples/${sampleId}/${file}`;
+
+/* ------------------------------------------------------------------ */
+/* Sample definitions                                                  */
+/* ------------------------------------------------------------------ */
+
+function buildHello() {
+  const sources = prepareSample('hello');
+  const c = S('hello', 'hello.c');
+
+  run('gcc', ['-g', '-O0', REPRO_FLAG, '-Wl,--build-id=sha1', c, '-o', O('hello', 'hello_pie')]);
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-no-pie',
+    '-fno-pie',
+    REPRO_FLAG,
+    '-Wl,--build-id=sha1',
+    c,
+    '-o',
+    O('hello', 'hello_nopie'),
+  ]);
+  run('gcc', ['-g', '-O0', '-c', REPRO_FLAG, c, '-o', O('hello', 'hello.o')]);
+
+  const artifacts = [
+    elfArtifact('hello/hello_pie', {
+      kind: 'elf-executable',
+      description: '默认 PIE 可执行文件（ET_DYN），使用真实 libc 与解释器 ld-linux-x86-64.so.2',
+      disassemble: true,
+      run: { expectStdout: 'Hello from ELF!\n' },
+    }),
+    elfArtifact('hello/hello_nopie', {
+      kind: 'elf-executable',
+      description: '非 PIE 可执行文件（ET_EXEC），固定虚拟地址，便于观察地址布局',
+      disassemble: true,
+      run: { expectStdout: 'Hello from ELF!\n' },
+    }),
+    elfArtifact('hello/hello.o', {
+      kind: 'elf-object',
+      description: 'ET_REL 目标文件：代码地址从 0 开始，含未定义符号 puts 与重定位',
+      disassemble: true,
+    }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      'hello_pie 使用 GCC 默认 PIE；hello_nopie 显式使用 -no-pie -fno-pie。',
+      '实际运行输出均来自容器内真实执行，未使用任何占位数据。',
+    ],
+  };
+}
+
+function buildPipeline() {
+  const sources = prepareSample('pipeline');
+  const c = S('pipeline', 'pipeline.c');
+
+  run('gcc', ['-E', '-fno-pie', c, '-o', O('pipeline', 'pipeline.i')]);
+
+  const variants = ['O0', 'O2'];
+  for (const opt of variants) {
+    run('gcc', [
+      '-S',
+      `-${opt}`,
+      '-g',
+      '-masm=intel',
+      '-fno-pie',
+      '-fno-pic',
+      '-fno-asynchronous-unwind-tables',
+      REPRO_FLAG,
+      c,
+      '-o',
+      O('pipeline', `pipeline_${opt}.s`),
+    ]);
+    run('gcc', [
+      '-c',
+      `-${opt}`,
+      '-g',
+      '-fno-pie',
+      '-fno-pic',
+      '-fno-asynchronous-unwind-tables',
+      '-fno-stack-protector',
+      REPRO_FLAG,
+      c,
+      '-o',
+      O('pipeline', `pipeline_${opt}.o`),
+    ]);
+  }
+
+  const artifacts = [
+    textArtifact('pipeline/pipeline.i', { description: '预处理输出：宏展开、条件编译展开后的翻译单元' }),
+    textArtifact('pipeline/pipeline_O0.s', { description: '-O0 的 Intel 语法汇编（含调试行信息）' }),
+    elfArtifact('pipeline/pipeline_O0.o', {
+      kind: 'elf-object',
+      description: '-O0 目标文件：保留 helper/compute/main 的函数结构',
+      disassemble: true,
+    }),
+    textArtifact('pipeline/pipeline_O2.s', { description: '-O2 的 Intel 语法汇编' }),
+    elfArtifact('pipeline/pipeline_O2.o', {
+      kind: 'elf-object',
+      description: '-O2 目标文件：内联、常量传播等优化后的结果',
+      disassemble: true,
+    }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      'pipeline.c 不依赖 libc，便于直接观察 .i/.s/.o 的变化。',
+      '只生成到目标文件，不进行链接；.o 中仍包含未解析的重定位。',
+    ],
+  };
+}
+
+function buildCalc() {
+  const sources = prepareSample('calc');
+  const common = [
+    '-g',
+    '-O0',
+    '-fno-pie',
+    '-fno-pic',
+    '-fno-asynchronous-unwind-tables',
+    '-fno-stack-protector',
+    REPRO_FLAG,
+  ];
+
+  run('gcc', ['-c', '-g', '-O0', '-fno-pie', '-fno-pic', REPRO_FLAG, S('calc', 'start.S'), '-o', O('calc', 'start.o')]);
+  for (const name of ['main.c', 'add.c', 'mul.c', 'log.c']) {
+    run('gcc', ['-c', ...common, S('calc', name), '-o', O('calc', name.replace('.c', '.o'))]);
+  }
+  run('ar', ['rcsD', O('calc', 'libcalc.a'), O('calc', 'mul.o'), O('calc', 'log.o')]);
+  run('gcc', [
+    '-nostdlib',
+    '-static',
+    '-no-pie',
+    '-Wl,-e,_start',
+    '-Wl,--build-id=sha1',
+    `-Wl,-Map=${O('calc', 'calc.map')}`,
+    O('calc', 'start.o'),
+    O('calc', 'main.o'),
+    O('calc', 'add.o'),
+    '-Lpublic/samples/calc',
+    '-lcalc',
+    '-o',
+    O('calc', 'calc'),
+  ]);
+
+  const artifacts = [
+    elfArtifact('calc/start.o', {
+      kind: 'elf-object',
+      description: '汇编入口 _start：调用 main 并把返回值作为 exit 系统调用参数',
+      disassemble: true,
+    }),
+    elfArtifact('calc/main.o', {
+      kind: 'elf-object',
+      description:
+        '主目标文件：.rela.text 含调用 calc_add/calc_mul 的 PLT32 与访问 names 的 PC32，.rela.data 含 3 个 R_X86_64_64 字符串指针重定位',
+      disassemble: true,
+    }),
+    elfArtifact('calc/add.o', {
+      kind: 'elf-object',
+      description: '定义 calc_add，直接参与链接',
+      disassemble: true,
+    }),
+    elfArtifact('calc/mul.o', {
+      kind: 'elf-object',
+      description: '定义 calc_mul，打包在 libcalc.a 中；因 main.o 引用而被抽取',
+      disassemble: true,
+    }),
+    elfArtifact('calc/log.o', {
+      kind: 'elf-object',
+      description: '定义 calc_log_tag / calc_checksum，位于 libcalc.a 中但未被引用，不进入最终可执行文件',
+      disassemble: true,
+    }),
+    archiveArtifact('calc/libcalc.a', {
+      description: 'GNU ar 归档：只包含 mul.o 与 log.o；链接器按需抽取成员',
+    }),
+    elfArtifact('calc/calc', {
+      kind: 'elf-executable',
+      description:
+        '静态、非 PIE、无 libc 的可执行文件；.data 的指针已被重定位改写、.bss 保留零填充；main 返回 126 作为退出码',
+      disassemble: true,
+      run: { expectExit: 126, expectStdout: '' },
+    }),
+    textArtifact('calc/calc.map', { description: 'GNU ld 生成的链接 map：可查看归档成员抽取与符号归属' }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      '链接顺序为 start.o main.o add.o -lcalc：-lcalc 位于引用它的目标文件之后，因此 mul.o 被抽取。',
+      'log.o 虽然位于 libcalc.a 中，但没有被引用的符号，因此不会进入 calc。',
+      'calc 的退出码 126 来自 main 的返回值：calc_add(40, 2) = 42，calc_mul(42, 3) = 126。',
+    ],
+  };
+}
+
+function buildTiny() {
+  const sources = prepareSample('tiny');
+  const obj = O('tiny', 'tiny.o');
+
+  run('gcc', ['-c', '-g', '-O0', '-fno-pie', '-fno-pic', REPRO_FLAG, S('tiny', 'tiny.S'), '-o', obj]);
+
+  const common = ['-nostdlib', '-static', '-no-pie', '-Wl,-e,_start', '-Wl,--build-id=none', obj];
+  run('gcc', [...common, '-o', O('tiny', 'tiny_default')]);
+  run('gcc', [
+    ...common,
+    `-Wl,-T,${S('tiny', 'link_flat.ld')}`,
+    '-o',
+    O('tiny', 'tiny_flat'),
+  ]);
+  run('gcc', [
+    ...common,
+    `-Wl,-T,${S('tiny', 'link_lma.ld')}`,
+    '-o',
+    O('tiny', 'tiny_lma'),
+  ]);
+
+  const artifacts = [
+    elfArtifact('tiny/tiny.o', {
+      kind: 'elf-object',
+      description: '纯汇编目标文件：.text / .rodata / .data / .bss 与一个 PC 相对重定位',
+      disassemble: true,
+    }),
+    elfArtifact('tiny/tiny_default', {
+      kind: 'elf-executable',
+      description: '使用 GNU ld 默认链接脚本布局的无 libc 静态 ELF，可直接运行',
+      disassemble: true,
+      run: { expectStdout: 'hello from tiny\n' },
+    }),
+    elfArtifact('tiny/tiny_flat', {
+      kind: 'elf-executable',
+      description: '使用 link_flat.ld：MEMORY + SECTIONS + PHDRS 控制 text/rodata/data 三个 PT_LOAD，可直接运行',
+      disassemble: true,
+      run: { expectStdout: 'hello from tiny\n' },
+    }),
+    elfArtifact('tiny/tiny_lma', {
+      kind: 'elf-baremetal',
+      description: '使用 link_lma.ld：.data 的 VMA 在 RAM、LMA(AT>) 留在 ROM；用于观察 p_vaddr 与 p_paddr 分离，不在 Linux 上运行',
+      disassemble: true,
+    }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      'tiny_flat 与 tiny_lma 均由真实 GNU ld 2.42 链接；可对比 readelf -lW 的 VirtAddr 与 PhysAddr。',
+      'tiny_lma 仅用于教学观察 VMA/LMA 分离，不是 Linux 可执行布局，因此 manifest 不包含其运行结果。',
+      'tiny 使用 -Wl,--build-id=none，避免在最小的布局示例中引入额外 note。',
+    ],
+  };
+}
+
+function buildGreet() {
+  const sources = prepareSample('greet');
+  const lib = O('greet', 'libgreet.so.1');
+  const common = ['-g', '-O0', REPRO_FLAG, '-Wl,--build-id=sha1'];
+  const pie = ['-fPIE', '-pie'];
+  const runpath = ['-Wl,-rpath,$ORIGIN'];
+  const linked = ['-Lpublic/samples/greet', '-lgreet'];
+
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libgreet.so.1',
+    `-Wl,--version-script=${S('greet', 'greet.map')}`,
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet.c'),
+    '-o',
+    lib,
+  ]);
+
+  // Development symlink used only while linking the consumers, then removed.
+  const devLink = path.join(OUT_ROOT, 'greet', 'libgreet.so');
+  symlinkSync('libgreet.so.1', devLink);
+  noteCommand('ln -sf libgreet.so.1 public/samples/greet/libgreet.so');
+
+  const variants = [
+    ['greet', [...pie, '-Wl,-z,relro,-z,now']],
+    ['greet_lazy', [...pie, '-Wl,-z,relro,-z,lazy']],
+    ['greet_norelro', [...pie, '-Wl,-z,norelro,-z,lazy']],
+    ['greet_nopie', ['-fno-pie', '-no-pie', '-Wl,-z,relro,-z,now']],
+  ];
+
+  for (const [name, modeFlags] of variants) {
+    run('gcc', [
+      ...common,
+      ...modeFlags,
+      ...runpath,
+      S('greet', 'greet.c'),
+      ...linked,
+      '-o',
+      O('greet', name),
+    ]);
+  }
+
+  if (!existsSync(devLink)) throw new Error('temporary libgreet.so symlink missing');
+  unlinkSync(devLink);
+  noteCommand('rm public/samples/greet/libgreet.so');
+
+  const runSpec = { args: ['ELF'], expectStdout: 'Hello, ELF! (from libgreet.so.1)\ngreet_version=12\n' };
+
+  const artifacts = [
+    elfArtifact('greet/libgreet.so.1', {
+      kind: 'elf-shared',
+      description: '共享库：SONAME=libgreet.so.1，版本脚本导出 GREET_1.0 的 greet/greet_version',
+      disassemble: true,
+      extraReadelf: ['versionInfo'],
+    }),
+    elfArtifact('greet/greet', {
+      kind: 'elf-executable',
+      description: '默认 PIE + full RELRO/BIND_NOW（Ubuntu 24.04 GCC 默认）；DT_NEEDED=libgreet.so.1，RUNPATH=$ORIGIN',
+      disassemble: true,
+      extraReadelf: ['versionInfo'],
+      run: runSpec,
+    }),
+    elfArtifact('greet/greet_lazy', {
+      kind: 'elf-executable',
+      description: 'PIE + 显式 -Wl,-z,relro,-z,lazy：partial RELRO，保留 .got.plt 可写以演示惰性绑定',
+      disassemble: true,
+      run: runSpec,
+    }),
+    elfArtifact('greet/greet_norelro', {
+      kind: 'elf-executable',
+      description: 'PIE + -Wl,-z,norelro,-z,lazy：无 GNU_RELRO、无 BIND_NOW 的对照版本',
+      disassemble: true,
+      run: runSpec,
+    }),
+    elfArtifact('greet/greet_nopie', {
+      kind: 'elf-executable',
+      description: '非 PIE（ET_EXEC）+ full RELRO，链接同一个 libgreet.so.1',
+      disassemble: true,
+      run: runSpec,
+    }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      'libgreet.so.1 在链接时通过 -Wl,-soname,libgreet.so.1 写入 DT_SONAME；greet 系列记录 DT_NEEDED=libgreet.so.1。',
+      'libgreet.so 开发符号链接只在链接时临时存在，构建后删除；运行时通过 DT_RUNPATH=$ORIGIN 找到相邻的 libgreet.so.1。',
+      'Ubuntu 24.04 的 GCC 默认生成 PIE + BIND_NOW/full RELRO；lazy 变体必须显式覆盖为 -Wl,-z,lazy。',
+      'greet.map 是符号版本脚本（GREET_1.0），不是链接控制脚本，不改变段布局。',
+    ],
+  };
+}
+
+function buildRuntime() {
+  const sources = prepareSample('runtime');
+  const src = S('runtime', 'runtime.c');
+
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-ftls-model=initial-exec',
+    REPRO_FLAG,
+    '-Wl,--build-id=sha1',
+    src,
+    '-o',
+    O('runtime', 'runtime'),
+  ]);
+
+  const artifacts = [
+    elfArtifact('runtime/runtime', {
+      kind: 'elf-executable',
+      description: '含 constructor / destructor / atexit / __thread 变量的 PIE 可执行文件（TLS 模型 initial-exec）',
+      disassemble: true,
+      run: {
+        expectStdout:
+          '[ctor] before main\n' +
+          '[main] tls_counter=0x1234 tls_zero=0\n' +
+          '[main] updated tls_counter=0x1235 tls_zero=7\n' +
+          '[atexit] handler\n' +
+          '[dtor] after main\n',
+      },
+    }),
+  ];
+
+  return {
+    sources,
+    artifacts,
+    notes: [
+      '构造函数、析构函数与 atexit 的执行顺序由本次真实运行记录在 run.stdout 中。',
+      'tls_counter 有非零初值，位于 .tdata；tls_zero 初值为 0，位于 .tbss；两者由 PT_TLS 描述。',
+    ],
+  };
+}
+
+const SAMPLE_BUILDERS = [
+  {
+    id: 'hello',
+    title: 'Hello, ELF!',
+    chapters: ['00', '01', '02', '06'],
+    summary: '最小 C 程序：PIE / no-PIE 可执行文件与 ET_REL 目标文件，用于观察 ELF 头、节、符号与装载入口。',
+    build: buildHello,
+  },
+  {
+    id: 'pipeline',
+    title: '从 C 到机器码',
+    chapters: ['03'],
+    summary: '同一份源码的预处理输出、Intel 语法汇编与 -O0 / -O2 目标文件。',
+    build: buildPipeline,
+  },
+  {
+    id: 'calc',
+    title: '静态链接的拼图',
+    chapters: ['04'],
+    summary: '多目标文件 + libcalc.a 归档，真实静态链接出无 libc 的可执行文件并记录 map 文件。',
+    build: buildCalc,
+  },
+  {
+    id: 'tiny',
+    title: 'tiny 与链接控制脚本',
+    chapters: ['05', '06'],
+    summary: '极小的无 libc 静态 ELF：默认脚本、自定义 link_flat.ld（MEMORY/SECTIONS/PHDRS）与 LMA/VMA 分离的 link_lma.ld。',
+    build: buildTiny,
+  },
+  {
+    id: 'greet',
+    title: 'greet 与 SONAME 链',
+    chapters: ['02', '06', '07'],
+    summary: '带 SONAME 与符号版本的共享库，以及 PIE/no-PIE/lazy/NOW/no-RELRO 四个真实消费者变体。',
+    build: buildGreet,
+  },
+  {
+    id: 'runtime',
+    title: '运行时接力',
+    chapters: ['08'],
+    summary: '构造函数、析构函数、atexit 与 initial-exec 线程局部存储（.tdata/.tbss）的真实运行样本。',
+    build: buildRuntime,
+  },
+];
+
+/* ------------------------------------------------------------------ */
+/* Main                                                               */
+/* ------------------------------------------------------------------ */
+
+function main() {
+  if (!existsSync('/usr/bin/readelf') || !existsSync('/usr/bin/gcc')) {
+    throw new Error('build.mjs must run inside the Ubuntu 24.04 samples container (bash tools/samples/build.sh)');
+  }
+
+  const only = new Set(process.argv.slice(2).filter((arg) => !arg.startsWith('-')));
+  rmSync(OUT_ROOT, { recursive: true, force: true });
+  mkdirSync(OUT_ROOT, { recursive: true });
+
+  console.log('[samples] cleaning public/samples');
+  const samples = [];
+
+  for (const def of SAMPLE_BUILDERS) {
+    if (only.size > 0 && !only.has(def.id)) continue;
+    console.log(`\n[samples] building ${def.id}`);
+    const built = def.build();
+    samples.push({
+      id: def.id,
+      title: def.title,
+      chapters: def.chapters,
+      summary: def.summary,
+      sources: built.sources,
+      build: { commands: currentCommands },
+      artifacts: built.artifacts,
+      notes: built.notes,
+    });
+  }
+
+  if (only.size > 0) {
+    throw new Error('partial builds are not supported for manifest generation; run without sample ids');
+  }
+
+  const manifest = {
+    schemaVersion: 1,
+    project: 'elf-anim',
+    phase: 'M0',
+    baseline: collectBaseline(),
+    samples,
+  };
+
+  writeFileSync(path.join(OUT_ROOT, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+
+  const artifactCount = samples.reduce((sum, sample) => sum + sample.artifacts.length, 0);
+  const elfCount = samples.reduce(
+    (sum, sample) => sum + sample.artifacts.filter((a) => a.facts).length,
+    0,
+  );
+  console.log(`\n[samples] wrote manifest.json: ${samples.length} samples, ${artifactCount} artifacts, ${elfCount} ELF files`);
+  console.log(`[samples] base image: ${BASE_IMAGE}`);
+  console.log(`[samples] SOURCE_DATE_EPOCH=${SOURCE_DATE_EPOCH}`);
+}
+
+try {
+  main();
+} catch (error) {
+  console.error(`\n[samples] BUILD FAILED\n${error instanceof Error ? error.stack : error}`);
+  process.exitCode = 1;
+}

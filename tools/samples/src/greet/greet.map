@@ -1,0 +1,12 @@
+/*
+ * Symbol version script (NOT a linker layout script).
+ * Exports greet and greet_version under version node GREET_1.0;
+ * everything else (libgreet_tag, internal_note, ...) stays local.
+ */
+GREET_1.0 {
+    global:
+        greet;
+        greet_version;
+    local:
+        *;
+};
