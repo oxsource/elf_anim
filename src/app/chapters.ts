@@ -22,6 +22,13 @@ export const milestoneLabels: Record<MilestoneId, string> = {
   M6: 'M6 · 综合与发布',
 };
 
+/** Chapters with a finished interactive page (the rest render the roadmap placeholder). */
+export const readyChapterIds = ['00', '01', '02', '03', '04', '05'] as const;
+
+export function isChapterReady(id: string): boolean {
+  return (readyChapterIds as readonly string[]).includes(id);
+}
+
 export const chapters: ChapterDefinition[] = [
   {
     id: '00',

@@ -58,7 +58,7 @@ npm run samples:verify     # bash tools/samples/docker.sh verify
 npm run samples:smoke      # bash tools/samples/docker.sh smoke
 ```
 
-**当前校验规模**：6 个示例家族、26 个产物（21 个 ELF、1 个归档、4 个文本）、14 个源文件、10 个可运行输出；`verify.mjs` 的 310 项检查通过（M1 起 facts 覆盖 symbols / relocations / dynamic / notes / versions，verify 会在容器内重新解析 readelf 文本并逐项比对；manifest 约 856 KB）。
+**当前校验规模（M2）**：6 个示例家族、34 个产物（29 个 ELF、1 个归档、4 个文本）、20 个源文件、14 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）；`verify.mjs` 的 **440 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，并会在容器内重跑失败链接情景核对退出码与 stderr；manifest 约 1.0 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`8f48bc29b3a296295093066bd041970825b05d23462965d1730bf721b78ee0e4`。
 
 ## 目录与脚本
 
@@ -67,8 +67,8 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 | `Dockerfile` | 固定摘要的 Ubuntu 24.04 + GCC/binutils + Node.js 18 + Python3 镜像；`APT_MIRROR` 可覆盖 apt 源 |
 | `docker.sh` | 宿主机封装：`image` / `build` / `verify` / `smoke` / `shell` |
 | `build.sh` | 容器内入口，检查环境后调用 `node tools/samples/build.mjs` |
-| `build.mjs` | 编译并运行 6 个示例家族，抓取 `readelf`/`objdump`/`ar`/`nm`，生成 `public/samples/manifest.json` |
-| `verify.mjs` | 容器内复验脚本：工具链基线、文件哈希、工具输出逐字节、golden facts、运行输出 |
+| `build.mjs` | 编译并运行 6 个示例家族，抓取 `readelf`/`objdump`/`ar`/`nm`，记录 `linkWarnings` 与失败链接 `scenarios`，生成 `public/samples/manifest.json` |
+| `verify.mjs` | 容器内复验脚本：工具链基线、文件哈希、工具输出逐字节、golden facts、运行输出、失败链接情景（退出码 / stdout / stderr / 不产生输出文件） |
 | `smoke.sh` | 环境冒烟脚本 |
 | `env.mjs` | 固定镜像摘要、`SOURCE_DATE_EPOCH`、可复现构建环境与工具链采集 |
 | `readelf.mjs` | 把 GNU readelf 文本输出解析为数值 golden facts（header / program headers / section headers / symbols / relocations / dynamic / notes / versionInfo） |
@@ -82,7 +82,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 {
   "schemaVersion": 1,
   "project": "elf-anim",
-  "phase": "M1",
+  "phase": "M2",
   "baseline": {
     "image": "ubuntu:24.04@sha256:…",
     "distro": "Ubuntu 24.04.5 LTS",
@@ -118,15 +118,31 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
           "run": { "args": [], "exitCode": 126, "stdout": "", "stderr": "" }
         }
       ],
+      "scenarios": [
+        {
+          "id": "bad_order",
+          "title": "-lcalc 写在引用它的目标文件之前",
+          "description": "静态归档只按命令行顺序扫描一次…",
+          "command": "gcc … -Lpublic/samples/calc -lcalc … -o public/samples/calc/calc_badorder",
+          "argv": ["gcc", "…"],
+          "expect": "error",
+          "exitCode": 1,
+          "stdout": "",
+          "stderr": "/usr/bin/ld: … undefined reference to `calc_mul' …",
+          "output": "calc/calc_badorder"
+        }
+      ],
       "notes": ["…"]
     }
   ]
 }
 ```
 
-- 21 个 ELF 产物都有 `readelf` 原始上下文、`facts`（由 readelf 输出解析而来）和真实反汇编；`facts.dynamic` 仅存在于有 `.dynamic` 的文件，`facts.versions` 仅在采集了 `readelf -V` 的 `libgreet.so.1` 与 `greet` 上；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
-- `greet` 当前包含 `libgreet.so.1`、`greet`（默认 full RELRO）、`greet_lazy`（partial RELRO + lazy）、`greet_norelro`、`greet_nopie`；`tiny` 包含默认脚本、`link_flat.ld`、`link_lma.ld` 三种布局。
-- 后续里程碑会按计划追加：M2 归档顺序错误/弱强符号/更多链接脚本变体；M4 无 SONAME、版本不匹配、无 RUNPATH 等动态样本；M5 strip/独立调试信息/`.ko`/core/eBPF 等扩展。
+- 29 个 ELF 产物都有 `readelf` 原始上下文、`facts`（由 readelf 输出解析而来）和真实反汇编；`facts.dynamic` 仅存在于有 `.dynamic` 的文件，`facts.versions` 仅在采集了 `readelf -V` 的 `libgreet.so.1` 与 `greet` 上；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
+- `calc` 在 M2 追加了 `weak.o` / `strong.o` / `strong2.o` / `pick_main.o`（弱符号、强覆盖、重复强定义），三个新可执行文件 `calc_weak`（退出码 11，WEAK）、`calc_strong`（退出码 22，GLOBAL）、`calc_whole`（`--whole-archive` 抽取 mul.o + log.o，含 `calc_checksum` / `calc_log_tag`），以及 `scenarios.bad_order`（`-lcalc` 顺序错误）与 `scenarios.duplicate_strong`（multiple definition）的真实 ld 诊断。
+- `tiny` 包含默认脚本 `tiny_default`、`link_flat.ld`（3 LOAD）、`link_lma.ld`（4 LOAD：`.data` 的 VMA 0x410000 / LMA 0x401010，`.bss` 使用独立 bss PHDR）、`link_merge.ld`（同一页合并为单个 RWE LOAD，`linkWarnings` 保存真实 RWX 警告）与 `scenarios.overflow`（`link_overflow.ld` 的 ROM 容量不足：`overflowed by 112 bytes`，不产生输出文件）。
+- `greet` 包含 `libgreet.so.1`、`greet`（默认 full RELRO）、`greet_lazy`（partial RELRO + lazy）、`greet_norelro`、`greet_nopie`；`greet.map` 是符号版本脚本。
+- 后续里程碑会按计划追加：M3 装载相关样本；M4 无 SONAME、版本不匹配、无 RUNPATH 等动态样本；M5 strip/独立调试信息/`.ko`/core/eBPF 等扩展。
 
 ## 可复现性
 
@@ -142,5 +158,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 - 代理地址与镜像站点属于本机环境配置，不提交到仓库。
 - Ubuntu 24.04 的 GCC 默认生成 **PIE + `BIND_NOW`（full RELRO）+ `.plt.sec`/IBT 布局**；manifest 中的 `greet_lazy` 显式使用 `-Wl,-z,relro,-z,lazy`，`tiny` 使用 `-Wl,--build-id=none`。
 - 容器内不验证 `.ko` 加载等依赖具体内核配置的能力。
-- `tiny_lma` 是 LMA/VMA 分离的布局教学样本，**不设计为在 Linux 上运行**，manifest 不记录其运行输出。
+- `tiny_lma` 是 LMA/VMA 分离的布局教学样本，**不设计为在 Linux 上运行**，manifest 不记录其运行输出。`.bss` 显式分配 `bss` PHDR，避免 `NOLOAD` 节混入带 `AT>` 的 data 段后出现映射歧义。
+- `tiny_merge` 仍是可运行的 ET_EXEC，但 GNU ld 会对同一页混合代码与可写数据发出 `LOAD segment with RWX permissions` 警告；该警告原文记录在 artifact 的 `linkWarnings`。
+- 失败链接情景（`scenarios`）的 `argv` 中输出路径都指向 `public/samples/...`；`verify.mjs` 会重跑并确认退出码、规范化后的 stdout/stderr 一致且没有残留输出文件。`-ffile-prefix-map` 与 `normalizeText` 将仓库绝对路径替换为 `<repo>`。
 - 基础镜像摘要已固定，但 `apt-get install` 在重建镜像时会取 Ubuntu 24.04 当前更新；若上游 GCC/binutils/glibc 发布新版本，CI 的 baseline 校验或 `git diff` 会失败，这是有意提示需要显式更新镜像/重新生成 manifest 并审阅差异，而不是静默漂移。

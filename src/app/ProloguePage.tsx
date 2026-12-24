@@ -11,7 +11,7 @@ import {
   Route,
 } from 'lucide-react';
 import { ChapterHeader } from './ChapterHeader';
-import { chapters, milestoneLabels } from './chapters';
+import { chapters, isChapterReady, milestoneLabels } from './chapters';
 import { chapterIcons } from './chapterIcons';
 import { useVisitedChapters } from './progress';
 import { RealBadge } from '../components/Feedback';
@@ -29,6 +29,7 @@ const JOURNEY_STAGES = [
     link: '/ch/03',
     tone: 'text-code',
     border: 'border-code/30',
+    ready: true,
   },
   {
     id: 'compile',
@@ -40,6 +41,7 @@ const JOURNEY_STAGES = [
     link: '/ch/03',
     tone: 'text-code',
     border: 'border-code/30',
+    ready: true,
   },
   {
     id: 'object',
@@ -63,6 +65,7 @@ const JOURNEY_STAGES = [
     link: '/ch/05',
     tone: 'text-data',
     border: 'border-data/30',
+    ready: true,
   },
   {
     id: 'elf',
@@ -128,8 +131,8 @@ const LENS_ROWS = [
     chip: 'border-rodata/35 bg-rodata/10 text-rodata',
     reads: '节（section）、.symtab / .strtab、.rela.*、链接控制脚本',
     question: '多个 .o 与 .a 如何合并、决议符号、打重定位补丁？',
-    link: '/ch/02',
-    linkLabel: '第 2 章（节/符号）已可交互；第 3–5 章 M2',
+    link: '/ch/04',
+    linkLabel: '第 2 章与第 3–5 章已可交互',
     ready: true,
   },
   {
@@ -184,7 +187,7 @@ export function ProloguePage() {
               一行 C 代码的一生：从源码到退出
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。标着“现在可交互”的站点在 M1 已接入真实 ELF 字节；其余站点会先打开章节预告，按路线图逐步上线。
+              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M2：序章与第 1–5 章）；其余站点会先打开章节预告，按路线图逐步上线。
             </p>
           </div>
           <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
@@ -350,7 +353,7 @@ export function ProloguePage() {
               课程地图与本地进度
             </h2>
             <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入 M1 已可交互的序章、第 1 章、第 2 章。
+              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M2 已可交互的序章与第 1–5 章。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -368,13 +371,20 @@ export function ProloguePage() {
               直接看第 2 章
               <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
             </Link>
+            <Link
+              to="/ch/05"
+              className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-surface/80 px-3.5 py-2 text-[12.5px] font-medium text-paper transition-colors hover:border-code/40"
+            >
+              第 5 章布局沙盘
+              <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+            </Link>
           </div>
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
           {chapters.map((chapter) => {
             const Icon = chapterIcons[chapter.id] ?? Compass;
             const isVisited = visited.includes(chapter.id);
-            const ready = chapter.milestone === 'M1';
+            const ready = isChapterReady(chapter.id);
             return (
               <Link
                 key={chapter.id}

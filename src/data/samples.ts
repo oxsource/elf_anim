@@ -26,6 +26,22 @@ export type SampleArtifact = {
   objdump?: { disassembly: string };
   run?: { args: string[]; exitCode: number; stdout: string; stderr: string };
   archive?: { members: string; symbolIndex: string };
+  linkWarnings?: string[];
+};
+
+/** A real toolchain invocation recorded in the manifest because it fails (e.g. a link error). */
+export type SampleScenario = {
+  id: string;
+  title: string;
+  description: string;
+  argv: string[];
+  command: string;
+  expect: 'error' | 'success';
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+  /** Path relative to public/samples that must not exist after a failed link. */
+  output?: string;
 };
 
 export type SampleSource = { path: string; size: number; sha256: string };
@@ -38,6 +54,7 @@ export type SampleFamily = {
   sources: SampleSource[];
   build: { commands: string[] };
   artifacts: SampleArtifact[];
+  scenarios?: SampleScenario[];
   notes: string[];
 };
 
@@ -80,10 +97,12 @@ function assetUrl(relativePath: string): string {
 
 let manifestPromise: Promise<SamplesManifest> | null = null;
 const bytesCache = new Map<string, Promise<Uint8Array>>();
+const textCache = new Map<string, Promise<string>>();
 
 export function resetSamplesCache(): void {
   manifestPromise = null;
   bytesCache.clear();
+  textCache.clear();
 }
 
 async function fetchOk(url: string): Promise<Response> {
@@ -118,6 +137,31 @@ export function loadArtifactBytes(path: string): Promise<Uint8Array> {
     bytesCache.set(path, pending);
   }
   return pending;
+}
+
+export function loadArtifactText(path: string): Promise<string> {
+  let pending = textCache.get(path);
+  if (!pending) {
+    pending = fetchOk(assetUrl(path))
+      .then((response) => response.text())
+      .catch((error: unknown) => {
+        textCache.delete(path);
+        throw error;
+      });
+    textCache.set(path, pending);
+  }
+  return pending;
+}
+
+export function getSample(manifest: SamplesManifest, id: string): SampleFamily | undefined {
+  return manifest.samples.find((sample) => sample.id === id);
+}
+
+export function findScenario(
+  sample: SampleFamily,
+  id: string,
+): SampleScenario | undefined {
+  return sample.scenarios?.find((scenario) => scenario.id === id);
 }
 
 export function allElfArtifacts(

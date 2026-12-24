@@ -44,6 +44,10 @@ function sha256File(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
+function normalizeText(text) {
+  return text.replaceAll(REPO_ROOT, '<repo>');
+}
+
 function runTool(cmd, args, cwd = REPO_ROOT) {
   const result = spawnSync(cmd, args, {
     cwd,
@@ -136,6 +140,35 @@ function verifyArtifact(sample, artifact) {
   }
 }
 
+function verifyScenario(sample, scenario) {
+  const label = `${sample.id}/scenario:${scenario.id}`;
+  check(Array.isArray(scenario.argv) && scenario.argv.length > 0, `${label}: argv missing`);
+  if (!Array.isArray(scenario.argv) || scenario.argv.length === 0) return;
+  const [cmd, ...args] = scenario.argv;
+  const result = spawnSync(cmd, args, {
+    cwd: REPO_ROOT,
+    env: BUILD_ENV,
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) {
+    check(false, `${label}: cannot re-run scenario: ${result.error.message}`);
+    return;
+  }
+  check(result.status === scenario.exitCode, `${label}: exit code ${result.status} != ${scenario.exitCode}`);
+  check(normalizeText(result.stdout) === scenario.stdout, `${label}: stdout changed`);
+  check(normalizeText(result.stderr) === scenario.stderr, `${label}: stderr changed`);
+  if (scenario.expect === 'error') {
+    check(result.status !== 0, `${label}: expected a failing command`);
+    if (scenario.output) {
+      check(
+        !existsSync(path.resolve(OUT_ROOT, scenario.output)),
+        `${label}: failed link left an output file at ${scenario.output}`,
+      );
+    }
+  }
+}
+
 function verifySource(sample, source) {
   const label = `${sample.id}/${source.path}`;
   const abs = path.resolve(OUT_ROOT, source.path);
@@ -176,6 +209,7 @@ function main() {
   let elfCount = 0;
   let runnableCount = 0;
   let sourceCount = 0;
+  let scenarioCount = 0;
 
   for (const sample of manifest.samples) {
     for (const source of sample.sources) {
@@ -186,7 +220,17 @@ function main() {
       artifactCount += 1;
       if (ELF_KINDS.has(artifact.kind)) elfCount += 1;
       if (artifact.run) runnableCount += 1;
+      if (artifact.linkWarnings) {
+        check(
+          Array.isArray(artifact.linkWarnings) && artifact.linkWarnings.length > 0,
+          `${sample.id}/${artifact.path}: linkWarnings must be a non-empty array`,
+        );
+      }
       verifyArtifact(sample, artifact);
+    }
+    for (const scenario of sample.scenarios ?? []) {
+      scenarioCount += 1;
+      verifyScenario(sample, scenario);
     }
   }
 
@@ -199,7 +243,7 @@ function main() {
 
   console.log(`[verify] OK: ${checks} checks passed`);
   console.log(
-    `[verify] ${manifest.samples.length} samples, ${artifactCount} artifacts (${elfCount} ELF), ${sourceCount} sources, ${runnableCount} runnable outputs reproduced`,
+    `[verify] ${manifest.samples.length} samples, ${artifactCount} artifacts (${elfCount} ELF), ${sourceCount} sources, ${runnableCount} runnable outputs, ${scenarioCount} failing-link scenarios reproduced`,
   );
   console.log(`[verify] image: ${manifest.baseline.image}`);
   console.log(`[verify] toolchain: ${manifest.baseline.tools.gcc}; ${manifest.baseline.tools.ld}; glibc ${manifest.baseline.tools.libc6}`);

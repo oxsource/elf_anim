@@ -1,10 +1,17 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, ScanLine } from 'lucide-react';
 import { chapterIcons } from './chapterIcons';
-import { chapters, milestoneLabels, pipelineStages, type ChapterDefinition } from './chapters';
+import {
+  chapters,
+  isChapterReady,
+  milestoneLabels,
+  pipelineStages,
+  type ChapterDefinition,
+} from './chapters';
 import { RealBadge } from '../components/Feedback';
 import { formatProgramFlags } from '../core/elf';
-import { useElfArtifact } from '../data/useElf';
+import { isElfArtifact } from '../data/samples';
+import { useElfArtifact, useSamplesManifest } from '../data/useElf';
 import { bytesHex, hexPad } from '../lib/format';
 
 function programPerms(flags: number): string {
@@ -61,7 +68,7 @@ function scrollToChapters() {
 
 function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
   const Icon = chapterIcons[chapter.id] ?? Compass;
-  const ready = chapter.milestone === 'M1';
+  const ready = isChapterReady(chapter.id);
   return (
     <Link
       to={`/ch/${chapter.id}`}
@@ -75,7 +82,9 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
           <div>
             <p className="font-mono text-[11px] tracking-[0.18em] text-muted">CH {chapter.id}</p>
             <p className={`mt-0.5 text-[11px] font-medium ${ready ? 'text-rodata' : 'text-data'}`}>
-              {ready ? 'M1 · 已可交互' : milestoneLabels[chapter.milestone]}
+              {ready
+                ? `${chapter.milestone} · 已可交互`
+                : `${milestoneLabels[chapter.milestone]} · 规划中`}
             </p>
           </div>
         </div>
@@ -243,6 +252,15 @@ function HeroPreview() {
 }
 
 export function HomePage() {
+  const manifestState = useSamplesManifest();
+  const elfCount =
+    manifestState.status === 'ready'
+      ? manifestState.manifest.samples.reduce(
+          (sum, sample) => sum + sample.artifacts.filter(isElfArtifact).length,
+          0,
+        )
+      : null;
+
   return (
     <div className="mx-auto max-w-6xl">
       <section className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:gap-10">
@@ -279,8 +297,8 @@ export function HomePage() {
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {[
               { value: '11', label: '章节单元' },
-              { value: '3', label: 'M1 可交互章节' },
-              { value: '21', label: '真实 ELF 产物' },
+              { value: '6', label: '可交互章节（00–05）' },
+              { value: elfCount !== null ? String(elfCount) : '…', label: '真实 ELF 产物' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-line/80 bg-surface/60 px-3 py-3">
                 <dt className="text-[11px] text-muted">{item.label}</dt>
@@ -372,7 +390,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            M1 文件视角已上线：序章、第 1 章 ELF 头字节显微镜、第 2 章节/段/符号/重定位与视角透镜都可用真实 ELF 交互；其余章节按路线图逐步接入。
+            M0–M2 已上线序章与第 1–5 章：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘；其余章节按路线图逐步接入。
           </p>
         </div>
 

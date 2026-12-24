@@ -39,18 +39,21 @@ describe('App shell', () => {
   });
 
   it('renders a planned chapter page for later milestones', () => {
-    renderAt('/ch/05');
+    renderAt('/ch/06');
     expect(
-      screen.getByRole('heading', { level: 1, name: /链接控制脚本/ }),
+      screen.getByRole('heading', { level: 1, name: /装载：从文件到进程/ }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/布局沙盘/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/内存剧场/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/规划中/).length).toBeGreaterThan(0);
   });
 
-  it('redirects unknown routes back to home', () => {
+  it('redirects unknown routes back to home', async () => {
     renderAt('/not-a-chapter');
     expect(
       screen.getByRole('heading', { level: 1, name: /从一个 ELF 文件/ }),
     ).toBeInTheDocument();
+    // Let the manifest-backed live preview settle inside act().
+    expect(await screen.findByTestId('hero-real-bytes')).toHaveTextContent('7f');
+    expect(await screen.findByText('29')).toBeInTheDocument();
   });
 });

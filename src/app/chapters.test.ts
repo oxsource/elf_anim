@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { chapters, getAdjacentChapters, getChapter, pipelineStages } from './chapters';
+import {
+  chapters,
+  getAdjacentChapters,
+  getChapter,
+  isChapterReady,
+  pipelineStages,
+  readyChapterIds,
+} from './chapters';
 
 describe('chapter catalog', () => {
   it('keeps the planned 11 units in order with unique ids', () => {
@@ -42,5 +49,12 @@ describe('chapter catalog', () => {
     expect(pipelineStages[0]).toBe('C 源码');
     expect(pipelineStages).toContain('链接脚本布局');
     expect(pipelineStages.at(-1)).toBe('运行 / 退出');
+  });
+
+  it('tracks finished interactive chapters through M2', () => {
+    expect([...readyChapterIds]).toEqual(['00', '01', '02', '03', '04', '05']);
+    expect(isChapterReady('03')).toBe(true);
+    expect(isChapterReady('05')).toBe(true);
+    expect(isChapterReady('06')).toBe(false);
   });
 });

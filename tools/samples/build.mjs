@@ -197,6 +197,9 @@ function elfArtifact(relToOut, spec) {
     readelf: contexts,
     facts: collectFacts(contexts),
   };
+  if (spec.linkWarnings && spec.linkWarnings.length > 0) {
+    artifact.linkWarnings = spec.linkWarnings;
+  }
   if (spec.disassemble) {
     artifact.objdump = { disassembly: captureObjdump(relToRepo, spec.kind) };
   }
@@ -204,6 +207,47 @@ function elfArtifact(relToOut, spec) {
     artifact.run = runArtifact(relToOut, spec.run);
   }
   return artifact;
+}
+
+/**
+ * Run a toolchain invocation that is expected to fail (e.g. a wrong archive
+ * order or a region overflow) and record the real diagnostics in the manifest.
+ * The output path must be inside public/samples so paths stay deterministic;
+ * ld removes its output on failure, which we assert here.
+ */
+function errorScenario(id, title, description, cmd, args) {
+  const result = spawnSync(cmd, args, {
+    cwd: REPO_ROOT,
+    env: BUILD_ENV,
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) throw result.error;
+  const display = renderCommand(cmd, args);
+  console.log(`  $ ${display}   # expected failure (exit ${result.status})`);
+  if (result.status === 0) {
+    throw new Error(`scenario ${id} unexpectedly succeeded`);
+  }
+  const outIndex = args.indexOf('-o');
+  const outputArg = outIndex >= 0 ? args[outIndex + 1] : undefined;
+  if (!outputArg || !outputArg.startsWith('public/samples/')) {
+    throw new Error(`scenario ${id}: -o must point inside public/samples`);
+  }
+  if (existsSync(path.join(REPO_ROOT, outputArg))) {
+    throw new Error(`failed scenario ${id} left an output file: ${outputArg}`);
+  }
+  return {
+    id,
+    title,
+    description,
+    argv: [cmd, ...args],
+    command: display,
+    expect: 'error',
+    exitCode: result.status,
+    stdout: normalizeText(result.stdout),
+    stderr: normalizeText(result.stderr),
+    output: outputArg.replace(/^public\/samples\//, ''),
+  };
 }
 
 function archiveArtifact(relToOut, spec) {
@@ -363,18 +407,15 @@ function buildCalc() {
     '-fno-stack-protector',
     REPRO_FLAG,
   ];
+  const linkCommon = ['-nostdlib', '-static', '-no-pie', '-Wl,-e,_start', '-Wl,--build-id=sha1'];
 
   run('gcc', ['-c', '-g', '-O0', '-fno-pie', '-fno-pic', REPRO_FLAG, S('calc', 'start.S'), '-o', O('calc', 'start.o')]);
-  for (const name of ['main.c', 'add.c', 'mul.c', 'log.c']) {
+  for (const name of ['main.c', 'add.c', 'mul.c', 'log.c', 'pick_main.c', 'weak.c', 'strong.c', 'strong2.c']) {
     run('gcc', ['-c', ...common, S('calc', name), '-o', O('calc', name.replace('.c', '.o'))]);
   }
   run('ar', ['rcsD', O('calc', 'libcalc.a'), O('calc', 'mul.o'), O('calc', 'log.o')]);
   run('gcc', [
-    '-nostdlib',
-    '-static',
-    '-no-pie',
-    '-Wl,-e,_start',
-    '-Wl,--build-id=sha1',
+    ...linkCommon,
     `-Wl,-Map=${O('calc', 'calc.map')}`,
     O('calc', 'start.o'),
     O('calc', 'main.o'),
@@ -384,6 +425,69 @@ function buildCalc() {
     '-o',
     O('calc', 'calc'),
   ]);
+  run('gcc', [
+    ...linkCommon,
+    O('calc', 'start.o'),
+    O('calc', 'pick_main.o'),
+    O('calc', 'weak.o'),
+    '-o',
+    O('calc', 'calc_weak'),
+  ]);
+  run('gcc', [
+    ...linkCommon,
+    O('calc', 'start.o'),
+    O('calc', 'pick_main.o'),
+    O('calc', 'weak.o'),
+    O('calc', 'strong.o'),
+    '-o',
+    O('calc', 'calc_strong'),
+  ]);
+  run('gcc', [
+    ...linkCommon,
+    O('calc', 'start.o'),
+    O('calc', 'main.o'),
+    O('calc', 'add.o'),
+    '-Wl,--whole-archive',
+    '-Lpublic/samples/calc',
+    '-lcalc',
+    '-Wl,--no-whole-archive',
+    '-o',
+    O('calc', 'calc_whole'),
+  ]);
+
+  const scenarios = [
+    errorScenario(
+      'bad_order',
+      '-lcalc 写在引用它的目标文件之前',
+      '静态归档只按命令行顺序扫描一次：ld 看到 -lcalc 时还没有任何未定义的 calc_mul，因此不抽取 mul.o；随后 main.o 引用 calc_mul 便无人提供。',
+      'gcc',
+      [
+        ...linkCommon,
+        '-Lpublic/samples/calc',
+        '-lcalc',
+        O('calc', 'start.o'),
+        O('calc', 'main.o'),
+        O('calc', 'add.o'),
+        '-o',
+        O('calc', 'calc_badorder'),
+      ],
+    ),
+    errorScenario(
+      'duplicate_strong',
+      '两个强符号 calc_pick 冲突',
+      'strong.o 与 strong2.o 都定义了强符号 calc_pick；多个强定义是链接错误，不会像弱符号那样被静默覆盖。',
+      'gcc',
+      [
+        ...linkCommon,
+        O('calc', 'start.o'),
+        O('calc', 'pick_main.o'),
+        O('calc', 'strong.o'),
+        O('calc', 'strong2.o'),
+        '-o',
+        O('calc', 'calc_duplicate'),
+      ],
+    ),
+  ];
 
   const artifacts = [
     elfArtifact('calc/start.o', {
@@ -412,6 +516,26 @@ function buildCalc() {
       description: '定义 calc_log_tag / calc_checksum，位于 libcalc.a 中但未被引用，不进入最终可执行文件',
       disassemble: true,
     }),
+    elfArtifact('calc/pick_main.o', {
+      kind: 'elf-object',
+      description: '只引用 calc_pick 的最小 main：用于观察弱定义、强覆盖与重复强定义',
+      disassemble: true,
+    }),
+    elfArtifact('calc/weak.o', {
+      kind: 'elf-object',
+      description: '以 __attribute__((weak)) 定义 calc_pick（返回 11）：符号绑定为 WEAK',
+      disassemble: true,
+    }),
+    elfArtifact('calc/strong.o', {
+      kind: 'elf-object',
+      description: '以普通全局符号定义 calc_pick（返回 22）：强定义可覆盖弱定义',
+      disassemble: true,
+    }),
+    elfArtifact('calc/strong2.o', {
+      kind: 'elf-object',
+      description: '第二个强定义 calc_pick（返回 33）：与 strong.o 同时链接触发 multiple definition',
+      disassemble: true,
+    }),
     archiveArtifact('calc/libcalc.a', {
       description: 'GNU ar 归档：只包含 mul.o 与 log.o；链接器按需抽取成员',
     }),
@@ -422,16 +546,36 @@ function buildCalc() {
       disassemble: true,
       run: { expectExit: 126, expectStdout: '' },
     }),
+    elfArtifact('calc/calc_weak', {
+      kind: 'elf-executable',
+      description: '只有弱定义 calc_pick 时链接成功：最终符号仍是 WEAK，运行返回 11',
+      disassemble: true,
+      run: { expectExit: 11, expectStdout: '' },
+    }),
+    elfArtifact('calc/calc_strong', {
+      kind: 'elf-executable',
+      description: '同时给出 weak.o 与 strong.o：强定义覆盖弱定义，最终符号为 GLOBAL，运行返回 22',
+      disassemble: true,
+      run: { expectExit: 22, expectStdout: '' },
+    }),
+    elfArtifact('calc/calc_whole', {
+      kind: 'elf-executable',
+      description: '用 -Wl,--whole-archive 强制抽取 libcalc.a 全部成员：log.o 的 calc_checksum / calc_log_tag 也进入可执行文件，退出码仍为 126',
+      disassemble: true,
+      run: { expectExit: 126, expectStdout: '' },
+    }),
     textArtifact('calc/calc.map', { description: 'GNU ld 生成的链接 map：可查看归档成员抽取与符号归属' }),
   ];
 
   return {
     sources,
     artifacts,
+    scenarios,
     notes: [
       '链接顺序为 start.o main.o add.o -lcalc：-lcalc 位于引用它的目标文件之后，因此 mul.o 被抽取。',
-      'log.o 虽然位于 libcalc.a 中，但没有被引用的符号，因此不会进入 calc。',
+      'log.o 虽然位于 libcalc.a 中，但没有被引用的符号，因此不会进入 calc；--whole-archive 则强制抽取全部成员（calc_whole）。',
       'calc 的退出码 126 来自 main 的返回值：calc_add(40, 2) = 42，calc_mul(42, 3) = 126。',
+      'scenarios.bad_order 与 scenarios.duplicate_strong 保存了真实 GNU ld 的失败诊断；calc_weak / calc_strong 验证弱符号与强覆盖规则。',
     ],
   };
 }
@@ -456,6 +600,34 @@ function buildTiny() {
     '-o',
     O('tiny', 'tiny_lma'),
   ]);
+  const mergeResult = run('gcc', [
+    ...common,
+    `-Wl,-T,${S('tiny', 'link_merge.ld')}`,
+    '-o',
+    O('tiny', 'tiny_merge'),
+  ]);
+  const mergeWarnings = normalizeText(mergeResult.stderr)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (mergeWarnings.length === 0) {
+    throw new Error('tiny_merge: expected GNU ld RWX warning, got empty stderr');
+  }
+
+  const scenarios = [
+    errorScenario(
+      'overflow',
+      'MEMORY 容量不足：.text 放不进 ROM',
+      'link_overflow.ld 把 ROM 限制为 0x20 字节，但紧凑排列的 .text/.rodata/.data/.bss 共需 0x90 字节；GNU ld 报区域溢出 112 字节并且不产生输出文件。',
+      'gcc',
+      [
+        ...common,
+        `-Wl,-T,${S('tiny', 'link_overflow.ld')}`,
+        '-o',
+        O('tiny', 'tiny_overflow'),
+      ],
+    ),
+  ];
 
   const artifacts = [
     elfArtifact('tiny/tiny.o', {
@@ -465,7 +637,7 @@ function buildTiny() {
     }),
     elfArtifact('tiny/tiny_default', {
       kind: 'elf-executable',
-      description: '使用 GNU ld 默认链接脚本布局的无 libc 静态 ELF，可直接运行',
+      description: '使用 GNU ld 默认链接脚本布局的无 libc 静态 ELF：4 个 PT_LOAD（文件头 / .text / .rodata / .data+.bss）加 GNU_STACK，可直接运行',
       disassemble: true,
       run: { expectStdout: 'hello from tiny\n' },
     }),
@@ -477,16 +649,27 @@ function buildTiny() {
     }),
     elfArtifact('tiny/tiny_lma', {
       kind: 'elf-baremetal',
-      description: '使用 link_lma.ld：.data 的 VMA 在 RAM、LMA(AT>) 留在 ROM；用于观察 p_vaddr 与 p_paddr 分离，不在 Linux 上运行',
+      description: '使用 link_lma.ld：.data 的 VMA 在 RAM 0x410000、LMA(AT>) 留在 ROM 0x401010；.bss 拥有独立 bss PHDR，用于观察 p_vaddr 与 p_paddr 分离，不在 Linux 上运行',
       disassemble: true,
+    }),
+    elfArtifact('tiny/tiny_merge', {
+      kind: 'elf-executable',
+      description:
+        '使用 link_merge.ld：省略 MEMORY / PHDRS 且不按页对齐，GNU ld 把 .text/.rodata/.data/.bss 合并成单个 RWE 的 PT_LOAD 并警告 RWX；仍可运行',
+      disassemble: true,
+      linkWarnings: mergeWarnings,
+      run: { expectStdout: 'hello from tiny\n' },
     }),
   ];
 
   return {
     sources,
     artifacts,
+    scenarios,
     notes: [
-      'tiny_flat 与 tiny_lma 均由真实 GNU ld 2.42 链接；可对比 readelf -lW 的 VirtAddr 与 PhysAddr。',
+      'tiny_flat、tiny_lma、tiny_merge 均由真实 GNU ld 2.42 链接；可对比 readelf -lW 的 Offset / VirtAddr / PhysAddr 与 Section to Segment mapping。',
+      'tiny_merge 的 linkWarnings 保存了 ld 的真实警告：同一页里混合代码与可写数据会被合并成一个 RWX 段。',
+      'scenarios.overflow 保存了 ROM 容量不足时的真实 ld 诊断（overflowed by 112 bytes）；失败链接不产生 artifacts/tiny_overflow 文件。',
       'tiny_lma 仅用于教学观察 VMA/LMA 分离，不是 Linux 可执行布局，因此 manifest 不包含其运行结果。',
       'tiny 使用 -Wl,--build-id=none，避免在最小的布局示例中引入额外 note。',
     ],
@@ -652,14 +835,14 @@ const SAMPLE_BUILDERS = [
     id: 'calc',
     title: '静态链接的拼图',
     chapters: ['04'],
-    summary: '多目标文件 + libcalc.a 归档，真实静态链接出无 libc 的可执行文件并记录 map 文件。',
+    summary: '多目标文件 + libcalc.a 归档，真实静态链接出无 libc 的可执行文件并记录 map 文件；附弱/强符号、--whole-archive 与两种真实 ld 链接失败情景。',
     build: buildCalc,
   },
   {
     id: 'tiny',
     title: 'tiny 与链接控制脚本',
     chapters: ['05', '06'],
-    summary: '极小的无 libc 静态 ELF：默认脚本、自定义 link_flat.ld（MEMORY/SECTIONS/PHDRS）与 LMA/VMA 分离的 link_lma.ld。',
+    summary: '极小的无 libc 静态 ELF：默认脚本、link_flat.ld（MEMORY/SECTIONS/PHDRS）、LMA/VMA 分离的 link_lma.ld、RWX 合并的 link_merge.ld 与区域溢出的 link_overflow.ld。',
     build: buildTiny,
   },
   {
@@ -706,6 +889,7 @@ function main() {
       sources: built.sources,
       build: { commands: currentCommands },
       artifacts: built.artifacts,
+      ...(built.scenarios && built.scenarios.length > 0 ? { scenarios: built.scenarios } : {}),
       notes: built.notes,
     });
   }
@@ -717,7 +901,7 @@ function main() {
   const manifest = {
     schemaVersion: 1,
     project: 'elf-anim',
-    phase: 'M1',
+    phase: 'M2',
     baseline: collectBaseline(),
     samples,
   };
