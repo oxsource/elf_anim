@@ -1,4 +1,4 @@
-import { ArrowRight, Binary, Info } from 'lucide-react';
+import { ArrowRight, Binary, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { formatProgramFlags, type ElfHeader } from '../../core/elf';
@@ -8,103 +8,172 @@ import {
   HEADER_TONE_CLASSES,
   type EntryResolution,
   type HeaderField,
+  type HeaderTone,
 } from './headerFields';
 
-type FieldCardsProps = {
+const MAP_COLUMNS = 8;
+
+/** Short names that fit inside narrow single-byte blocks of the layout map. */
+const FIELD_MAP_NAMES: Record<string, string> = {
+  magic: 'EI_MAG0..3',
+  class: 'EI_CLASS',
+  data: 'EI_DATA',
+  'ident-version': 'EI_VER',
+  osabi: 'EI_OSABI',
+  abiversion: 'EI_ABI',
+  'ident-pad': 'EI_PAD',
+};
+
+const MAP_ACTIVE_CLASSES: Record<HeaderTone, string> = {
+  ident: 'border-code bg-code/15 ring-2 ring-code/35',
+  amber: 'border-data bg-data/15 ring-2 ring-data/35',
+  green: 'border-rodata bg-rodata/15 ring-2 ring-rodata/35',
+  violet: 'border-bss bg-bss/15 ring-2 ring-bss/35',
+  pink: 'border-dyn bg-dyn/15 ring-2 ring-dyn/35',
+  pad: 'border-line-strong bg-surface-2 ring-2 ring-line-strong/50',
+};
+
+function fieldMapName(field: HeaderField): string {
+  return FIELD_MAP_NAMES[field.id] ?? field.name;
+}
+
+type FieldLayoutMapProps = {
   fields: HeaderField[];
+  byteCount: number;
   selectedFieldId: string | null;
   activeFieldId: string | null;
   onHoverField: (fieldId: string | null) => void;
   onSelectField: (fieldId: string) => void;
 };
 
-function FieldCard({
-  field,
-  selected,
-  active,
-  onHoverField,
-  onSelectField,
-}: {
-  field: HeaderField;
-  selected: boolean;
-  active: boolean;
-  onHoverField: (fieldId: string | null) => void;
-  onSelectField: (fieldId: string) => void;
-}) {
-  const tone = HEADER_TONE_CLASSES[field.tone];
-  return (
-    <button
-      type="button"
-      data-field-card={field.id}
-      data-active={active ? 'true' : undefined}
-      data-selected={selected ? 'true' : undefined}
-      aria-pressed={selected}
-      aria-label={`${field.name}（${field.label}），偏移 ${field.offset}，大小 ${field.size} 字节，值 ${field.value}`}
-      onMouseEnter={() => onHoverField(field.id)}
-      onMouseLeave={() => onHoverField(null)}
-      onFocus={() => onHoverField(field.id)}
-      onBlur={() => onHoverField(null)}
-      onClick={() => onSelectField(field.id)}
-      className={clsx(
-        'group rounded-xl border px-3 py-2.5 text-left transition-all',
-        active
-          ? `${tone.border} bg-surface-2 shadow-[0_0_0_1px_rgba(232,241,242,0.08)]`
-          : 'border-line/80 bg-ink/45 hover:border-line-strong hover:bg-surface-2/70',
-      )}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <span className={clsx('truncate font-mono text-[11px] font-semibold', tone.text)}>
-          {field.name}
-        </span>
-        <span className="shrink-0 font-mono text-[10px] text-muted">
-          +0x{hexRaw(field.offset, 2)} · {field.size}B
-        </span>
-      </div>
-      <div className="mt-1 flex items-baseline justify-between gap-2">
-        <span className="truncate text-[12px] text-paper">{field.label}</span>
-        <span className="shrink-0 font-mono text-[11px] text-muted group-hover:text-paper">
-          {field.bytes.length <= 4 ? field.bytes.join(' ') : `${field.bytes.slice(0, 4).join(' ')}…`}
-        </span>
-      </div>
-      <div className="mt-1.5 truncate font-mono text-[10.5px] text-paper/80">{field.compact}</div>
-    </button>
-  );
-}
-
-export function HeaderFieldCards({
+export function HeaderFieldLayoutMap({
   fields,
+  byteCount,
   selectedFieldId,
   activeFieldId,
   onHoverField,
   onSelectField,
-}: FieldCardsProps) {
-  const identFields = fields.filter((field) => field.group === 'ident');
-  const headerFields = fields.filter((field) => field.group === 'header');
+}: FieldLayoutMapProps) {
+  const rowStarts = Array.from(
+    { length: Math.ceil(byteCount / MAP_COLUMNS) },
+    (_, index) => index * MAP_COLUMNS,
+  );
+
   return (
-    <div className="space-y-5">
-      {[
-        { title: 'e_ident：16 字节的身份标识', list: identFields },
-        { title: 'ELF 头余下字段：类型、入口与各表的位置', list: headerFields },
-      ].map((group) => (
-        <div key={group.title}>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-[12px] font-semibold text-paper/90">{group.title}</h3>
-            <span className="font-mono text-[10px] text-muted">{group.list.length} 个字段</span>
+    <div>
+      <div
+        className="overflow-x-auto pb-1"
+        onMouseLeave={() => onHoverField(null)}
+        data-testid="header-field-map"
+        role="group"
+        aria-label="ELF 头部字段字节排布"
+      >
+        <div className="min-w-[580px]">
+          <div className="grid grid-cols-[2.8rem_minmax(0,1fr)] items-center gap-2 px-0.5 pb-2 font-mono text-[9.5px] uppercase tracking-wider text-muted">
+            <span>offset</span>
+            <div className="grid grid-cols-8 gap-1">
+              {Array.from({ length: MAP_COLUMNS }, (_, column) => (
+                <span key={column} className="text-center">
+                  +{column}
+                </span>
+              ))}
+            </div>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {group.list.map((field) => (
-              <FieldCard
-                key={field.id}
-                field={field}
-                selected={selectedFieldId === field.id}
-                active={activeFieldId === field.id}
-                onHoverField={onHoverField}
-                onSelectField={onSelectField}
-              />
-            ))}
+
+          <div className="space-y-1.5">
+            {rowStarts.map((rowStart) => {
+              const rowFields = fields.filter(
+                (field) =>
+                  field.offset >= rowStart && field.offset < rowStart + MAP_COLUMNS,
+              );
+              const covered = rowFields.reduce((sum, field) => sum + field.size, 0);
+              const rowBytes = Math.min(MAP_COLUMNS, byteCount - rowStart);
+              const remaining = Math.max(0, rowBytes - covered);
+              return (
+                <div
+                  key={rowStart}
+                  data-field-row={hexRaw(rowStart, 2)}
+                  className="grid grid-cols-[2.8rem_minmax(0,1fr)] items-stretch gap-2"
+                >
+                  <span className="flex items-center font-mono text-[10px] text-muted">
+                    0x{hexRaw(rowStart, 2)}
+                  </span>
+                  <div className="grid grid-cols-8 gap-1">
+                    {rowFields.map((field) => {
+                      const tone = HEADER_TONE_CLASSES[field.tone];
+                      const active = activeFieldId === field.id;
+                      const selected = selectedFieldId === field.id;
+                      const compact = field.size === 1;
+                      const startColumn = field.offset - rowStart + 1;
+                      return (
+                        <button
+                          key={field.id}
+                          type="button"
+                          data-field-card={field.id}
+                          data-active={active ? 'true' : undefined}
+                          data-selected={selected ? 'true' : undefined}
+                          aria-pressed={selected}
+                          aria-label={`${field.name}（${field.label}），偏移 ${field.offset}，大小 ${field.size} 字节，值 ${field.value}`}
+                          title={`${field.name} · ${field.label}\n${field.value}`}
+                          onMouseEnter={() => onHoverField(field.id)}
+                          onMouseLeave={() => onHoverField(null)}
+                          onFocus={() => onHoverField(field.id)}
+                          onBlur={() => onHoverField(null)}
+                          onClick={() => onSelectField(field.id)}
+                          style={{ gridColumn: `${startColumn} / span ${field.size}` }}
+                          className={clsx(
+                            'group flex h-16 min-w-0 flex-col justify-between rounded-lg border py-1.5 text-left transition-all',
+                            compact ? 'px-1' : 'px-2',
+                            active
+                              ? MAP_ACTIVE_CLASSES[field.tone]
+                              : 'border-line/75 bg-ink/45 hover:border-line-strong hover:bg-surface-2/70',
+                          )}
+                        >
+                          <span
+                            className={clsx(
+                              'block min-w-0 truncate font-mono text-[9.5px] font-semibold leading-4',
+                              tone.text,
+                            )}
+                          >
+                            {fieldMapName(field)}
+                          </span>
+                          <span
+                            className={clsx(
+                              'block min-w-0 truncate font-mono leading-4 text-paper/85',
+                              compact ? 'text-[8.5px]' : 'text-[10px]',
+                            )}
+                          >
+                            {field.compact}
+                          </span>
+                          <span className="block min-w-0 truncate font-mono text-[8.5px] leading-3 text-muted">
+                            +0x{hexRaw(field.offset, 2)}
+                            {!compact && ` · ${field.size}B`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                    {remaining > 0 && (
+                      <div
+                        aria-hidden="true"
+                        style={{ gridColumn: `${covered + 1} / span ${remaining}` }}
+                        className="flex h-16 items-center justify-center rounded-lg border border-dashed border-line/70 bg-ink/25 px-2 text-center font-mono text-[9px] leading-4 text-muted"
+                      >
+                        头部结束 · 后续文件内容不属于 ELF 头
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
-      ))}
+      </div>
+      <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted">
+        <span>1 列 = 1 字节 · 一行 8 字节 · 块宽 = 字段字节数</span>
+        <span>· {fields.length} 个字段 / {byteCount} 字节</span>
+        <span>· 悬停预览，点击固定</span>
+        <span className="min-[600px]:hidden">← 左右滑动查看完整 8 列 →</span>
+      </p>
     </div>
   );
 }
@@ -116,6 +185,9 @@ type FieldInspectorProps = {
   isHovered: boolean;
   entryResolution: EntryResolution;
   artifactPath: string;
+  fields: HeaderField[];
+  selectedFieldId: string | null;
+  onSelectField: (fieldId: string) => void;
 };
 
 export function HeaderFieldInspector({
@@ -125,12 +197,78 @@ export function HeaderFieldInspector({
   isHovered,
   entryResolution,
   artifactPath,
+  fields,
+  selectedFieldId,
+  onSelectField,
 }: FieldInspectorProps) {
+  const activeId = field?.id ?? selectedFieldId;
+  const currentIndex = fields.findIndex((candidate) => candidate.id === activeId);
+
+  const stepField = (delta: number) => {
+    if (fields.length === 0) return;
+    const base = currentIndex === -1 ? (delta > 0 ? -1 : 0) : currentIndex;
+    const nextIndex = (base + delta + fields.length) % fields.length;
+    onSelectField(fields[nextIndex].id);
+  };
+
+  const toolbar = (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line/60 pb-3">
+      <label
+        htmlFor="ch01-inspector-field"
+        className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted"
+      >
+        字段
+      </label>
+      <select
+        id="ch01-inspector-field"
+        aria-label="选择要解码的字段"
+        data-testid="field-selector"
+        value={activeId ?? ''}
+        onChange={(event) => onSelectField(event.target.value)}
+        className="min-w-0 flex-1 rounded-lg border border-line bg-ink/70 px-2.5 py-1.5 font-mono text-[11px] text-paper outline-none transition-colors hover:border-code/40 focus:border-code"
+      >
+        {!activeId && (
+          <option value="" disabled>
+            选择字段…
+          </option>
+        )}
+        {fields.map((candidate) => (
+          <option key={candidate.id} value={candidate.id}>
+            {candidate.name} · {candidate.label}
+          </option>
+        ))}
+      </select>
+      <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          onClick={() => stepField(-1)}
+          aria-label="上一个字段"
+          title="上一个字段"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-ink/60 text-muted transition-colors hover:border-code/40 hover:text-code"
+        >
+          <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          onClick={() => stepField(1)}
+          aria-label="下一个字段"
+          title="下一个字段"
+          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-ink/60 text-muted transition-colors hover:border-code/40 hover:text-code"
+        >
+          <ChevronRight className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+
   if (!field) {
     return (
-      <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center text-[13px] text-muted">
-        <Binary className="h-5 w-5 text-code" aria-hidden="true" />
-        把鼠标移到十六进制字节或字段卡片上，或点击固定一个字段，查看二进制位与解码结果。
+      <div data-testid="header-field-inspector">
+        {toolbar}
+        <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 text-center text-[13px] text-muted">
+          <Binary className="h-5 w-5 text-code" aria-hidden="true" />
+          在上方字节排布图里点一个字段，或用上面的选择器切换；也可以直接点十六进制字节。
+        </div>
       </div>
     );
   }
@@ -144,7 +282,9 @@ export function HeaderFieldInspector({
 
   return (
     <div data-testid="header-field-inspector" data-field={field.id}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {toolbar}
+
+      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={clsx('rounded-md border px-2 py-0.5 font-mono text-[11px]', tone.chip)}>
             {field.name}
@@ -161,7 +301,7 @@ export function HeaderFieldInspector({
         </span>
       </div>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="mt-3.5 space-y-3">
         <div className="rounded-xl border border-line/80 bg-ink/55 p-3">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
             原始字节与二进制位
@@ -229,7 +369,7 @@ export function HeaderFieldInspector({
       {field.id === 'entry' && (
         <div
           data-testid="entry-hint"
-          className="mt-4 rounded-xl border border-rodata/30 bg-rodata/5 p-3.5"
+          className="mt-3.5 rounded-xl border border-rodata/30 bg-rodata/5 p-3.5"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-[11px] font-semibold text-rodata">
@@ -241,7 +381,7 @@ export function HeaderFieldInspector({
           </div>
           <p className="mt-2 text-[12.5px] leading-6 text-paper/90">{entryResolution.note}</p>
           {(entryResolution.program || entryResolution.section) && (
-            <div className="mt-3 grid gap-2 text-[12px] sm:grid-cols-3">
+            <div className="mt-3 grid gap-2 text-[12px]">
               {entryResolution.program && (
                 <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
                   <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
@@ -252,26 +392,28 @@ export function HeaderFieldInspector({
                   </p>
                 </div>
               )}
-              {entryResolution.section && (
-                <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                    所在节
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-paper">
-                    {entryResolution.section.name} · {hexPad(entryResolution.section.addr)}
-                  </p>
-                </div>
-              )}
-              {entryResolution.fileOffset !== undefined && (
-                <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                    文件偏移
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-paper">
-                    {hexPad(entryResolution.fileOffset)}
-                  </p>
-                </div>
-              )}
+              <div className="grid gap-2 sm:grid-cols-2">
+                {entryResolution.section && (
+                  <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                      所在节
+                    </p>
+                    <p className="mt-1 font-mono text-[11px] text-paper">
+                      {entryResolution.section.name} · {hexPad(entryResolution.section.addr)}
+                    </p>
+                  </div>
+                )}
+                {entryResolution.fileOffset !== undefined && (
+                  <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
+                    <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                      文件偏移
+                    </p>
+                    <p className="mt-1 font-mono text-[11px] text-paper">
+                      {hexPad(entryResolution.fileOffset)}
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           )}
           <Link

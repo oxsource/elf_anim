@@ -10,8 +10,8 @@ import { useElfArtifact } from '../../data/useElf';
 import { bytesHex, formatFileSize, hexPad } from '../../lib/format';
 import { HeaderChallenge, type EntryChallengeState } from './HeaderChallenge';
 import {
-  HeaderFieldCards,
   HeaderFieldInspector,
+  HeaderFieldLayoutMap,
 } from './HeaderFieldPanels';
 import { HeaderHexViewer } from './HeaderHexViewer';
 import {
@@ -243,7 +243,7 @@ function HeaderLab({
           title="前 64 字节：十六进制、偏移与 ASCII"
           description={
             <>
-              悬停或点击任意字节 / 字段卡片，上面、中间、下面的三块区域会同步高亮。十六进制区支持方向键移动、Enter 或空格选中。
+              悬停或点击任意字节或下方排布图里的字段块，十六进制、字节排布与解码面板会同步高亮。十六进制区支持方向键移动、Enter 或空格选中。
             </>
           }
           right={<RealBadge>真实字节</RealBadge>}
@@ -286,45 +286,58 @@ function HeaderLab({
         </div>
       </section>
 
-      <section className="panel p-5 sm:p-6" aria-labelledby="fields-title">
+      <section className="panel p-5 sm:p-6" aria-labelledby="layout-title">
         <SectionHeading
-          eyebrow="02 · Field cards"
-          title="把 64 字节切成字段"
-          description="每个卡片对应 ELF 头中的一个真实字段范围；偏移、原始字节和解码值都由解析器从文件字节得到。"
+          eyebrow="02 · Header layout & decode"
+          title="头部内存排布：点字段，立即解码"
+          description={
+            <>
+              按真实偏移把头部排成字节地图：一行 8 字节，每列 1 字节，块宽等于字段字节数。点击任意字段块，或用同一面板里的
+              <span className="font-mono text-paper/80">字段选择器</span>
+              与上 / 下一个按钮，二进制位和解码结果会同步更新，不用来回滚动。
+            </>
+          }
+          right={<span className="mono-chip">1 列 = 1 字节</span>}
         />
-        <div className="mt-5" id="fields-title">
-          <HeaderFieldCards
-            fields={fields}
-            selectedFieldId={selectedFieldId}
-            activeFieldId={activeFieldId}
-            onHoverField={setHoverFieldId}
-            onSelectField={selectField}
-          />
-        </div>
-      </section>
-
-      <section className="panel p-5 sm:p-6" aria-labelledby="bits-title">
-        <SectionHeading
-          eyebrow="03 · Bits & decode"
-          title="二进制位与解码结果"
-          description="小端机器把多个字节按“低地址存放低位”组合成整数；选中 e_entry 还会直接算出它落在哪个 PT_LOAD 与文件偏移。"
-        />
-        <div className="mt-4 rounded-xl border border-line/70 bg-ink/45 p-4" id="bits-title">
-          <HeaderFieldInspector
-            header={header}
-            bytes={bytes}
-            field={activeField}
-            isHovered={hoverFieldId !== null && hoverFieldId !== selectedFieldId}
-            entryResolution={entryResolution}
-            artifactPath={path}
-          />
+        <div
+          className="mt-5 grid items-start gap-5 min-[1360px]:grid-cols-[minmax(0,1.16fr)_minmax(0,0.84fr)]"
+          id="layout-title"
+        >
+          <div className="min-w-0">
+            <HeaderFieldLayoutMap
+              fields={fields}
+              byteCount={hexCount}
+              selectedFieldId={selectedFieldId}
+              activeFieldId={activeFieldId}
+              onHoverField={setHoverFieldId}
+              onSelectField={selectField}
+            />
+          </div>
+          <div className="min-w-0 min-[1360px]:sticky min-[1360px]:top-20">
+            <div
+              className="rounded-xl border border-line/70 bg-ink/45 p-4"
+              data-testid="bits-decode-panel"
+            >
+              <HeaderFieldInspector
+                header={header}
+                bytes={bytes}
+                field={activeField}
+                isHovered={hoverFieldId !== null && hoverFieldId !== selectedFieldId}
+                entryResolution={entryResolution}
+                artifactPath={path}
+                fields={fields}
+                selectedFieldId={selectedFieldId}
+                onSelectField={selectField}
+              />
+            </div>
+          </div>
         </div>
       </section>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
         <section className="panel p-5 sm:p-6" aria-labelledby="endian-title">
           <SectionHeading
-            eyebrow="04 · Little-endian"
+            eyebrow="03 · Little-endian"
             title="小端组合：为什么 03 00 是 3 而不是 768？"
             description="用当前样本真实的 e_type 与 e_machine 字节，分三步看权重与合并结果。"
             right={<span className="mono-chip">e_ident[EI_DATA] = {header.ident.data}</span>}
@@ -336,7 +349,7 @@ function HeaderLab({
 
         <section className="panel p-5 sm:p-6" aria-labelledby="challenge-title">
           <SectionHeading
-            eyebrow="05 · Check yourself"
+            eyebrow="04 · Check yourself"
             title="两道小挑战"
             description="答案都藏在当前文件的真实字节里；答错会给出定位提示，可以重试。"
           />
@@ -362,7 +375,7 @@ function HeaderLab({
 
       <section className="panel p-5 sm:p-6" aria-labelledby="readelf-title">
         <SectionHeading
-          eyebrow="06 · Readelf cross-check"
+          eyebrow="05 · Readelf cross-check"
           title="与 GNU readelf -h 的真实输出对照"
           description={
             <>

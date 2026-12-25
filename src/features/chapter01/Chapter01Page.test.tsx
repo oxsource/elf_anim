@@ -52,6 +52,23 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(hexByte(16)).toHaveAttribute('data-field', 'type');
     expect(hexByte(16)).not.toHaveAttribute('data-active');
 
+    // The header is laid out as an 8-column byte map: 8 rows of 8 bytes for ELF64,
+    // with each field block spanning its real byte size at its exact offset.
+    expect(
+      screen.getByRole('heading', { name: /头部内存排布：点字段，立即解码/ }),
+    ).toBeInTheDocument();
+    const fieldMap = screen.getByTestId('header-field-map');
+    expect(fieldMap.querySelectorAll('[data-field-row]')).toHaveLength(8);
+    expect(fieldMap.querySelectorAll('[data-field-card]')).toHaveLength(20);
+    expect(el<HTMLElement>('[data-field-card="magic"]').style.gridColumn).toBe('1 / span 4');
+    expect(el<HTMLElement>('[data-field-card="class"]').style.gridColumn).toBe('5 / span 1');
+    expect(el<HTMLElement>('[data-field-card="type"]').style.gridColumn).toBe('1 / span 2');
+    expect(el<HTMLElement>('[data-field-card="entry"]').style.gridColumn).toBe('1 / span 8');
+    expect(document.querySelector('[data-field-row="00"]')?.querySelectorAll('[data-field-card]')).toHaveLength(5);
+    expect(document.querySelector('[data-field-row="08"]')?.querySelectorAll('[data-field-card]')).toHaveLength(2);
+    expect(document.querySelector('[data-field-row="10"]')?.querySelectorAll('[data-field-card]')).toHaveLength(3);
+    expect(document.querySelector('[data-field-row="18"] [data-field-card="entry"]')).not.toBeNull();
+
     // e_entry hint is calculated from real program + section headers.
     const entryHint = screen.getByTestId('entry-hint');
     expect(entryHint).toHaveTextContent('0x0000000000001060');
@@ -59,7 +76,7 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(entryHint).toHaveTextContent('.text');
     expect(entryHint).toHaveTextContent('0x1060');
 
-    // Clicking a field card updates hex highlight + bit decoder together.
+    // Clicking a field block updates hex highlight + bit decoder together.
     fireEvent.click(el('[data-field-card="type"]'));
     expect(hexByte(16)).toHaveAttribute('data-active', 'true');
     expect(hexByte(17)).toHaveAttribute('data-active', 'true');
@@ -89,6 +106,29 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(hexByte(0)).toHaveAttribute('data-active', 'true');
     expect(hexByte(3)).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'magic');
+
+    // The decode panel has its own field selector and prev/next buttons, so
+    // switching fields never requires scrolling back up to a separate card list.
+    const fieldSelector = screen.getByTestId('field-selector') as HTMLSelectElement;
+    fireEvent.change(fieldSelector, { target: { value: 'entry' } });
+    expect(fieldSelector.value).toBe('entry');
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'entry');
+    expect(screen.getByTestId('entry-hint')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '下一个字段' }));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'phoff');
+    expect(hexByte(32)).toHaveAttribute('data-active', 'true');
+    expect(fieldSelector.value).toBe('phoff');
+
+    fireEvent.click(screen.getByRole('button', { name: '上一个字段' }));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'entry');
+
+    fireEvent.change(fieldSelector, { target: { value: 'machine' } });
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'machine');
+    expect(hexByte(18)).toHaveAttribute('data-active', 'true');
+    expect(el('[data-field-card="machine"]')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('decoded-value')).toHaveTextContent('62 = EM_X86_64');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x003e');
   });
 
   it('runs the little-endian step demo and both header challenges on real bytes', async () => {
