@@ -5,7 +5,6 @@ import {
   ArrowRight,
   BookOpen,
   CheckCircle2,
-  Info,
   ScrollText,
   ShieldCheck,
   Sparkles,
@@ -23,6 +22,7 @@ import {
   ROM_NORMAL_LENGTH,
   ROM_ORIGIN,
   ROM_SMALL_LENGTH,
+  buildCustomSnippet,
   compareSimulationWithReal,
   detectPreset,
   normalizeConfig,
@@ -35,6 +35,11 @@ import {
   type SandboxPresetId,
   type SimulationResult,
 } from './sandboxModel';
+import { BoundarySection } from './BoundarySection';
+import { Chapter05Summary } from './Chapter05Summary';
+import { LayoutWalkthrough } from './LayoutWalkthrough';
+import { OverviewSection } from './OverviewSection';
+import { buildDefaultScriptSnippet } from './tinyFacts';
 import { useTinyScriptData, type TinyScriptData } from './useTinyScriptData';
 
 const PRESET_BUTTONS: Array<{ id: Exclude<SandboxPresetId, 'custom'>; title: string; sub: string }> = [
@@ -59,104 +64,13 @@ function blockTone(block: LaneBlock): string {
   return SECTION_TONE[block.name] ?? 'border-line bg-ink/50 text-paper';
 }
 
-function defaultScriptSnippet(): string {
-  return `/* GNU ld 内置默认脚本 · 结构示意（只描述本样本用到的部分，不是完整脚本文件） */
-ENTRY(_start)
-SECTIONS {
-  . = 0x400000 + SIZEOF_HEADERS;       /* 第 0 页：ELF 头 + 程序头 → LOAD[0] R */
-  .text : { *(.text .text.*) }          /* 0x401000 页 → LOAD[1] R E */
-  .rodata : { *(.rodata .rodata.*) }    /* 0x402000 页 → LOAD[2] R（-z separate-code） */
-  .data : { *(.data .data.*) }          /* 0x403010（注意 +0x10 的同余偏移）→ LOAD[3] RW */
-  .bss : { *(.bss .bss.*) *(COMMON) }   /* 0x403020，NOBITS，并入 LOAD[3] 的 memsz */
-  /* 没有 PHDRS 块时，ld 还会自动追加 GNU_STACK (RW) */
-}
-`;
-}
-
-function buildCustomSnippet(config: SandboxConfig): string {
-  const c = normalizeConfig(config);
-  const ramOrigin = c.dataAtRom ? RAM_LMA_BASE : RAM_BASE;
-  const lines: string[] = [
-    '/* 教学模拟脚本片段（根据当前开关生成，未交给 GNU ld 重新链接） */',
-    'ENTRY(_start)',
-    '',
-  ];
-
-  if (!c.separatePages) {
-    if (c.romLength === ROM_SMALL_LENGTH) {
-      lines.push(
-        'MEMORY { ROM (rx) : ORIGIN = 0x400000, LENGTH = 0x20 }',
-        '',
-        'SECTIONS {',
-        '  . = 0x400000;',
-        '  .text   : { *(.text .text.*) }       > ROM',
-        '  .rodata : { *(.rodata .rodata.*) }   > ROM',
-        '  .data   : { *(.data .data.*) }       > ROM',
-        '  .bss    : { *(.bss .bss.*) *(COMMON) } > ROM',
-        '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
-        '}',
-      );
-    } else {
-      lines.push(
-        'SECTIONS {',
-        '  . = 0x400000;',
-        '  .text   : { *(.text .text.*) }',
-        '  .rodata : { *(.rodata .rodata.*) }',
-        '  .data   : { *(.data .data.*) }',
-        '  .bss    : { *(.bss .bss.*) *(COMMON) }',
-        '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
-        '}',
-        '',
-        '/* 未写 PHDRS：同一页里的 .text/.rodata/.data/.bss 被 ld 合并为单个 RWE LOAD */',
-      );
-    }
-    return `${lines.join('\n')}\n`;
-  }
-
-  lines.push(
-    'MEMORY {',
-    `  ROM (rx) : ORIGIN = 0x400000, LENGTH = ${hexPad(c.romLength)}`,
-    `  RAM (rw) : ORIGIN = ${hexPad(ramOrigin)}, LENGTH = ${hexPad(RAM_LENGTH)}`,
-    '}',
-    '',
-  );
-
-  if (c.explicitPhdrs) {
-    lines.push(
-      'PHDRS {',
-      '  text   PT_LOAD FLAGS(5);',
-      '  rodata PT_LOAD FLAGS(4);',
-      '  data   PT_LOAD FLAGS(6);',
-      ...(c.dataAtRom ? ['  bss    PT_LOAD FLAGS(6);'] : []),
-      '}',
-      '',
-    );
-  }
-
-  lines.push(
-    'SECTIONS {',
-    '  . = 0x400000;',
-    `  .text : { *(.text .text.*) } > ROM${c.explicitPhdrs ? ' :text' : ''}`,
-    `  .rodata ALIGN(0x1000) : { *(.rodata .rodata.*) } > ROM${c.explicitPhdrs ? ' :rodata' : ''}`,
-    `  . = ${hexPad(ramOrigin)};`,
-    `  .data : { *(.data .data.*) } > RAM${c.dataAtRom ? ' AT> ROM' : ''}${c.explicitPhdrs ? ' :data' : ''}`,
-    `  .bss (NOLOAD) : { *(.bss .bss.*) *(COMMON) } > RAM${c.explicitPhdrs ? (c.dataAtRom ? ' :bss' : ' :data') : ''}`,
-    '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
-    '}',
-  );
-  if (!c.explicitPhdrs) {
-    lines.push('', '/* 未写 PHDRS：ld 按节权限自动合成 LOAD 段，并追加 GNU_STACK */');
-  }
-  return `${lines.join('\n')}\n`;
-}
-
 export function Chapter05Page() {
   const state = useTinyScriptData();
   return (
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="05"
-        note="同一份真实 tiny.o 分别用 GNU ld 默认脚本与 link_flat / link_lma / link_merge / link_overflow 链接；页内布局沙盘按教学子集预测 MEMORY / SECTIONS / PHDRS / AT> 的结果，并与真实 readelf -S -l 逐字段对照。"
+        note="同一份真实 tiny.o 分别交给 GNU ld 默认脚本与 link_flat / link_lma / link_merge / link_overflow：前四个产出真实 ELF，link_overflow 记录真实 ld 溢出诊断。页内布局沙盘按教学子集预测 MEMORY / SECTIONS / PHDRS / AT> 的结果，并与真实 readelf -S -l 逐字段对照。"
       />
       <div className="mt-8">
         {state.status === 'loading' && (
@@ -171,7 +85,27 @@ export function Chapter05Page() {
 
 function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
   const [config, setConfig] = useState<SandboxConfig>(PRESETS.flat);
+  return (
+    <div className="space-y-5">
+      <OverviewSection data={data} />
+      <LayoutWalkthrough data={data} onSync={(presetId) => setConfig(PRESETS[presetId])} />
+      <LayoutSandboxSection data={data} config={config} onConfigChange={setConfig} />
+      <VersionScriptContrast versionScript={data.versionScript} />
+      <BoundarySection data={data} />
+      <Chapter05Summary data={data} />
+    </div>
+  );
+}
 
+function LayoutSandboxSection({
+  data,
+  config,
+  onConfigChange,
+}: {
+  data: TinyScriptData;
+  config: SandboxConfig;
+  onConfigChange: (config: SandboxConfig) => void;
+}) {
   const normalized = useMemo(() => normalizeConfig(config), [config]);
   const preset = useMemo(() => detectPreset(config), [config]);
   const simulation = useMemo(() => simulateLayout(config, data.input), [config, data.input]);
@@ -203,42 +137,55 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
     preset === 'merge' ? data.reals.merge.artifact.linkWarnings?.[0] : undefined;
 
   const update = (patch: Partial<SandboxConfig>) => {
-    setConfig(normalizeConfig({ ...normalized, ...patch, script: 'custom' }));
+    onConfigChange(normalizeConfig({ ...normalized, ...patch, script: 'custom' }));
   };
 
   const selectPreset = (id: Exclude<SandboxPresetId, 'custom'>) => {
-    setConfig(PRESETS[id]);
+    onConfigChange(PRESETS[id]);
   };
 
   const scriptText = (() => {
-    if (preset === 'default') return defaultScriptSnippet();
+    if (preset === 'default') return buildDefaultScriptSnippet(data.reals.default.facts);
     if (preset === 'custom') return buildCustomSnippet(normalized);
     return data.scripts[preset];
   })();
 
   const scriptTitle =
     preset === 'default'
-      ? 'GNU ld 默认脚本 · 结构示意'
+      ? 'GNU ld 内置默认脚本 · 节选（结构示意）'
       : preset === 'custom'
         ? '教学模拟脚本片段'
         : `src/tiny/link_${preset === 'flat' ? 'flat' : preset === 'lma' ? 'lma' : preset === 'merge' ? 'merge' : 'overflow'}.ld`;
 
   const command = preset === 'custom' ? undefined : data.commands[preset];
+  const inputChip = data.input
+    .map((section) => `${section.name} ${hexPad(section.size)}`)
+    .join(' · ');
 
   return (
-    <div className="space-y-5">
-      <section className="panel overflow-hidden p-5 sm:p-6" aria-label="真实样例与模拟边界">
-        <div className="flex flex-wrap items-center gap-2">
-          <RealBadge>真实产物 · tiny 家族</RealBadge>
-          <DemoBadge>教学模拟 · 布局沙盘</DemoBadge>
-          <span className="mono-chip">tiny.o：.text 0x2a · .rodata 0x10 · .data 0x8 · .bss 0x40</span>
-          <span className="mono-chip">GNU ld {data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0]}</span>
+    <div className="space-y-4" data-testid="layout-sandbox">
+      <section className="panel overflow-hidden p-5 sm:p-6" aria-label="布局沙盘：选择脚本预设">
+        <SectionHeading
+          eyebrow="03 · 布局沙盘"
+          title="同一份 tiny.o，换脚本看地址、段与权限怎么变"
+          description="选择一个真实脚本预设，或切换开关生成教学模拟脚本片段。沙盘读取真实 tiny.o 的节大小 / 对齐 / 权限与四个真实脚本文件，预测输出节的 VMA / LMA / 偏移与程序头，并与真实 readelf -S / -l 逐字段对照；改动开关得到的是页内教学模拟，不会在浏览器里运行 GNU ld。"
+          right={
+            <span className="mono-chip">
+              GNU ld {data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '2.42'} · tiny.o
+            </span>
+          }
+        />
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="mono-chip">tiny.o：{inputChip}</span>
+          <span className="font-mono text-[10px] text-muted">四个真实输出 + 四个真实脚本文件</span>
         </div>
         <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
-          沙盘读取真实的 <span className="font-mono text-paper/85">tiny.o</span> 节大小 / 对齐 / 权限与四个真实脚本文件；
-          预测结果与 manifest 中由 GNU readelf 导出的{' '}
-          <span className="font-mono text-paper/85">-S / -l</span> golden facts 逐字段核对。改动开关得到的是页内教学模拟，不会在浏览器里运行 GNU ld；
-          只有 <span className="font-mono text-paper/85">link_overflow.ld</span> 的失败诊断来自构建时真实执行的 ld。
+          真实产物：<span className="font-mono text-paper/85">tiny.o</span>、四个 tiny 链接产物及其真实 readelf 记录、四个{' '}
+          <span className="font-mono text-paper/85">.ld</span> 脚本文件、ld 的真实溢出诊断与 RWX 警告。教学模拟：按 MEMORY /
+          SECTIONS / PHDRS / AT&gt; 的教学子集预测地址、偏移、段合并与区域溢出；预设结果与真实 readelf 逐字段一致，自定义开关结果仅作预测，
+          不会替代真实 GNU ld。只有 <span className="font-mono text-paper/85">link_overflow.ld</span> 的失败诊断来自构建时真实执行的 ld。
+          第 6 章默认用 <span className="font-mono text-paper/85">tiny_flat</span> / <span className="font-mono text-paper/85">tiny_merge</span> 的 <span className="font-mono text-paper/85">PT_LOAD</span> 讲内核如何映射内存。
         </p>
 
         <div className="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5" role="group" aria-label="脚本预设">
@@ -282,11 +229,11 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
           <section className="panel overflow-hidden" data-testid="script-viewer">
             <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line/70 bg-surface-2/60 px-4 py-3">
               <div className="min-w-0">
-                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">Script</p>
+                <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">脚本原文</p>
                 <p className="mt-0.5 truncate font-mono text-[11px] text-muted">{scriptTitle}</p>
               </div>
               {preset === 'default' ? (
-                <DemoBadge>结构示意</DemoBadge>
+                <DemoBadge>参考实现 · 默认脚本节选</DemoBadge>
               ) : preset === 'custom' ? (
                 <DemoBadge>教学模拟</DemoBadge>
               ) : (
@@ -333,7 +280,7 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
 
           <section className="panel p-4 sm:p-5" data-testid="sandbox-controls" aria-label="布局沙盘开关">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">Sandbox controls</p>
+              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">沙盘开关</p>
               {controlsDisabled && (
                 <span className="font-mono text-[10px] text-muted">默认脚本不可编辑：切到自定义预设后调整</span>
               )}
@@ -431,6 +378,7 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
             realOverflowBytes={realOverflow?.overflowBytes}
             realOverflowSection={realOverflow?.section}
             overflowStderr={preset === 'overflow' ? data.overflowScenario?.stderr : undefined}
+            overflowExitCode={data.overflowScenario?.exitCode}
             realMergeWarning={realMergeWarning}
           />
 
@@ -440,7 +388,7 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
 
       <section className="panel overflow-hidden" aria-label="输出节与程序头表">
         <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">Result tables</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">输出节与程序头表</p>
           <p className="mt-0.5 text-[12px] text-muted">
             教学模拟输出节（VMA / LMA / 大小 / 权限 / 偏移）与程序头表；用于和真实 readelf -S -l 对照。
           </p>
@@ -498,22 +446,6 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
           )}
         </div>
       </section>
-
-      <VersionScriptContrast versionScript={data.versionScript} />
-
-      <section className="rounded-2xl border border-data/25 bg-data/5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] leading-6 text-muted">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-data">
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-            真实 vs 模拟
-          </span>
-          <span className="max-w-4xl">
-            真实产物：tiny.o、四个 tiny 链接产物及其 readelf facts、四个 .ld 脚本文件、ld 的真实溢出诊断与 RWX 警告。
-            教学模拟：按 MEMORY / SECTIONS / PHDRS / AT&gt; 的教学子集预测地址、偏移、段合并与区域溢出；预设结果与真实 readelf 逐字段一致，自定义开关结果仅作预测，不会替代真实 GNU ld。
-            第 6 章会接着用这些 PT_LOAD 讲内核如何映射内存。
-          </span>
-        </div>
-      </section>
     </div>
   );
 }
@@ -566,6 +498,7 @@ function SimulationSummary({
   realOverflowBytes,
   realOverflowSection,
   overflowStderr,
+  overflowExitCode,
   realMergeWarning,
 }: {
   simulation: SimulationResult;
@@ -576,6 +509,7 @@ function SimulationSummary({
   realOverflowBytes?: number;
   realOverflowSection?: string;
   overflowStderr?: string;
+  overflowExitCode?: number;
   realMergeWarning?: string;
 }) {
   const error = simulation.errors[0];
@@ -597,13 +531,15 @@ function SimulationSummary({
             </span>
           </div>
           <p className="mt-1.5 text-[12px] leading-5 text-muted">
-            {simulation.config.separatePages
-              ? simulation.config.dataAtRom
-                ? '.text/.rodata 在 ROM，.data 的 VMA 在 RAM 0x410000、LMA 在 ROM；.bss 使用独立 bss PHDR。'
-                : simulation.config.explicitPhdrs
-                  ? 'MEMORY + SECTIONS + 显式 PHDRS：text (RX) / rodata (R) / data+bss (RW) 三个 PT_LOAD 各自按页对齐。'
-                  : 'SECTIONS 按页分离但未写 PHDRS：ld 按权限自动合成三个 PT_LOAD，并追加 GNU_STACK。'
-              : '紧凑布局：.text/.rodata/.data/.bss 都在同一页，所有节被合并进一个 PT_LOAD。'}
+            {simulation.config.script === 'default'
+              ? 'GNU ld 默认脚本（-z separate-code）：文件头 + .text + .rodata + .data/.bss 共 4 个 PT_LOAD，并自动追加 GNU_STACK。'
+              : simulation.config.separatePages
+                ? simulation.config.dataAtRom
+                  ? '.text/.rodata 在 ROM，.data 的 VMA 在 RAM 0x410000、LMA 在 ROM；.bss 使用独立 bss PHDR。'
+                  : simulation.config.explicitPhdrs
+                    ? 'MEMORY + SECTIONS + 显式 PHDRS：text (RX) / rodata (R) / data+bss (RW) 三个 PT_LOAD 各自按页对齐。'
+                    : 'SECTIONS 按页分离但未写 PHDRS：ld 按权限自动合成三个 PT_LOAD，并追加 GNU_STACK。'
+                : '紧凑布局：.text/.rodata/.data/.bss 都在同一页，所有节被合并进一个 PT_LOAD。'}
           </p>
         </div>
       ) : (
@@ -728,7 +664,7 @@ function SimulationSummary({
           </p>
           <div className="mt-2 border-t border-line/40 pt-2">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-              真实 GNU ld 输出（stderr，退出码 {dataExitCode(overflowStderr)}）
+              真实 GNU ld 输出（stderr，退出码 {overflowExitCode ?? '非 0'}）
             </p>
             <pre
               data-testid="ch05-ld-stderr"
@@ -756,16 +692,11 @@ function SimulationSummary({
   );
 }
 
-function dataExitCode(stderr: string): string {
-  // The scenario record always exits 1 for GNU ld link failures; the stderr itself contains collect2's line.
-  return stderr.includes('collect2: error: ld returned 1 exit status') ? '1' : '非 0';
-}
-
 function LanesView({ simulation }: { simulation: SimulationResult }) {
   return (
     <section className="panel p-4 sm:p-5" data-testid="ch05-lanes" aria-label="区域布局视图">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">Layout sandbox</p>
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">区域布局视图</p>
         <span className="font-mono text-[10px] text-muted">按地址顺序排列；虚线块表示地址空隙或 LMA 加载镜像</span>
       </div>
       <div className="mt-3 space-y-3">
@@ -908,7 +839,7 @@ function SectionsTable({ simulation }: { simulation: SimulationResult }) {
         </table>
       </div>
       <p className="mt-1.5 font-mono text-[9.5px] leading-4 text-muted">
-        注意：.bss 的 sh_offset 在 GNU ld 中只是占位值（不占文件字节），所以逐字段对照时只比较 VMA / LMA / 大小 / 权限与程序头。
+        注意：对照逐项检查输出节的 addr / size / offset 与程序头全部字段（p_paddr 即 LMA，p_flags 即权限）；.bss 的 sh_offset 在 GNU ld 中只是占位值（不占文件字节），四个真实 tiny 产物恰好都与模拟一致，但它的语义不是文件内容偏移。
       </p>
     </div>
   );
@@ -1017,9 +948,9 @@ function SegmentsTable({ simulation }: { simulation: SimulationResult }) {
 
 function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch05-contrast-title">
+    <section className="panel p-5 sm:p-6" aria-label="链接脚本与版本脚本对照">
       <SectionHeading
-        eyebrow="Naming trap"
+        eyebrow="04 · 链接脚本 ≠ 版本脚本"
         title="链接控制脚本 ≠ 版本脚本：都叫 .ld / .map，但改的是完全不同的东西"
         description="两者都交给 GNU ld，命令行选项却不同：-T 决定地址、输出节与段；--version-script 只决定共享库里哪些符号以什么版本名导出。"
         right={
@@ -1029,17 +960,23 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
           </span>
         }
       />
-      <div id="ch05-contrast-title" className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-data/30 bg-data/5 p-4">
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
+        <div className="min-w-0 rounded-xl border border-data/30 bg-data/5 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <RealBadge>链接控制脚本</RealBadge>
-            <span className="font-mono text-[10px] text-muted">-Wl,-T,link_flat.ld</span>
+            <span className="font-mono text-[10px] text-muted">-Wl,-T,src/tiny/link_flat.ld</span>
           </div>
           <h3 className="mt-2.5 text-[15px] font-semibold text-paper">Linker control script</h3>
           <ul className="mt-2 space-y-1.5 text-[12px] leading-5 text-muted">
             <li>· 作用对象：输出文件布局——MEMORY 区域、SECTIONS 输出节与输入节匹配、PHDRS 段声明、AT&gt; 的 LMA、ALIGN。</li>
             <li>· 影响：节的 VMA/LMA、文件偏移、PT_LOAD 数量与权限、是否合并成 RWX。</li>
-            <li>· 真实文件：<span className="font-mono text-paper/80">src/tiny/link_flat.ld / link_lma.ld / link_merge.ld / link_overflow.ld</span>。</li>
+            <li>
+              · 真实文件：
+              <span className="break-all font-mono text-paper/80">
+                src/tiny/link_flat.ld / link_lma.ld / link_merge.ld / link_overflow.ld
+              </span>
+              。
+            </li>
             <li>· 本页沙盘建模的正是这一种；真实产物见上方的 tiny 家族。</li>
           </ul>
           <Link
@@ -1051,7 +988,7 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
           </Link>
         </div>
 
-        <div className="rounded-xl border border-dyn/30 bg-dyn/5 p-4">
+        <div className="min-w-0 rounded-xl border border-dyn/30 bg-dyn/5 p-4">
           <div className="flex flex-wrap items-center gap-2">
             <RealBadge>版本脚本</RealBadge>
             <span className="font-mono text-[10px] text-muted">-Wl,--version-script=greet.map</span>

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { parseElf } from '../../core/elf';
 import {
   PRESETS,
+  buildCustomSnippet,
   compareSimulationWithReal,
   detectPreset,
   extractTinyInput,
@@ -164,5 +165,32 @@ describe('sandboxModel · tiny linker-script layout', () => {
     expect(small.ok).toBe(false);
     expect(small.errors[0].overflowBytes).toBe(0xff0n);
     expect(small.errors[0].section).toBe('.text');
+
+    // With AT> ROM, the .data/.bss load images also count against ROM capacity:
+    // .bss LMA ends at 0x401018 + 0x40 = 0x401058, so ROM 0x400020 overflows by 0x1038.
+    const smallLma = simulateLayout({ ...PRESETS.lma, romLength: 0x20n }, input);
+    expect(smallLma.ok).toBe(false);
+    expect(smallLma.errors[0].overflowBytes).toBe(0x1038n);
+    expect(smallLma.errors[0].offendingSections).toEqual(['.text', '.rodata', '.data', '.bss']);
+  });
+
+  it('generates teaching script fragments for custom configurations', () => {
+    const autoPhdrs = buildCustomSnippet({ ...PRESETS.flat, explicitPhdrs: false });
+    expect(autoPhdrs).toContain('未交给 GNU ld 重新链接');
+    expect(autoPhdrs).toContain('未写 PHDRS：ld 按节权限自动合成 LOAD 段');
+    expect(autoPhdrs).not.toContain('AT> ROM');
+
+    const lma = buildCustomSnippet(PRESETS.lma);
+    expect(lma).toContain('bss    PT_LOAD FLAGS(6);');
+    expect(lma).toContain('.data : { *(.data .data.*) } > RAM AT> ROM :data');
+    expect(lma).toContain('. = 0x410000;');
+
+    const merge = buildCustomSnippet(PRESETS.merge);
+    expect(merge).toContain('被 ld 合并为单个 RWE LOAD');
+    expect(merge).not.toContain('MEMORY');
+
+    const overflow = buildCustomSnippet(PRESETS.overflow);
+    expect(overflow).toContain('MEMORY { ROM (rx) : ORIGIN = 0x400000, LENGTH = 0x20 }');
+    expect(overflow).toContain('.text   : { *(.text .text.*) }       > ROM');
   });
 });

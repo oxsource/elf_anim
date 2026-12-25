@@ -421,16 +421,28 @@ function overflowFor(
   sections: SimulatedSection[],
 ): RegionOverflowError | null {
   const regionEnd = origin + length;
-  const inRegion = sections.filter((section) => section.region === region);
+  // A section counts toward a region when its VMA lives there, or (for ROM)
+  // when AT> places its load image (LMA) there. VMA sections use addr; LMA-only
+  // sections use lma. This matches GNU ld counting both .data's AT> load image
+  // and the NOLOAD .bss size against the region.
+  const usageOf = (section: SimulatedSection): { addr: bigint; inRegion: boolean } => {
+    if (section.region === region) return { addr: section.addr, inRegion: true };
+    if (region === 'ROM' && section.lmaRegion === 'ROM') {
+      return { addr: section.lma, inRegion: true };
+    }
+    return { addr: section.addr, inRegion: false };
+  };
+  const inRegion = sections.filter((section) => usageOf(section).inRegion);
   if (inRegion.length === 0) return null;
-  const offending = inRegion.filter(
-    (section) => section.addr < origin || section.addr + section.size > regionEnd,
-  );
+  const offending = inRegion.filter((section) => {
+    const addr = usageOf(section).addr;
+    return addr < origin || addr + section.size > regionEnd;
+  });
   if (offending.length === 0) return null;
-  const maxEnd = inRegion.reduce(
-    (max, section) => (section.addr + section.size > max ? section.addr + section.size : max),
-    origin,
-  );
+  const maxEnd = inRegion.reduce((max, section) => {
+    const end = usageOf(section).addr + section.size;
+    return end > max ? end : max;
+  }, origin);
   return {
     kind: 'region-overflow',
     region,
@@ -815,6 +827,88 @@ function hex(value: bigint): string {
   return `0x${value.toString(16)}`;
 }
 
+/**
+ * Build the teaching script fragment shown in the sandbox for a custom
+ * configuration. It mirrors the MEMORY / SECTIONS / PHDRS / AT> subset the
+ * model simulates; it is never handed to GNU ld in the browser.
+ */
+export function buildCustomSnippet(config: SandboxConfig): string {
+  const c = normalizeConfig(config);
+  const ramOrigin = c.dataAtRom ? RAM_LMA_BASE : RAM_BASE;
+  const lines: string[] = [
+    '/* 教学模拟脚本片段（根据当前开关生成，未交给 GNU ld 重新链接） */',
+    'ENTRY(_start)',
+    '',
+  ];
+
+  if (!c.separatePages) {
+    if (c.romLength === ROM_SMALL_LENGTH) {
+      lines.push(
+        'MEMORY { ROM (rx) : ORIGIN = 0x400000, LENGTH = 0x20 }',
+        '',
+        'SECTIONS {',
+        '  . = 0x400000;',
+        '  .text   : { *(.text .text.*) }       > ROM',
+        '  .rodata : { *(.rodata .rodata.*) }   > ROM',
+        '  .data   : { *(.data .data.*) }       > ROM',
+        '  .bss    : { *(.bss .bss.*) *(COMMON) } > ROM',
+        '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
+        '}',
+      );
+    } else {
+      lines.push(
+        'SECTIONS {',
+        '  . = 0x400000;',
+        '  .text   : { *(.text .text.*) }',
+        '  .rodata : { *(.rodata .rodata.*) }',
+        '  .data   : { *(.data .data.*) }',
+        '  .bss    : { *(.bss .bss.*) *(COMMON) }',
+        '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
+        '}',
+        '',
+        '/* 未写 PHDRS：同一页里的 .text/.rodata/.data/.bss 被 ld 合并为单个 RWE LOAD */',
+      );
+    }
+    return `${lines.join('\n')}\n`;
+  }
+
+  lines.push(
+    'MEMORY {',
+    `  ROM (rx) : ORIGIN = 0x400000, LENGTH = ${hex(c.romLength)}`,
+    `  RAM (rw) : ORIGIN = ${hex(ramOrigin)}, LENGTH = ${hex(RAM_LENGTH)}`,
+    '}',
+    '',
+  );
+
+  if (c.explicitPhdrs) {
+    lines.push(
+      'PHDRS {',
+      '  text   PT_LOAD FLAGS(5);',
+      '  rodata PT_LOAD FLAGS(4);',
+      '  data   PT_LOAD FLAGS(6);',
+      ...(c.dataAtRom ? ['  bss    PT_LOAD FLAGS(6);'] : []),
+      '}',
+      '',
+    );
+  }
+
+  lines.push(
+    'SECTIONS {',
+    '  . = 0x400000;',
+    `  .text : { *(.text .text.*) } > ROM${c.explicitPhdrs ? ' :text' : ''}`,
+    `  .rodata ALIGN(0x1000) : { *(.rodata .rodata.*) } > ROM${c.explicitPhdrs ? ' :rodata' : ''}`,
+    `  . = ${hex(ramOrigin)};`,
+    `  .data : { *(.data .data.*) } > RAM${c.dataAtRom ? ' AT> ROM' : ''}${c.explicitPhdrs ? ' :data' : ''}`,
+    `  .bss (NOLOAD) : { *(.bss .bss.*) *(COMMON) } > RAM${c.explicitPhdrs ? (c.dataAtRom ? ' :bss' : ' :data') : ''}`,
+    '  /DISCARD/ : { *(.comment) *(.note.GNU-stack) *(.note.gnu.property) *(.eh_frame*) }',
+    '}',
+  );
+  if (!c.explicitPhdrs) {
+    lines.push('', '/* 未写 PHDRS：ld 按节权限自动合成 LOAD 段，并追加 GNU_STACK */');
+  }
+  return `${lines.join('\n')}\n`;
+}
+
 /* ------------------------------------------------------------------ */
 /* Comparison with real readelf facts                                  */
 /* ------------------------------------------------------------------ */
@@ -863,9 +957,10 @@ const HEX = (value: bigint | number) => `0x${BigInt(value).toString(16)}`;
 
 /**
  * Compare a simulation against the manifest's readelf-derived facts.
- * NOBITS sh_offset is intentionally not compared (GNU ld leaves it as a
- * non-semantic placeholder); all addresses, sizes, file offsets and every
- * program-header field are compared.
+ * Output sections are compared by addr / size / offset; every program-header
+ * field (including p_paddr, which carries the LMA) is compared as well.
+ * NOBITS .bss offsets are included because GNU ld's placeholder happens to
+ * match for all four tiny outputs, though the field is not file content.
  */
 export function compareSimulationWithReal(
   simulation: SimulationResult,
