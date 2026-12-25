@@ -15,8 +15,12 @@ import {
 import { useElfArtifact, useSamplesManifest } from '../../data/useElf';
 import { formatFileSize, hexPad } from '../../lib/format';
 import { BssLab } from './BssLab';
+import { Chapter02Summary } from './Chapter02Summary';
 import { FileMap } from './FileMap';
 import { LensPanel } from './LensPanel';
+import { LinkViewWalkthrough } from './LinkViewWalkthrough';
+import { LoadViewWalkthrough } from './LoadViewWalkthrough';
+import { OverviewSection } from './OverviewSection';
 import { SymbolRelocationPanel, type SymbolRef } from './SymbolRelocationPanel';
 import {
   programDisplayName,
@@ -57,7 +61,7 @@ export function Chapter02Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="02"
-        note="从真实 ELF 字节出发：节、段、符号、重定位与动态表全部由浏览器解析器实时读取；视角透镜让同一个选中对象在四种读者眼里保持联动。"
+        note="先分清节与段分别服务谁，再沿着 ELF 头分别走一遍链接视角与装载视角：每一步都由当前样本的真实字段实时计算，最后在文件地图、视角透镜与符号重定位里自由对照。"
       />
 
       <section className="panel mt-8 p-4 sm:p-5" aria-label="样本选择">
@@ -133,6 +137,7 @@ export function Chapter02Page() {
             elf={state.elf}
             focus={focus}
             onClearFocus={() => setSearchParams({ artifact: selectedPath })}
+            onSwitchArtifact={selectArtifact}
           />
         )}
       </div>
@@ -148,6 +153,7 @@ function Chapter02Lab({
   elf,
   focus,
   onClearFocus,
+  onSwitchArtifact,
 }: {
   manifest: SamplesManifest;
   sample: SampleFamily;
@@ -156,6 +162,7 @@ function Chapter02Lab({
   elf: ParsedElf;
   focus: string | null;
   onClearFocus: () => void;
+  onSwitchArtifact: (path: string) => void;
 }) {
   const fileSize = bytes.length;
   const entryTracking = focus === 'entry';
@@ -201,6 +208,16 @@ function Chapter02Lab({
   const handleSelect = (next: Selection) => {
     setHoveredSymbol(null);
     setSelection(next);
+  };
+
+  const selectSectionFromWalkthrough = (index: number) => {
+    handleSelect({ kind: 'section', index });
+    setLensMode('section');
+  };
+
+  const selectSegmentFromWalkthrough = (index: number) => {
+    handleSelect({ kind: 'segment', index });
+    setLensMode('segment');
   };
 
   const resolved = useMemo(() => resolveSelection(elf, selection), [elf, selection]);
@@ -349,9 +366,24 @@ function Chapter02Lab({
         )}
       </section>
 
+      <OverviewSection elf={elf} artifactName={artifact.id} />
+
+      <LinkViewWalkthrough
+        elf={elf}
+        bytes={bytes}
+        onSelectSection={selectSectionFromWalkthrough}
+      />
+
+      <LoadViewWalkthrough
+        elf={elf}
+        bytes={bytes}
+        onSelectSegment={selectSegmentFromWalkthrough}
+        onSwitchArtifact={onSwitchArtifact}
+      />
+
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-map-title">
         <SectionHeading
-          eyebrow="02 · File map"
+          eyebrow="04 · File map"
           title="文件地图：节、对齐空隙与 PT_LOAD 叠层"
           description={
             <>
@@ -384,7 +416,7 @@ function Chapter02Lab({
 
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-bss-title">
         <SectionHeading
-          eyebrow="04 · .bss lab"
+          eyebrow="06 · .bss lab"
           title="文件大小 vs 内存大小：.bss 只长在内存里"
           description="拖动滑杆模拟往 .bss 追加字节：真实 ELF 文件一个字节都不会变，变化的只有装载后需要清零的内存大小。"
           right={<Database className="h-4 w-4 text-bss" aria-hidden="true" />}
@@ -396,7 +428,7 @@ function Chapter02Lab({
 
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-symbols-title">
         <SectionHeading
-          eyebrow="05 · Symbols & relocations"
+          eyebrow="07 · Symbols & relocations"
           title="符号表与重定位：名字在哪里，补丁打向哪里"
           description="左侧先看 .dynsym / .symtab：悬停一行只追踪它的 st_name 字符串字节与定义节；点击固定后，右侧追踪卡片会列出引用它的重定位条目。符号表与重定位节通过 sh_link 关联——所以 .symtab 与 .dynsym 的同名符号是两条独立记录。"
           right={
@@ -425,10 +457,12 @@ function Chapter02Lab({
             数据与边界
           </span>
           <span className="max-w-4xl">
-            本节所有节、段、符号、字符串、重定位、动态项、注释与版本表都来自真实 ELF 字节；视角透镜的关联由程序头 / 节头 / 动态项里的真实地址与偏移计算，不硬编码映射。BSS 滑杆是明确标注的教学模拟，不修改样本。重定位“打补丁”的计算过程在第 4 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
+            本页的链接 / 装载走查每一步都由当前样本的 ELF 头、节头表与程序头表实时计算；文件地图、视角透镜、符号与重定位都来自真实 ELF 字节，关联由真实地址与偏移推导，不硬编码映射。BSS 滑杆是明确标注的教学模拟，不修改样本。重定位“打补丁”的计算过程在第 4 章，装载时间线与运行时基址在第 6 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
           </span>
         </div>
       </section>
+
+      <Chapter02Summary />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
@@ -242,5 +242,199 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     expect(dataRelocs).toHaveLength(3);
     expect(dataRelocs[0]).toHaveTextContent('R_X86_64_64');
     expect(dataRelocs[0]).toHaveTextContent('.rodata');
+  });
+
+  it('frames sections and segments with an overview, two header walkthroughs and a wrap-up into chapter 3', async () => {
+    renderAt('/ch/02');
+    await waitForHelloPie();
+
+    // 01 · Overview: common sections and segments are introduced before PT_LOAD values are used.
+    const overview = screen.getByTestId('overview-section');
+    expect(
+      within(overview).getByRole('heading', { name: /先分清节与段：同一份文件的两种目录/ }),
+    ).toBeInTheDocument();
+    expect(within(overview).getByTestId('common-sections')).toHaveTextContent('.text');
+    expect(within(overview).getByTestId('common-sections')).toHaveTextContent('.bss');
+    expect(within(overview).getByTestId('common-sections')).toHaveTextContent('SHT_NOBITS');
+    expect(within(overview).getByTestId('common-segments')).toHaveTextContent('PT_LOAD');
+    expect(within(overview).getByTestId('common-segments')).toHaveTextContent('PT_INTERP');
+    expect(within(overview).getByTestId('common-segments')).toHaveTextContent('PT_DYNAMIC');
+    expect(within(overview).getByTestId('common-segments')).toHaveTextContent(
+      '把文件的一段字节映射到虚拟地址',
+    );
+    expect(within(overview).getByTestId('overview-relation')).toHaveTextContent(
+      '一个段里装着多个节',
+    );
+
+    // 02 · Linking view: ELF header -> section header table -> .shstrtab -> .text -> related symbols.
+    const link = screen.getByTestId('link-walkthrough');
+    const linkStep = () => within(link).getByTestId('link-walkthrough-step');
+    const nextLink = () => fireEvent.click(within(link).getByRole('button', { name: /下一步/ }));
+
+    expect(linkStep()).toHaveTextContent('在 ELF 头里找到节头表');
+    expect(linkStep()).toHaveTextContent('e_shoff');
+    expect(linkStep()).toHaveTextContent('0x39c8');
+    expect(linkStep()).toHaveTextContent('64 B');
+    expect(linkStep()).toHaveTextContent('37');
+    expect(linkStep()).toHaveTextContent('0x39c8 + i × 0x40');
+
+    nextLink();
+    expect(linkStep()).toHaveTextContent('找到 .text 的节头表项');
+    expect(linkStep()).toHaveTextContent('.text #16');
+    expect(linkStep()).toHaveTextContent('0x3dc8');
+    expect(linkStep()).toHaveTextContent('0xb9');
+    expect(linkStep()).toHaveTextContent('SHT_PROGBITS');
+    // Stepping syncs the same section to the perspective lens below.
+    expect(el('[data-lens-summary="section"]')).toHaveTextContent('.text');
+    expect(screen.getByTestId('lens-content')).toHaveAttribute('data-lens-mode', 'section');
+
+    nextLink();
+    expect(linkStep()).toHaveTextContent('用 sh_name 到 .shstrtab 里读出名字');
+    expect(linkStep()).toHaveTextContent('0x385b + 0xb9 = 0x3914');
+    expect(linkStep()).toHaveTextContent('2e 74 65 78 74 00');
+    expect(linkStep()).toHaveTextContent('".text"');
+
+    nextLink();
+    expect(linkStep()).toHaveTextContent('定位节的内容与虚拟地址');
+    expect(linkStep()).toHaveTextContent('0x1060 – 0x1167');
+    expect(linkStep()).toHaveTextContent('ALLOC | EXECINSTR');
+    expect(linkStep()).toHaveTextContent('263 B');
+    expect(linkStep()).toHaveTextContent('同文件的 .data 则是 sh_addr 0x4000、sh_offset 0x3000');
+
+    nextLink();
+    expect(linkStep()).toHaveTextContent('顺着 sh_link / sh_info 看关联节');
+    expect(linkStep()).toHaveTextContent('已经链接完成');
+    expect(linkStep()).toHaveTextContent('main、deregister_tm_clones、register_tm_clones 等');
+    expect(linkStep()).toHaveTextContent('6 个符号定义在 .text');
+
+    // Switch the same walkthrough to .data: sh_addr ≠ sh_offset and a runtime relocation lands there.
+    fireEvent.click(within(link).getByRole('button', { name: /\.data/ }));
+    expect(linkStep()).toHaveTextContent('.rela.dyn × 1 条');
+    expect(linkStep()).toHaveTextContent('R_X86_64_RELATIVE @ 0x4008');
+    fireEvent.click(within(link).getByRole('button', { name: '4. 内容与地址' }));
+    expect(linkStep()).toHaveTextContent('0x3000 – 0x3010');
+    expect(linkStep()).toHaveTextContent('0x4000');
+    expect(linkStep()).toHaveTextContent('sh_offset 0x3000');
+    expect(within(link).getByTestId('link-walkthrough-note')).toHaveTextContent('System V gABI 4.1 Ch.4');
+
+    // 03 · Loading view: ELF header -> program header table -> PT_LOAD[3] -> file offset 0x1060 -> .bss tail.
+    const load = screen.getByTestId('load-walkthrough');
+    const loadStep = () => within(load).getByTestId('load-walkthrough-step');
+    const nextLoad = () => fireEvent.click(within(load).getByRole('button', { name: /下一步/ }));
+
+    expect(loadStep()).toHaveTextContent('在 ELF 头里找到程序头表');
+    expect(loadStep()).toHaveTextContent('e_phoff');
+    expect(loadStep()).toHaveTextContent('0x40');
+    expect(loadStep()).toHaveTextContent('56 B');
+    expect(loadStep()).toHaveTextContent('13');
+    expect(loadStep()).toHaveTextContent('ET_DYN');
+
+    nextLoad();
+    expect(loadStep()).toHaveTextContent('找包含目标的 PT_LOAD');
+    expect(loadStep()).toHaveTextContent('0x0000000000001060');
+    expect(loadStep()).toHaveTextContent('e_entry · 落在 .text');
+    expect(loadStep()).toHaveTextContent('PT_LOAD[3]');
+    expect(loadStep()).toHaveTextContent('0xe8');
+    expect(loadStep()).toHaveTextContent('0x1000 – 0x1175');
+    expect(loadStep()).toHaveTextContent('p_flags = 0x5 → R E（可读 + 可执行）');
+
+    // The persistent PT_LOAD table marks the tracked row and shows all four real loads.
+    const programTable = within(load).getByTestId('load-program-table');
+    expect(programTable.querySelectorAll('[data-load-table-row]')).toHaveLength(4);
+    expect(el('[data-load-table-row="3"]')).toHaveAttribute('data-target', 'true');
+    expect(el('[data-load-table-row="5"]')).toHaveTextContent('(+8 补零)');
+
+    nextLoad();
+    expect(loadStep()).toHaveTextContent('文件范围怎样变成内存范围');
+    expect(loadStep()).toHaveTextContent('0x1000 – 0x1175');
+    expect(loadStep()).toHaveTextContent('0 B');
+    expect(loadStep()).toHaveTextContent('R E · 0x1000');
+    expect(loadStep()).toHaveTextContent('对齐 ✓');
+
+    nextLoad();
+    expect(loadStep()).toHaveTextContent('从目标地址反推文件偏移');
+    expect(loadStep()).toHaveTextContent('file_offset = p_offset + (address − p_vaddr) = 0x1000 + (0x1060 − 0x1000) = 0x1060');
+    expect(loadStep()).toHaveTextContent('f3 0f 1e fa 31 ed 49 89');
+    expect(loadStep()).toHaveTextContent('ET_DYN（PIE / 共享对象）');
+
+    nextLoad();
+    expect(loadStep()).toHaveTextContent('p_memsz 比 p_filesz 多出来的地方');
+    expect(loadStep()).toHaveTextContent('0x4010 · 8 B');
+    expect(loadStep()).toHaveTextContent('PT_LOAD[5]');
+    expect(loadStep()).toHaveTextContent('600 B → 608 B');
+    expect(loadStep()).toHaveTextContent('+8 B');
+    expect(loadStep()).toHaveTextContent('.bss 的 sh_addr 0x4010 正落在这个尾部 ✓');
+
+    // Clicking a PT_LOAD row syncs the segment to the perspective lens.
+    fireEvent.click(el('[data-load-table-row="5"]'));
+    expect(el('[data-lens-summary="segment"]')).toHaveTextContent('PT_LOAD[5]');
+    expect(screen.getByTestId('lens-content')).toHaveAttribute('data-lens-mode', 'segment');
+
+    // Other program headers are summarized with real values and a spec reference.
+    const loadNote = within(load).getByTestId('load-walkthrough-note');
+    expect(loadNote).toHaveTextContent('PT_INTERP[1]');
+    expect(loadNote).toHaveTextContent('/lib64/ld-linux-x86-64.so.2');
+    expect(loadNote).toHaveTextContent('PT_DYNAMIC[6]');
+    expect(loadNote).toHaveTextContent('.dynamic');
+    expect(loadNote).toHaveTextContent('System V gABI 4.1 Ch.5');
+
+    // 08 · Wrap-up: two routes, a reusable checklist, then a natural bridge into chapter 3.
+    const summary = screen.getByTestId('chapter-summary');
+    expect(within(summary).getByTestId('summary-linking-route')).toHaveTextContent('e_shoff');
+    expect(within(summary).getByTestId('summary-linking-route')).toHaveTextContent('.shstrtab');
+    expect(within(summary).getByTestId('summary-loading-route')).toHaveTextContent('e_phoff');
+    expect(within(summary).getByTestId('summary-loading-route')).toHaveTextContent('PT_LOAD');
+    expect(within(summary).getByTestId('summary-checklist')).toHaveTextContent('字节在哪？');
+    expect(within(summary).getByTestId('summary-checklist')).toHaveTextContent('内存在哪？');
+    expect(within(summary).getByTestId('summary-checklist')).toHaveTextContent('和谁有关？');
+    expect(within(summary).getByTestId('summary-to-ch03')).toHaveAttribute('href', '/ch/03');
+    expect(within(summary).getByTestId('summary-to-ch03')).toHaveTextContent(
+      '下一章：从 C 到机器码 · 编译流水线',
+    );
+  });
+
+  it('explains ET_REL in the loading view and switches to hello_pie from there', async () => {
+    renderAt('/ch/02?artifact=hello%2Fhello.o');
+    await screen.findByText(/真实产物 · hello\.o/);
+    await screen.findByTestId('file-map');
+
+    // The overview names the current ET_REL sample and explains why no PT_LOAD exists yet.
+    expect(screen.getByTestId('overview-relation')).toHaveTextContent('ET_REL 目标文件');
+    expect(screen.getByTestId('overview-relation')).toHaveTextContent('e_phoff = 0');
+
+    // Linking view still works on the ET_REL object: header table -> .text -> .rela.text.
+    const linkStep = () => within(screen.getByTestId('link-walkthrough')).getByTestId('link-walkthrough-step');
+    expect(linkStep()).toHaveTextContent('0x8b8');
+    expect(linkStep()).toHaveTextContent('23');
+    fireEvent.click(
+      within(screen.getByTestId('link-walkthrough')).getByRole('button', { name: '4. 内容与地址' }),
+    );
+    expect(linkStep()).toHaveTextContent('0x40 – 0x5e');
+    expect(linkStep()).toHaveTextContent('ET_REL 的 sh_addr = 0');
+    fireEvent.click(
+      within(screen.getByTestId('link-walkthrough')).getByRole('button', { name: '5. 关联节' }),
+    );
+    expect(linkStep()).toHaveTextContent('.rela.text × 2 条');
+    expect(linkStep()).toHaveTextContent('R_X86_64_PC32 .rodata');
+    expect(linkStep()).toHaveTextContent('R_X86_64_PLT32 puts');
+    expect(linkStep()).toHaveTextContent('main');
+
+    // Loading view falls back to an ET_REL explanation instead of faking PT_LOAD values.
+    const fallback = screen.getByTestId('load-etrel-fallback');
+    expect(fallback).toHaveTextContent('e_phoff = 0');
+    expect(fallback).toHaveTextContent('e_phnum = 0');
+    expect(fallback).toHaveTextContent('没有程序头表');
+    expect(screen.queryByTestId('load-program-table')).not.toBeInTheDocument();
+
+    // The provided button switches to hello_pie, and the loading walkthrough becomes real.
+    fireEvent.click(screen.getByTestId('load-switch-to-hello-pie'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('load-etrel-fallback')).not.toBeInTheDocument();
+    });
+    await screen.findByText(/真实产物 · hello_pie/);
+    const load = screen.getByTestId('load-walkthrough');
+    expect(within(load).getByTestId('load-walkthrough-step')).toHaveTextContent('e_phoff');
+    expect(within(load).getByTestId('load-walkthrough-step')).toHaveTextContent('0x40');
+    expect(within(load).getByTestId('load-walkthrough-step')).toHaveTextContent('13');
   });
 });
