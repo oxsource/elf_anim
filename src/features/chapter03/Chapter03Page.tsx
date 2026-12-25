@@ -1114,7 +1114,7 @@ function ComparePanel({ data }: { data: PipelineData }) {
   const plt32Gone = o0.relocationTypes.includes('R_X86_64_PLT32') && !o2.relocationTypes.includes('R_X86_64_PLT32');
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch03-compare-title" data-testid="compare-panel">
+    <section className="panel p-5 sm:p-6" aria-label="-O0 与 -O2 对比" data-testid="compare-panel">
       <SectionHeading
         eyebrow="04 · -O0 vs -O2"
         title="-O0 与 -O2：同一份源码，不同的 .s / .o"
@@ -1126,7 +1126,7 @@ function ComparePanel({ data }: { data: PipelineData }) {
           </span>
         }
       />
-      <div className="mt-4 grid gap-3 lg:grid-cols-2" id="ch03-compare-title">
+      <div className="mt-4 grid gap-3 lg:grid-cols-2">
         {(['O0', 'O2'] as const).map((level) => (
           <OptCard key={level} opt={level} object={objects[level]} />
         ))}
