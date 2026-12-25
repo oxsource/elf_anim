@@ -39,7 +39,7 @@ export function ChapterPage() {
             {chapter.lens ?? '全视角'}
           </span>
           <span className="rounded-full border border-line bg-surface/70 px-3 py-1 font-mono text-[11px] text-muted">
-            规划中 · 内容将在 {chapter.milestone} 接入（M0–M4 已上线序章与第 1–7 章）
+            规划中 · 内容将在 {chapter.milestone} 接入（M0–M5 已上线序章与第 1–9 章）
           </span>
         </div>
 
@@ -84,8 +84,7 @@ export function ChapterPage() {
           <Clock3 className="h-5 w-5 text-data" aria-hidden="true" />
           <h2 className="mt-3 text-base font-semibold text-paper">当前进度</h2>
           <p className="mt-2 text-[13px] leading-6 text-muted">
-            M0–M4 已上线：序章、第 1 章（ELF 头字节显微镜）、第 2 章（节/段/符号/重定位与视角透镜）、第 3 章（编译流水线）、第 4 章（静态链接工作台）、第 5 章（链接脚本布局沙盘）、第 6 章（装载时间线、内存剧场与页表 TLB 实验室）与第 7 章（PLT/GOT 电话交换台、SONAME 档案链、搜索路径实验与符号版本）现在都能用真实产物交互。本章的解析结果、动画与交互会在{' '}
-            {chapter.milestone} 接入。
+            M0–M5 已上线：序章、第 1 章（ELF 头字节显微镜）、第 2 章（节/段/符号/重定位与视角透镜）、第 3 章（编译流水线）、第 4 章（静态链接工作台）、第 5 章（链接脚本布局沙盘）、第 6 章（装载时间线、内存剧场与页表 TLB 实验室）、第 7 章（PLT/GOT 电话交换台、SONAME 档案链、搜索路径实验与符号版本）、第 8 章（运行时接力、TLS 实验室与 vDSO）与第 9 章（加固仪表盘、strip 实验室与 ELF 家族图鉴）现在都能用真实产物交互。本章的解析结果、动画与交互会在 {chapter.milestone} 接入。
           </p>
 
           <div className="mt-5 rounded-xl border border-line/80 bg-ink/50 p-3.5">
@@ -130,6 +129,20 @@ export function ChapterPage() {
               className="flex items-center justify-between rounded-xl border border-code/30 bg-code/10 px-3.5 py-2.5 text-[13px] font-medium text-code transition-colors hover:bg-code/15"
             >
               去第 7 章：动态链接与 SONAME 链
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/08"
+              className="flex items-center justify-between rounded-xl border border-bss/30 bg-bss/10 px-3.5 py-2.5 text-[13px] font-medium text-bss transition-colors hover:bg-bss/15"
+            >
+              去第 8 章：运行时接力与 TLS
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/09"
+              className="flex items-center justify-between rounded-xl border border-data/30 bg-data/10 px-3.5 py-2.5 text-[13px] font-medium text-data transition-colors hover:bg-data/15"
+            >
+              去第 9 章：安全、调试与 ELF 家族
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link

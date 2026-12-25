@@ -88,7 +88,7 @@ function DynLab({ data }: { data: DynData }) {
           to="/ch/08"
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/70 px-4 py-2.5 text-[13px] text-paper transition-colors hover:border-code/40 hover:text-code"
         >
-          第 8 章 · 运行时接力（M5 规划中）
+          第 8 章 · 运行时接力
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </nav>

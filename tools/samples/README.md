@@ -58,7 +58,7 @@ npm run samples:verify     # bash tools/samples/docker.sh verify
 npm run samples:smoke      # bash tools/samples/docker.sh smoke
 ```
 
-**当前校验规模（M4）**：6 个示例家族、45 个产物（39 个 ELF、1 个归档、5 个文本）、27 个源文件、18 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）与 23 条真实动态链接器运行实验（`greet` 的 `experiments`）；`verify.mjs` 的 **677 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，会重跑失败链接情景与全部 23 条实验核对退出码 / stdout / stderr，并重放 `LD_DEBUG=bindings` 节选；manifest 约 1.6 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`b389484da945af21dd89de231812a5a791abc2403e43f311a63506dc4226bf97`。
+**当前校验规模（M5）**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）与 23 条真实动态链接器运行实验（`greet` 的 `experiments`）；`verify.mjs` 的 **778 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，会重跑失败链接情景与全部 23 条实验核对退出码 / stdout / stderr，并重放 `LD_DEBUG=bindings` 节选；manifest 约 2.0 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`。
 
 ## 目录与脚本
 
@@ -67,7 +67,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 | `Dockerfile` | 固定摘要的 Ubuntu 24.04 + GCC/binutils + Node.js 18 + Python3 镜像；`APT_MIRROR` 可覆盖 apt 源 |
 | `docker.sh` | 宿主机封装：`image` / `build` / `verify` / `smoke` / `shell` |
 | `build.sh` | 容器内入口，检查环境后调用 `node tools/samples/build.mjs` |
-| `build.mjs` | 编译并运行 6 个示例家族，抓取 `readelf`/`objdump`/`ar`/`nm`，记录 `linkWarnings`、失败链接 `scenarios` 与动态链接实验 `experiments`，生成 `public/samples/manifest.json` |
+| `build.mjs` | 编译并运行 6 个示例家族，抓取 `readelf`/`objdump`/`ar`/`nm`，记录 `linkWarnings`、失败链接 `scenarios`、动态链接实验 `experiments`、`strip` / `objcopy` 调试变体与运行时/硬化样本，生成 `public/samples/manifest.json` |
 | `verify.mjs` | 容器内复验脚本：工具链基线、文件哈希、工具输出逐字节、golden facts、运行输出、失败链接情景（退出码 / stdout / stderr / 不产生输出文件）、动态链接实验与 `LD_DEBUG=bindings` 过滤节选 |
 | `smoke.sh` | 环境冒烟脚本 |
 | `env.mjs` | 固定镜像摘要、`SOURCE_DATE_EPOCH`、可复现构建环境与工具链采集 |
@@ -82,7 +82,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 {
   "schemaVersion": 1,
   "project": "elf-anim",
-  "phase": "M4",
+  "phase": "M5",
   "baseline": {
     "image": "ubuntu:24.04@sha256:…",
     "distro": "Ubuntu 24.04.5 LTS",
@@ -138,18 +138,24 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 }
 ```
 
-- 39 个 ELF 产物都有 `readelf` 原始上下文与 `facts`（由 readelf 输出解析而来）；M0–M3 的原有 29 个带真实反汇编，M4 新增的 10 个辅助 ELF（`greet_rpath`、`greet_badrunpath`、`greet_nosoname`、`libgreet_nosoname.so`、`libgreet_preload.so`、三个 `alt_*/libgreet.so.1`、`greet_dlopen`、`ifunc_demo`）保留 readelf 上下文与真实运行信息；`facts.dynamic` 仅存在于有 `.dynamic` 的文件，`facts.versions` 出现在采集了 `readelf -V` 的 6 个产物上（`libgreet.so.1`、`greet`、`greet_lazy`、`libgreet_preload.so`、`alt_good/libgreet.so.1`、`alt_badver/libgreet.so.1`）；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
+- 46 个 ELF 产物都有 `readelf` 原始上下文与 `facts`（由 readelf 输出解析而来）。原有 39 个 ELF 中 29 个带真实反汇编（M4 新增的 10 个辅助 ELF 只保留 readelf / 运行信息）；M5 新增 7 个 ELF：`greet_hardened`、`runtime_order`、`libtls.so.1`、`runtime_tls` 带真实反汇编，`runtime_stripped`、`runtime_debuglink`、`runtime.debug` 保留 readelf 上下文与运行信息（`runtime.debug` 只保留 readelf，不含反汇编）。`facts.dynamic` 仅存在于有 `.dynamic` 的文件（`runtime.debug` 的 `.dynamic` 变为 NOBITS，因此没有 dynamic facts），`facts.versions` 出现在采集了 `readelf -V` 的 6 个产物上（`libgreet.so.1`、`greet`、`greet_lazy`、`libgreet_preload.so`、`alt_good/libgreet.so.1`、`alt_badver/libgreet.so.1`）；`calc/calc`、`calc/libcalc.a` 等还带运行输出/归档成员信息。
 - `greet` 的 `experiments` 是 23 条真实动态链接器实验：`greet_lazy` / `greet_rpath` × `LD_LIBRARY_PATH`（未设置 / `alt_good` / `alt_badver` / `alt_unversioned`）× `LD_PRELOAD` 开关（16 条）、`greet_badrunpath` ×（未设置 / `.`）× `LD_PRELOAD`（4 条）、`greet_nosoname`、`greet_dlopen` 成功与失败（3 条）。每条记录包含 `cwd`（相对 `public/samples`，均为 `greet`）、`argv`、`env`、`params`、`command`、真实 `exitCode` / `stdout` / `stderr`；全部库路径与 `LD_PRELOAD` / `LD_LIBRARY_PATH` 都是相对 cwd 的名称，不含宿主机/容器绝对路径（`stderr` 中若出现仓库路径会规范化为 `<repo>`）。
 - `calc` 在 M2 追加了 `weak.o` / `strong.o` / `strong2.o` / `pick_main.o`（弱符号、强覆盖、重复强定义），三个新可执行文件 `calc_weak`（退出码 11，WEAK）、`calc_strong`（退出码 22，GLOBAL）、`calc_whole`（`--whole-archive` 抽取 mul.o + log.o，含 `calc_checksum` / `calc_log_tag`），以及 `scenarios.bad_order`（`-lcalc` 顺序错误）与 `scenarios.duplicate_strong`（multiple definition）的真实 ld 诊断。
 - `tiny` 包含默认脚本 `tiny_default`、`link_flat.ld`（3 LOAD）、`link_lma.ld`（4 LOAD：`.data` 的 VMA 0x410000 / LMA 0x401010，`.bss` 使用独立 bss PHDR）、`link_merge.ld`（同一页合并为单个 RWE LOAD，`linkWarnings` 保存真实 RWX 警告）与 `scenarios.overflow`（`link_overflow.ld` 的 ROM 容量不足：`overflowed by 112 bytes`，不产生输出文件）。
-- `greet` 包含 `libgreet.so.1`、`greet`（默认 full RELRO）、`greet_lazy`（partial RELRO + lazy）、`greet_norelro`、`greet_nopie`；`greet.map` 是符号版本脚本。M4 追加：`greet_rpath`（`--disable-new-dtags` → `DT_RPATH=$ORIGIN` + `DT_BIND_NOW`）、`greet_badrunpath`（`RUNPATH=$ORIGIN/nowhere`）、`greet_nosoname` + `libgreet_nosoname.so`（无 SONAME，`-l:libgreet_nosoname.so`）、`libgreet_preload.so`（LD_PRELOAD 抢占库，GREET_1.0，版本 99）、`alt_good/libgreet.so.1`（同 SONAME 同 GREET_1.0，版本 777）、`alt_badver/libgreet.so.1`（由 `greet_v2.map` 只导出 GREET_2.0）、`alt_unversioned/libgreet.so.1`（未用版本脚本，无版本信息）、`greet_dlopen`（dlopen/dlsym）、`ifunc_demo`（STT_GNU_IFUNC + R_X86_64_IRELATIVE）与 `ld_debug_bindings.txt`（`LD_DEBUG=bindings ./greet_lazy ELF` 真实节选，PID 前缀已去掉、仓库路径规范为 `<repo>`）。
-- 后续里程碑会按计划追加：M5 strip/独立调试信息/`.gnu_debuglink`、运行时样本（如 global-dynamic TLS 或多构造函数）以及可选的 `.ko`/core/eBPF 等扩展；不在没有真实样本时放置伪造 ELF。
+- `greet` 包含 `libgreet.so.1`、`greet`（默认 full RELRO）、`greet_lazy`（partial RELRO + lazy）、`greet_norelro`、`greet_nopie`；`greet.map` 是符号版本脚本。M4 追加：`greet_rpath`（`--disable-new-dtags` → `DT_RPATH=$ORIGIN` + `DT_BIND_NOW`）、`greet_badrunpath`（`RUNPATH=$ORIGIN/nowhere`）、`greet_nosoname` + `libgreet_nosoname.so`（无 SONAME，`-l:libgreet_nosoname.so`）、`libgreet_preload.so`（LD_PRELOAD 抢占库，GREET_1.0，版本 99）、`alt_good/libgreet.so.1`（同 SONAME 同 GREET_1.0，版本 777）、`alt_badver/libgreet.so.1`（由 `greet_v2.map` 只导出 GREET_2.0）、`alt_unversioned/libgreet.so.1`（未用版本脚本，无版本信息）、`greet_dlopen`（dlopen/dlsym）、`ifunc_demo`（STT_GNU_IFUNC + R_X86_64_IRELATIVE）与 `ld_debug_bindings.txt`（`LD_DEBUG=bindings ./greet_lazy ELF` 真实节选，PID 前缀已去掉、仓库路径规范为 `<repo>`）。M5 追加：`greet_hardened`（在 greet 基础上加 `-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-all`，真实引用 `__stack_chk_fail@GLIBC_2.4` 与 `__printf_chk@GLIBC_2.3.4`，GOT 槽 `0x3fc0` / `0x3fd0`；是第 9 章加固启发式的真实正例）。
+- `runtime` 在 M0–M4 只有 `runtime`（constructor / destructor / atexit / initial-exec `__thread`，`.tdata` 初值 `34 12 00 00`、`.tbss` 4 B、`PT_TLS` vaddr `0x3d94` / filesz 4 / memsz 8）。M5 追加 6 个真实变体：
+  - `runtime_order`：`constructor(101/102/default)`、`destructor(101/102/default)` 与两个 `atexit` 处理器。真实输出顺序：ctor 101 → ctor 102 → ctor default → main → atexit 2 → atexit 1 → dtor default → dtor 102 → dtor 101；`.init_array` / `.fini_array` 各 4 项由 `R_X86_64_RELATIVE` 写入，`frame_dummy` / `__do_global_dtors_aux` 夹在中间、无输出。
+  - `libtls.so.1` + `runtime_tls`：`-fPIC -ftls-model=global-dynamic` 的真实共享库（SONAME `libtls.so.1`）与消费程序。库内 `tls_read` / `tls_bump` 通过 `__tls_get_addr@plt`（`.plt.sec` 桩 `0x1050`）访问 TLS，GOT 中 `tls_counter` 的 `DTPMOD64/DTPOFF64` 在 `0x3fc0/0x3fc8`、`tls_zero` 在 `0x3fe8/0x3ff0`，JUMP_SLOT `__tls_get_addr` 在 `0x3fb8`；消费程序 `runtime_tls` 记录 `DT_NEEDED=libtls.so.1`、`RUNPATH=$ORIGIN`、`R_X86_64_TPOFF64` 槽 `0x3fe0/0x3ff0`，运行输出 `tls_read=4660` / `4668`。在 PIE 可执行文件里直接加 `-ftls-model=global-dynamic` 会被 GNU ld 松弛成本地访问，因此 GD 正例放在共享库。
+  - `runtime_stripped`（`cp` + `strip --strip-all`）、`runtime_debuglink`（`cp` + `strip --strip-debug` + `objcopy --add-gnu-debuglink=public/samples/runtime/runtime.debug`）与 `runtime.debug`（`objcopy --only-keep-debug`）。前者 `.symtab` 与 6 个 `.debug_*` 消失、`.dynsym` 9 项保留；`runtime_debuglink` 保留 `.symtab` 39 项与 20 B 的 `.gnu_debuglink`（`runtime.debug\0\0\0` + 4 字节小端 CRC32，由前端与测试对 `runtime.debug` 实算校验）；`runtime.debug` 保留 `.symtab` 44 项与 6 个 `.debug_*`，装入节变为 NOBITS（`.dynsym` 节头仍在但文件无内容，因此前端解析结果只含 `.symtab`）。三个可运行变体的 stdout 与 `runtime` 完全一致，由 `verify.mjs` 重跑确认。
+  - `runtime.debug` 用 `readelf -lW` / `-sW` 时 stderr 会出现 `readelf: Error: Unable to find program interpreter name`（`.interp` 已变为 NOBITS），退出码仍是 0；manifest 只采集 stdout，golden facts 与前端解析器仍逐字段一致。
+- 后续里程碑（M6 综合实验室）不会新增伪造样本；ET_CORE、内核模块 `.ko` 与 eBPF 仍作为扩展阅读，不在没有真实样本时放置伪造 ELF，也不在容器内构建内核模块。
 
 ## 可复现性
 
 - 基础镜像摘要固定；`SOURCE_DATE_EPOCH=1767225600`、`LC_ALL=C`、`TZ=UTC`、`ZERO_AR_DATE=1`；
 - GCC 使用 `-ffile-prefix-map=<repo>=.` 消除宿主机挂载路径；`ar rcsD` 生成确定性归档；
 - manifest 不包含构建时间戳或宿主机内核；
+- `strip` / `objcopy --only-keep-debug` / `objcopy --add-gnu-debuglink` 在本容器里输出稳定（连续两次重建 `runtime_stripped`、`runtime_debuglink`、`runtime.debug` 的 SHA-256 一致）；`.gnu_debuglink` 只保存 basename + 补齐 0 + CRC32，不含路径；
 - 连续两次 `samples:build` 的全部文件 SHA-256 与 manifest 一致；CI 的 `samples` job 会重建后用 `git diff --exit-code -- public/samples` 验证跨环境一致。
 
 ## 代理、APT 镜像与已知注意点

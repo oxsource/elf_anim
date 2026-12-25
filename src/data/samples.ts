@@ -89,7 +89,13 @@ export type SamplesManifest = {
   samples: SampleFamily[];
 };
 
-export const ELF_KINDS = new Set(['elf-executable', 'elf-shared', 'elf-object', 'elf-baremetal']);
+export const ELF_KINDS = new Set([
+  'elf-executable',
+  'elf-shared',
+  'elf-object',
+  'elf-baremetal',
+  'elf-debug',
+]);
 
 export function isElfArtifact(artifact: SampleArtifact): boolean {
   return ELF_KINDS.has(artifact.kind) && artifact.facts !== undefined;
@@ -101,6 +107,7 @@ export function artifactLabel(artifact: SampleArtifact): string {
     'elf-executable': '可执行文件',
     'elf-shared': '共享对象',
     'elf-baremetal': '裸机/布局样本',
+    'elf-debug': 'ELF 调试信息',
     archive: '静态归档',
     text: '文本输出',
   };

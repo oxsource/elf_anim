@@ -911,6 +911,26 @@ function buildGreet() {
     O('greet', 'ifunc_demo'),
   ]);
 
+  // Hardened variant for chapter 9: -O2 + FORTIFY + stack protector-all makes
+  // the real binary reference __printf_chk and __stack_chk_fail (Ubuntu GCC
+  // enables -fstack-protector-strong by default, so -fstack-protector-all is
+  // needed for functions without local arrays).
+  run('gcc', [
+    '-g',
+    '-O2',
+    '-D_FORTIFY_SOURCE=2',
+    '-fstack-protector-all',
+    REPRO_FLAG,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    ...runpath,
+    '-Wl,--build-id=sha1',
+    S('greet', 'greet.c'),
+    ...linked,
+    '-o',
+    O('greet', 'greet_hardened'),
+  ]);
+
   if (!existsSync(devLink)) throw new Error('temporary libgreet.so symlink missing');
   unlinkSync(devLink);
   noteCommand('rm public/samples/greet/libgreet.so');
@@ -1067,6 +1087,13 @@ function buildGreet() {
       disassemble: true,
       run: runSpec,
     }),
+    elfArtifact('greet/greet_hardened', {
+      kind: 'elf-executable',
+      description:
+        '硬化对照：-O2 -D_FORTIFY_SOURCE=2 -fstack-protector-all，真实引用 __stack_chk_fail 与 __printf_chk；其余仍是 PIE + full RELRO + CET',
+      disassemble: true,
+      run: runSpec,
+    }),
     elfArtifact('greet/greet_rpath', {
       kind: 'elf-executable',
       description:
@@ -1135,6 +1162,7 @@ function buildGreet() {
       '实验矩阵真实执行 greet_lazy（RUNPATH）、greet_rpath（RPATH）与 greet_badrunpath（错误 RUNPATH），切换 LD_LIBRARY_PATH 与 LD_PRELOAD 并记录退出码、stdout、stderr；所有库名与路径都相对 public/samples/greet。',
       'alt_badver/libgreet.so.1 只导出 GREET_2.0；greet_lazy 需要 GREET_1.0，因此读取该库版本定义时立刻失败（exit 1），不会进入 main。',
       'greet_dlopen 的 dlopen/dlsym 指针值每次运行都不同，manifest 只记录真实输出，不记录地址。',
+      'greet_hardened 在 greet 的基础上追加 -O2 -D_FORTIFY_SOURCE=2 -fstack-protector-all：真实符号表出现 __stack_chk_fail@GLIBC_2.4 与 __printf_chk@GLIBC_2.3.4（由 -O2 触发 FORTIFY 重定向）；它是第 9 章加固启发式的正例，其余 greet 变体是 -O0 构建。',
     ],
   };
 }
@@ -1142,6 +1170,25 @@ function buildGreet() {
 function buildRuntime() {
   const sources = prepareSample('runtime');
   const src = S('runtime', 'runtime.c');
+  const runtimeStdout =
+    '[ctor] before main\n' +
+    '[main] tls_counter=0x1234 tls_zero=0\n' +
+    '[main] updated tls_counter=0x1235 tls_zero=7\n' +
+    '[atexit] handler\n' +
+    '[dtor] after main\n';
+  const orderStdout =
+    '[ctor 101] first priority\n' +
+    '[ctor 102] second priority\n' +
+    '[ctor default] after priority ctors\n' +
+    '[main] registered two atexit handlers\n' +
+    '[atexit 2] second registered\n' +
+    '[atexit 1] first registered\n' +
+    '[dtor default] before priority dtors\n' +
+    '[dtor 102] second priority\n' +
+    '[dtor 101] first priority\n';
+  const tlsStdout =
+    '[tls] before tls_counter=0x1234 tls_zero=0 tls_read=4660\n' +
+    '[tls] after  tls_counter=0x1235 tls_zero=7 tls_read=4668\n';
 
   run('gcc', [
     '-g',
@@ -1154,19 +1201,112 @@ function buildRuntime() {
     O('runtime', 'runtime'),
   ]);
 
+  // Multiple constructors / destructors with priorities and two atexit handlers.
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-ftls-model=initial-exec',
+    REPRO_FLAG,
+    '-Wl,--build-id=sha1',
+    S('runtime', 'runtime_order.c'),
+    '-o',
+    O('runtime', 'runtime_order'),
+  ]);
+
+  // Strip lab (chapter 9): real stripped / separate debug / .gnu_debuglink variants
+  // derived from the same runtime binary.  strip + objcopy are deterministic here.
+  run('cp', [O('runtime', 'runtime'), O('runtime', 'runtime_stripped')]);
+  run('strip', ['--strip-all', O('runtime', 'runtime_stripped')]);
+  run('objcopy', ['--only-keep-debug', O('runtime', 'runtime'), O('runtime', 'runtime.debug')]);
+  run('cp', [O('runtime', 'runtime'), O('runtime', 'runtime_debuglink')]);
+  run('strip', ['--strip-debug', O('runtime', 'runtime_debuglink')]);
+  run('objcopy', [
+    `--add-gnu-debuglink=${O('runtime', 'runtime.debug')}`,
+    O('runtime', 'runtime_debuglink'),
+  ]);
+
+  // Global-dynamic TLS: a real shared library whose functions call
+  // __tls_get_addr@plt, plus a consumer executable.  A temporary libtls.so
+  // development symlink exists only while linking runtime_tls.
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-ftls-model=global-dynamic',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libtls.so.1',
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('runtime', 'libtls.c'),
+    '-o',
+    O('runtime', 'libtls.so.1'),
+  ]);
+  const tlsDevLink = path.join(OUT_ROOT, 'runtime', 'libtls.so');
+  symlinkSync('libtls.so.1', tlsDevLink);
+  noteCommand('ln -sf libtls.so.1 public/samples/runtime/libtls.so');
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-ftls-model=global-dynamic',
+    REPRO_FLAG,
+    '-Wl,--build-id=sha1',
+    '-Wl,-z,relro,-z,now',
+    '-Wl,-rpath,$ORIGIN',
+    S('runtime', 'runtime_tls.c'),
+    '-Lpublic/samples/runtime',
+    '-ltls',
+    '-o',
+    O('runtime', 'runtime_tls'),
+  ]);
+  if (!existsSync(tlsDevLink)) throw new Error('temporary libtls.so symlink missing');
+  unlinkSync(tlsDevLink);
+  noteCommand('rm public/samples/runtime/libtls.so');
+
   const artifacts = [
     elfArtifact('runtime/runtime', {
       kind: 'elf-executable',
       description: '含 constructor / destructor / atexit / __thread 变量的 PIE 可执行文件（TLS 模型 initial-exec）',
       disassemble: true,
-      run: {
-        expectStdout:
-          '[ctor] before main\n' +
-          '[main] tls_counter=0x1234 tls_zero=0\n' +
-          '[main] updated tls_counter=0x1235 tls_zero=7\n' +
-          '[atexit] handler\n' +
-          '[dtor] after main\n',
-      },
+      run: { expectStdout: runtimeStdout },
+    }),
+    elfArtifact('runtime/runtime_order', {
+      kind: 'elf-executable',
+      description:
+        '多构造函数/析构函数：constructor(101/102/default)、destructor(101/102/default) 与两个 atexit 处理器；.init_array/.fini_array 顺序与真实运行输出一致',
+      disassemble: true,
+      run: { expectStdout: orderStdout },
+    }),
+    elfArtifact('runtime/libtls.so.1', {
+      kind: 'elf-shared',
+      description:
+        'global-dynamic TLS 共享库（SONAME=libtls.so.1）：tls_read/tls_bump 通过 __tls_get_addr@plt 与 R_X86_64_DTPMOD64/DTPOFF64 访问 __thread 变量',
+      disassemble: true,
+    }),
+    elfArtifact('runtime/runtime_tls', {
+      kind: 'elf-executable',
+      description:
+        'global-dynamic TLS 消费者：DT_NEEDED=libtls.so.1、RUNPATH=$ORIGIN；直接读取 extern __thread 变量（R_X86_64_TPOFF64 GOT 槽）并调用 libtls 的 tls_read/tls_bump',
+      disassemble: true,
+      run: { expectStdout: tlsStdout },
+    }),
+    elfArtifact('runtime/runtime_stripped', {
+      kind: 'elf-executable',
+      description:
+        'strip --strip-all 后的 runtime：.symtab 与全部 .debug_* 被移除，.dynsym 保留，运行输出不变',
+      run: { expectStdout: runtimeStdout },
+    }),
+    elfArtifact('runtime/runtime_debuglink', {
+      kind: 'elf-executable',
+      description:
+        'strip --strip-debug + objcopy --add-gnu-debuglink=runtime.debug：.debug_* 外置到 runtime.debug，保留 .symtab 与 .gnu_debuglink（文件名 + 4 字节 CRC32），运行输出不变',
+      run: { expectStdout: runtimeStdout },
+    }),
+    elfArtifact('runtime/runtime.debug', {
+      kind: 'elf-debug',
+      description:
+        'objcopy --only-keep-debug 生成的独立调试信息 ELF：.debug_* 与 .symtab 保留，装入节变为 NOBITS；由 runtime_debuglink 的 .gnu_debuglink 按文件名 + CRC32 定位',
     }),
   ];
 
@@ -1174,8 +1314,11 @@ function buildRuntime() {
     sources,
     artifacts,
     notes: [
-      '构造函数、析构函数与 atexit 的执行顺序由本次真实运行记录在 run.stdout 中。',
-      'tls_counter 有非零初值，位于 .tdata；tls_zero 初值为 0，位于 .tbss；两者由 PT_TLS 描述。',
+      'runtime 的构造函数、析构函数与 atexit 执行顺序由真实运行记录在 run.stdout 中；tls_counter 位于 .tdata（初值 0x1234），tls_zero 位于 .tbss，两者由 PT_TLS（filesz 4 / memsz 8）描述。',
+      'runtime_order 的真实运行顺序：.init_array 正序（ctor 101 → 102 → default，frame_dummy 在中间运行但无输出）→ main → atexit 逆序（2 → 1）→ .fini_array 逆序（dtor default → 102 → 101）。',
+      'runtime_tls 与 libtls.so.1 都带 -ftls-model=global-dynamic：libtls.so.1 的函数真实调用 __tls_get_addr@plt，GOT 槽由 R_X86_64_DTPMOD64/DTPOFF64 重定位；runtime 的 main 则用固定 %fs 偏移直接访问 initial-exec TLS。',
+      'runtime_debuglink 的 .gnu_debuglink 由 objcopy 写入 basename（runtime.debug）+ 补齐到 4 字节的 0 + 小端 CRC32；CRC 对应 runtime.debug 文件内容。',
+      'runtime.debug 由 objcopy --only-keep-debug 生成：readelf -lW / -sW 会在 stderr 提示无法找到 program interpreter 名称（.interp 已变为 NOBITS），stdout 与退出码仍正常；manifest 只采集 stdout。',
     ],
   };
 }
@@ -1184,7 +1327,7 @@ const SAMPLE_BUILDERS = [
   {
     id: 'hello',
     title: 'Hello, ELF!',
-    chapters: ['00', '01', '02', '06'],
+    chapters: ['00', '01', '02', '06', '09'],
     summary: '最小 C 程序：PIE / no-PIE 可执行文件与 ET_REL 目标文件，用于观察 ELF 头、节、符号与装载入口。',
     build: buildHello,
   },
@@ -1205,22 +1348,22 @@ const SAMPLE_BUILDERS = [
   {
     id: 'tiny',
     title: 'tiny 与链接控制脚本',
-    chapters: ['05', '06'],
+    chapters: ['05', '06', '09'],
     summary: '极小的无 libc 静态 ELF：默认脚本、link_flat.ld（MEMORY/SECTIONS/PHDRS）、LMA/VMA 分离的 link_lma.ld、RWX 合并的 link_merge.ld 与区域溢出的 link_overflow.ld。',
     build: buildTiny,
   },
   {
     id: 'greet',
     title: 'greet 与 SONAME 链',
-    chapters: ['02', '06', '07'],
-    summary: '带 SONAME 与符号版本的共享库，以及 PIE/no-PIE/lazy/NOW/no-RELRO 四个真实消费者变体。',
+    chapters: ['02', '06', '07', '09'],
+    summary: '带 SONAME 与符号版本的共享库，以及 PIE/no-PIE/lazy/NOW/no-RELRO/硬化等真实消费者变体；第 7 章动态链接实验与第 9 章加固证据链的主要来源。',
     build: buildGreet,
   },
   {
     id: 'runtime',
     title: '运行时接力',
-    chapters: ['08'],
-    summary: '构造函数、析构函数、atexit 与 initial-exec 线程局部存储（.tdata/.tbss）的真实运行样本。',
+    chapters: ['08', '09'],
+    summary: '构造函数/析构函数/atexit 顺序、initial-exec 与 global-dynamic TLS（.tdata/.tbss、PT_TLS），以及 strip / .gnu_debuglink 独立调试信息真实变体。',
     build: buildRuntime,
   },
 ];

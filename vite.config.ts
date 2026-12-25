@@ -17,5 +17,9 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Chapter integration tests parse real ELF bytes and render large DOM trees;
+    // a generous timeout keeps parallel CI runs stable.
+    testTimeout: 15000,
+    hookTimeout: 15000,
   },
 });

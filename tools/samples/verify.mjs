@@ -36,7 +36,7 @@ const READELF_ARGS = {
   notes: ['-nW'],
   versionInfo: ['-VW'],
 };
-const ELF_KINDS = new Set(['elf-executable', 'elf-shared', 'elf-object', 'elf-baremetal']);
+const ELF_KINDS = new Set(['elf-executable', 'elf-shared', 'elf-object', 'elf-baremetal', 'elf-debug']);
 
 const failures = [];
 let checks = 0;

@@ -144,7 +144,7 @@ const elfArtifacts = manifest.samples.flatMap((sample) =>
 );
 
 describe('golden ELF facts against readelf (real samples)', () => {
-  it('ships the six expected sample families and 39 real ELF artifacts', () => {
+  it('ships the six expected sample families and 46 real ELF artifacts', () => {
     expect(manifest.schemaVersion).toBe(1);
     expect(manifest.samples.map((sample) => sample.id)).toEqual([
       'hello',
@@ -154,7 +154,7 @@ describe('golden ELF facts against readelf (real samples)', () => {
       'greet',
       'runtime',
     ]);
-    expect(elfArtifacts).toHaveLength(39);
+    expect(elfArtifacts).toHaveLength(46);
     expect(elfArtifacts.map((artifact) => artifact.path)).toEqual(
       expect.arrayContaining([
         'hello/hello_pie',
@@ -173,10 +173,17 @@ describe('golden ELF facts against readelf (real samples)', () => {
         'greet/greet_nosoname',
         'greet/greet_dlopen',
         'greet/ifunc_demo',
+        'greet/greet_hardened',
         'greet/alt_good/libgreet.so.1',
         'greet/alt_badver/libgreet.so.1',
         'greet/alt_unversioned/libgreet.so.1',
         'runtime/runtime',
+        'runtime/runtime_order',
+        'runtime/runtime_tls',
+        'runtime/libtls.so.1',
+        'runtime/runtime_stripped',
+        'runtime/runtime_debuglink',
+        'runtime/runtime.debug',
       ]),
     );
   });

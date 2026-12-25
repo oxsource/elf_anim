@@ -113,6 +113,19 @@ const JOURNEY_STAGES = [
     link: '/ch/08',
     tone: 'text-bss',
     border: 'border-bss/30',
+    ready: true,
+  },
+  {
+    id: 'security',
+    step: '09',
+    title: '安全、调试与 ELF 家族',
+    sub: '加固证据链 · strip · 家族图鉴',
+    detail: '从字段、字节与符号读出加固；让调试信息外置，保留 .dynsym。',
+    chapter: '09',
+    link: '/ch/09',
+    tone: 'text-data',
+    border: 'border-data/30',
+    ready: true,
   },
 ] as const;
 
@@ -164,8 +177,8 @@ const LENS_ROWS = [
     reads: 'TLS、栈、调试节、符号表、RELRO / NX / PIE 字段证据',
     question: 'main 前后发生什么？二进制有哪些加固？',
     link: '/ch/09',
-    linkLabel: '第 8–10 章 M5–M6',
-    ready: false,
+    linkLabel: '第 8–9 章 · 可交互（运行时、TLS 与加固）',
+    ready: true,
   },
 ] as const;
 
@@ -184,12 +197,12 @@ export function ProloguePage() {
         <div className="grid-mask pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="eyebrow">One journey · eight stations</p>
+            <p className="eyebrow">One journey · nine stations</p>
             <h2 id="journey-title" className="mt-2 text-xl font-semibold text-paper">
               一行 C 代码的一生：从源码到退出
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M4：序章与第 1–7 章）；其余站点会先打开章节预告，按路线图逐步上线。
+              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M5：序章与第 1–9 章）；第 10 章综合实验室会先打开章节预告，按路线图在 M6 上线。
             </p>
           </div>
           <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
@@ -355,7 +368,7 @@ export function ProloguePage() {
               课程地图与本地进度
             </h2>
             <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M4 已可交互的序章与第 1–7 章。
+              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M5 已可交互的序章与第 1–9 章。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -392,6 +405,20 @@ export function ProloguePage() {
               className="inline-flex items-center gap-2 rounded-xl border border-dyn/40 bg-dyn/10 px-3.5 py-2 text-[12.5px] font-medium text-dyn transition-colors hover:bg-dyn/15"
             >
               第 7 章动态链接
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/08"
+              className="inline-flex items-center gap-2 rounded-xl border border-bss/40 bg-bss/10 px-3.5 py-2 text-[12.5px] font-medium text-bss transition-colors hover:bg-bss/15"
+            >
+              第 8 章运行时接力
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/09"
+              className="inline-flex items-center gap-2 rounded-xl border border-data/40 bg-data/10 px-3.5 py-2 text-[12.5px] font-medium text-data transition-colors hover:bg-data/15"
+            >
+              第 9 章安全与调试
               <Route className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>

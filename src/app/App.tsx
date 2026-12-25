@@ -34,6 +34,16 @@ const Chapter07Page = lazy(() =>
     default: module.Chapter07Page,
   })),
 );
+const Chapter08Page = lazy(() =>
+  import('../features/chapter08/Chapter08Page').then((module) => ({
+    default: module.Chapter08Page,
+  })),
+);
+const Chapter09Page = lazy(() =>
+  import('../features/chapter09/Chapter09Page').then((module) => ({
+    default: module.Chapter09Page,
+  })),
+);
 
 function LazyChapter({ children }: { children: ReactNode }) {
   return <Suspense fallback={<LoadingPanel message="正在加载章节交互…" />}>{children}</Suspense>;
@@ -84,6 +94,22 @@ export function App() {
           element={
             <LazyChapter>
               <Chapter07Page />
+            </LazyChapter>
+          }
+        />
+        <Route
+          path="ch/08"
+          element={
+            <LazyChapter>
+              <Chapter08Page />
+            </LazyChapter>
+          }
+        />
+        <Route
+          path="ch/09"
+          element={
+            <LazyChapter>
+              <Chapter09Page />
             </LazyChapter>
           }
         />
