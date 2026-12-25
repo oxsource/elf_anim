@@ -67,6 +67,8 @@ elf_anim/
 │  └─ downloads/              # 示例包 ZIP 与 specs/ 规范 PDF
 ├─ tools/samples/             # 固定容器内的样本构建、校验与打包脚本
 ├─ docs/PLAN.md               # 更完整的章节设计、模型说明与实测记录
+├─ docs/CONSTITUTION.md       # 工程宪法：主旨、章节规范、真实性与质量门禁
+├─ AGENTS.md                  # 后续维护者与编码代理的入口约定
 └─ .github/workflows/ci.yml   # 前端检查与样本可复现性校验
 ```
 
@@ -122,6 +124,7 @@ npm run samples:package    # 从 public/samples 重新生成确定性下载包 Z
 
 ## 延伸阅读
 
+- [`docs/CONSTITUTION.md`](docs/CONSTITUTION.md)：工程宪法——项目主旨、章节“总—分—总”规范、真实性与边界、视觉交互约定与质量门禁
 - [`docs/PLAN.md`](docs/PLAN.md)：各章模型推导、交互设计与实测记录
 - [`tools/samples/README.md`](tools/samples/README.md)：样本构建容器、工具链基线与脚本说明
 - `public/downloads/specs/README.txt`：三份规范 PDF 的来源、版本与哈希

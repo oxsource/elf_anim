@@ -1069,7 +1069,7 @@ function SelectionPanel({
                 </div>
               ) : (
                 <p className="mt-2 text-[11.5px] leading-5 text-muted">
-                  这一行没有对应的 .o 指令（例如宏定义、条件编译指令或空行不会生成代码）。
+                  这一行没有对应的 .text 指令：数据定义会进入 .rodata / .data 等数据节；宏定义、条件编译指令与空行也不会生成机器码。
                 </p>
               )}
             </>

@@ -70,11 +70,13 @@ export function BoundarySection({ data }: { data: PipelineData }) {
           </p>
           <p className="mt-2 text-[12px] leading-6 text-muted">
             编译与汇编停在 <span className="font-mono text-paper/85">.o</span>（<span className="font-mono text-paper/85">ET_REL</span>）：代码、数据、符号与重定位已经在 ELF 节里，但没有程序头、没有最终地址。在{' '}
-            <span className="font-mono text-paper/85">.o</span> 里，<span className="font-mono text-paper/85">global_seed</span> 的 RIP 相对访问与{' '}
+            <span className="font-mono text-paper/85">-O0</span> 的 <span className="font-mono text-paper/85">.o</span> 里，<span className="font-mono text-paper/85">global_seed</span> 的 RIP 相对访问与{' '}
             <span className="font-mono text-paper/85">call compute</span> 仍是占位 0，旁边标注的{' '}
             <span className="font-mono text-paper/85">R_X86_64_PC32</span> /{' '}
             <span className="font-mono text-paper/85">R_X86_64_PLT32</span> 会在第 4 章由真实 <span className="font-mono text-paper/85">calc</span> 家族的链接实验逐条演示如何按{' '}
-            <span className="font-mono text-paper/85">S + A − P</span> 回填（并不是把这里的 pipeline.o 重新链接）。
+            <span className="font-mono text-paper/85">S + A − P</span> 回填（并不是把这里的 pipeline.o 重新链接）。<span className="font-mono text-paper/85">-O2</span> 中{' '}
+            <span className="font-mono text-paper/85">call compute</span> 被内联，只剩两条 <span className="font-mono text-paper/85">global_seed</span> 的{' '}
+            <span className="font-mono text-paper/85">PC32</span>，占位规则相同。
           </p>
           <div className="mt-3 rounded-xl border border-line/70 bg-ink/60 px-3 py-2.5 font-mono text-[10.5px] leading-5 text-paper/85">
             <p className="text-muted"># 在示例工程根目录 elf-anim-samples/ 下复验</p>

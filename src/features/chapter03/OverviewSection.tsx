@@ -79,7 +79,7 @@ export function OverviewSection({ data }: { data: PipelineData }) {
       tool: 'gcc -c（as）',
       input: '汇编 .s',
       output: 'pipeline_O0.o / pipeline_O2.o',
-      size: `${object.artifact.size} / ${data.objects.O2.artifact.size} B`,
+      size: `O0 ${object.artifact.size} / O2 ${data.objects.O2.artifact.size} B`,
       tone: 'rodata' as Tone,
       note: '把助记符编码成机器码，生成 ELF 的节、符号表与重定位表；.o 是 ET_REL，节地址还是 0，等链接器分配。',
       command: 'gcc -c -O0 -g pipeline.c -o pipeline_O0.o',

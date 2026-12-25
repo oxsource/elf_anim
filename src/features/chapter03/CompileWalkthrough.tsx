@@ -183,7 +183,7 @@ export function CompileWalkthrough({
         <ValueTile
           label="行号怎么保住"
           value="linemarker"
-          hint={`# 1 "pipeline.c" 把后续逻辑行指回源文件；.i 共 ${preprocessedSize} B`}
+          hint={`# 1 "…/pipeline.c" 把后续逻辑行指回源文件；.i 共 ${preprocessedSize} B`}
         />
         <ValueTile
           label="产物与工具"

@@ -307,8 +307,13 @@ describe('Chapter 03 · compile pipeline viewer', () => {
       'R_X86_64_PC32 · global_seed − 0x4',
     );
 
-    // A data-definition line has no machine instruction; the detail panel says so.
+    // A data-definition line has no machine instruction; the detail panel explains where data goes.
     fireEvent.click(el('[data-source-row="15"]'));
-    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('这一行没有对应的 .o 指令');
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent(
+      '这一行没有对应的 .text 指令',
+    );
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent(
+      '数据定义会进入 .rodata / .data 等数据节',
+    );
   });
 });
