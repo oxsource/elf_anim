@@ -113,7 +113,7 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     expect(el('[data-lens-summary="section"]')).not.toHaveTextContent('.dynstr');
   });
 
-  it('supports keyboard tab navigation, the .bss slider and entry focus from chapter 1', async () => {
+  it('supports keyboard tab navigation, the .bss explanation and entry focus from chapter 1', async () => {
     renderAt('/ch/02?artifact=hello%2Fhello_pie&focus=entry');
     await waitForHelloPie();
 
@@ -142,18 +142,92 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     fireEvent.click(screen.getByRole('button', { name: '清除入口追踪' }));
     expect(screen.queryByTestId('entry-focus-banner')).not.toBeInTheDocument();
 
-    // .bss lab: dragging only changes memory, never file size or disk bytes.
+    // .bss is now a read-only explanation: real numbers, history and role; no simulation slider.
+    const bssPanel = screen.getByTestId('bss-lab');
     const fileSizeBefore = screen.getByTestId('bss-file-size').textContent;
     expect(screen.getByTestId('bss-memory-size')).toHaveTextContent('8 B');
-    const slider = el<HTMLInputElement>('#bss-extra-slider');
-    expect(within(screen.getByTestId('bss-lab')).getByText(/模拟往 \.bss 追加/)).toBeInTheDocument();
-    fireEvent.change(slider, { target: { value: '32' } });
-    expect(screen.getByTestId('bss-memory-size')).toHaveTextContent('40 B');
+    expect(within(bssPanel).queryByRole('slider')).not.toBeInTheDocument();
+    expect(within(bssPanel).queryByRole('button', { name: '重置' })).not.toBeInTheDocument();
+    expect(bssPanel).not.toHaveTextContent(/模拟往 \.bss 追加/);
+    expect(bssPanel).not.toHaveTextContent(/教学模拟/);
+    expect(within(bssPanel).getByTestId('bss-history')).toHaveTextContent('Block Started by Symbol');
+    expect(within(bssPanel).getByTestId('bss-history')).toHaveTextContent('IBM 704');
+    expect(within(bssPanel).getByTestId('bss-history')).toHaveTextContent('SHT_NOBITS');
+    expect(within(bssPanel).getByTestId('bss-role')).toHaveTextContent(
+      /未初始化或初值为 0 的全局 \/ 静态变量/,
+    );
+    const bssProgram = within(bssPanel).getByTestId('bss-program');
+    expect(bssProgram).toHaveTextContent('PT_LOAD[5]');
+    expect(bssProgram).toHaveTextContent('p_filesz');
+    expect(bssProgram).toHaveTextContent('p_memsz');
+    expect(bssProgram).toHaveTextContent('+8 B');
+    expect(bssProgram).toHaveTextContent('0x4010');
+    expect(within(bssPanel).getByTestId('bss-verify')).toHaveTextContent('readelf -S');
+    expect(within(bssPanel).getByTestId('bss-verify')).toHaveTextContent('readelf -l');
     expect(screen.getByTestId('bss-file-size').textContent).toBe(fileSizeBefore);
-    expect(screen.getByTestId('bss-lab')).toHaveTextContent(/真实 8 B \+ 模拟 32 B/);
-    expect(screen.getByTestId('bss-lab')).toHaveTextContent(/p_memsz.*0x0000040|p_memsz/);
-    fireEvent.click(screen.getByRole('button', { name: '重置' }));
-    expect(screen.getByTestId('bss-memory-size')).toHaveTextContent('8 B');
+  });
+
+  it('zooms and pans the file map with W/S and A/D keys and keeps PT_LOAD labels inside full-background cards', async () => {
+    renderAt('/ch/02');
+    await waitForHelloPie();
+
+    const map = screen.getByTestId('file-map');
+    const viewport = screen.getByTestId('file-map-scroll');
+    const zoomLabel = screen.getByTestId('file-map-zoom');
+    expect(zoomLabel).toHaveTextContent('缩放 1×');
+    // The old fixed multiplier buttons are gone; zoom is continuous.
+    expect(within(map).queryByRole('button', { name: '2×' })).not.toBeInTheDocument();
+    expect(within(map).queryByRole('button', { name: '4×' })).not.toBeInTheDocument();
+    expect(viewport).toHaveAttribute('tabindex', '0');
+
+    // Aligned overlay lanes contain only bars; all text lives in full-background legend cards.
+    const overlay = screen.getByTestId('segment-overlay');
+    expect(overlay.querySelectorAll('[data-load-segment]')).toHaveLength(4);
+    expect(overlay).not.toHaveTextContent('PT_LOAD[2]');
+    const legend = screen.getByTestId('pt-load-legend');
+    const cards = Array.from(legend.querySelectorAll<HTMLButtonElement>('[data-load-legend]'));
+    expect(cards).toHaveLength(4);
+    expect(cards[0]).toHaveTextContent('PT_LOAD[2] · R');
+    expect(cards[0]).toHaveTextContent('offset 0x0 · filesz 1576 B · memsz 1576 B');
+    expect(cards[3]).toHaveTextContent('PT_LOAD[5] · RW');
+    expect(cards[3]).toHaveTextContent('offset 0x2db8 · filesz 600 B · memsz 608 B');
+    expect(cards[3]).toHaveTextContent('+8 B 仅内存（memsz − filesz，装载时清零）');
+
+    // Clicking either a legend card or its aligned lane selects the same segment in the lens.
+    fireEvent.click(cards[3]);
+    expect(el('[data-lens-summary="segment"]')).toHaveTextContent('PT_LOAD[5]');
+    expect(cards[3]).toHaveAttribute('data-selected', 'true');
+    expect(el('[data-load-segment="5"]')).toHaveAttribute('data-selected', 'true');
+
+    // jsdom has no layout; give the viewport a scrollable geometry to verify anchor + panning.
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 500 });
+    Object.defineProperty(viewport, 'scrollWidth', { configurable: true, value: 2000 });
+    viewport.scrollLeft = 400;
+
+    // W / S zoom in / out continuously (×1.5 each press) and keep the viewport centre anchored.
+    fireEvent.keyDown(viewport, { key: 'w' });
+    expect(zoomLabel).toHaveTextContent('缩放 1.5×');
+    expect(el('[data-zoom]')).toHaveAttribute('data-zoom', '1.5');
+    expect(viewport.scrollLeft).toBe(400);
+    fireEvent.keyDown(viewport, { key: 'w' });
+    expect(zoomLabel).toHaveTextContent('缩放 2.25×');
+    fireEvent.keyDown(viewport, { key: 's' });
+    expect(zoomLabel).toHaveTextContent('缩放 1.5×');
+
+    // A / D move the viewport horizontally by 20% of its width (minimum 120px).
+    viewport.scrollLeft = 400;
+    fireEvent.keyDown(viewport, { key: 'd' });
+    expect(viewport.scrollLeft).toBe(520);
+    fireEvent.keyDown(viewport, { key: 'a' });
+    expect(viewport.scrollLeft).toBe(400);
+
+    // Zoom buttons mirror the same continuous zoom; reset returns to 1× and scrolls back to the start.
+    fireEvent.click(within(map).getByRole('button', { name: /放大文件地图/ }));
+    expect(zoomLabel).toHaveTextContent('缩放 2.25×');
+    fireEvent.click(within(map).getByRole('button', { name: /复位/ }));
+    expect(zoomLabel).toHaveTextContent('缩放 1×');
+    expect(viewport.scrollLeft).toBe(0);
+    expect(within(map).getByRole('button', { name: /缩小文件地图/ })).toBeDisabled();
   });
 
   it('opens calc/main.o: ET_REL symbols, st_name byte highlight and relocation trace', async () => {

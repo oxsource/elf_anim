@@ -416,9 +416,9 @@ function Chapter02Lab({
 
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-bss-title">
         <SectionHeading
-          eyebrow="06 · .bss lab"
-          title="文件大小 vs 内存大小：.bss 只长在内存里"
-          description="拖动滑杆模拟往 .bss 追加字节：真实 ELF 文件一个字节都不会变，变化的只有装载后需要清零的内存大小。"
+          eyebrow="06 · .bss"
+          title="文件里不存内容的数据段：.bss 的来历与作用"
+          description=".bss 占内存地址，却不在文件里存一个字节。下面用当前样本的真实数字说明它的名字从哪里来、为什么这样设计，以及装载器如何为它预留并清零内存。"
           right={<Database className="h-4 w-4 text-bss" aria-hidden="true" />}
         />
         <div className="mt-4" id="ch02-bss-title">
@@ -457,7 +457,7 @@ function Chapter02Lab({
             数据与边界
           </span>
           <span className="max-w-4xl">
-            本页的链接 / 装载走查每一步都由当前样本的 ELF 头、节头表与程序头表实时计算；文件地图、视角透镜、符号与重定位都来自真实 ELF 字节，关联由真实地址与偏移推导，不硬编码映射。BSS 滑杆是明确标注的教学模拟，不修改样本。重定位“打补丁”的计算过程在第 4 章，装载时间线与运行时基址在第 6 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
+            本页的链接 / 装载走查每一步都由当前样本的 ELF 头、节头表与程序头表实时计算；文件地图、视角透镜、符号与重定位都来自真实 ELF 字节，关联由真实地址与偏移推导，不硬编码映射。.bss 一节只读取真实节与程序头数据，不修改样本。重定位“打补丁”的计算过程在第 4 章，装载时间线与运行时基址在第 6 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
           </span>
         </div>
       </section>

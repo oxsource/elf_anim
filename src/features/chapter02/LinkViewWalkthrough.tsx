@@ -239,7 +239,7 @@ export function LinkViewWalkthrough({
     if (walk.isEtRel) {
       bottomText = `ET_REL 的 sh_addr = 0：地址要等链接器把多个输入节合并后统一分配。现在能确定的是文件范围 [sh_offset, sh_offset + sh_size) = ${hexPad(walk.fileStart)} – ${hexPad(walk.fileEnd)}。`;
     } else if (walk.isNobits) {
-      bottomText = `SHT_NOBITS：sh_offset 只是占位，文件里没有这 ${target.size} 字节；装载器按所在的 PT_LOAD 在内存里补零（见 03 装载视角与 06 .bss lab）。`;
+      bottomText = `SHT_NOBITS：sh_offset 只是占位，文件里没有这 ${target.size} 字节；装载器按所在的 PT_LOAD 在内存里补零（见 03 装载视角与 06 .bss）。`;
     } else if (walk.contrastData) {
       bottomText = `sh_addr 不一定等于 sh_offset：${target.name} 的 sh_addr = ${hexPad(target.addr)}、sh_offset = ${hexPad(target.offset)}；同文件的 .data 则是 sh_addr ${hexPad(walk.contrastData.addr)}、sh_offset ${hexPad(walk.contrastData.offset)}——地址由段布局与链接脚本决定。`;
     } else if (walk.addressEqualsOffset) {
