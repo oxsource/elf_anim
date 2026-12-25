@@ -52,6 +52,17 @@ describe('Prologue · one map, multiple lenses', () => {
     expect(journeySection).toHaveTextContent('src/pipeline/pipeline.c');
     expect(journeySection).toHaveTextContent('src/hello/hello.c');
 
+    // Lens matrix: the reader badge and entry link are fixed-size blocks in
+    // fixed-width columns so all five rows stay visually aligned.
+    const lensTable = screen.getByTestId('lens-matrix');
+    expect(lensTable).toHaveClass('table-fixed');
+    const lensRows = lensTable.querySelectorAll('tbody tr');
+    expect(lensRows).toHaveLength(5);
+    for (const row of lensRows) {
+      expect(row.querySelector('td:first-child > span')).toHaveClass('h-9', 'w-full');
+      expect(row.querySelector('td:last-child > a')).toHaveClass('h-10', 'w-full');
+    }
+
     // The journey is a 4-phase roadmap with all ten stations as links.
     const roadmap = screen.getByTestId('journey-roadmap');
     expect(roadmap).toBeInTheDocument();

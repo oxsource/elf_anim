@@ -385,7 +385,16 @@ export function ProloguePage() {
           </span>
         </div>
         <div className="mt-4 overflow-x-auto rounded-xl border border-line/70">
-          <table className="w-full min-w-[760px] border-collapse text-left text-[12.5px]">
+          <table
+            className="w-full min-w-[900px] table-fixed border-collapse text-left text-[12.5px]"
+            data-testid="lens-matrix"
+          >
+            <colgroup>
+              <col className="w-[176px]" />
+              <col />
+              <col />
+              <col className="w-[272px]" />
+            </colgroup>
             <thead className="bg-surface-2/70 font-mono text-[10px] uppercase tracking-wider text-muted">
               <tr>
                 <th className="px-3.5 py-2.5 font-medium">读者</th>
@@ -396,21 +405,28 @@ export function ProloguePage() {
             </thead>
             <tbody>
               {LENS_ROWS.map((row) => (
-                <tr key={row.role} className="border-t border-line/50 align-top">
-                  <td className="px-3.5 py-3">
-                    <span className={clsx('inline-flex rounded-md border px-2 py-1 font-mono text-[11px]', row.chip)}>
+                <tr key={row.role} className="border-t border-line/50">
+                  <td className="px-3.5 py-3 align-middle">
+                    <span
+                      className={clsx(
+                        'flex h-9 w-full items-center justify-center whitespace-nowrap rounded-lg border px-2 font-mono text-[11px]',
+                        row.chip,
+                      )}
+                    >
                       {row.role}
                     </span>
                   </td>
-                  <td className="px-3.5 py-3 font-mono text-[11px] leading-5 text-paper/90">{row.reads}</td>
-                  <td className="px-3.5 py-3 leading-6 text-muted">{row.question}</td>
-                  <td className="px-3.5 py-3">
+                  <td className="px-3.5 py-3 align-top font-mono text-[11px] leading-5 text-paper/90">
+                    {row.reads}
+                  </td>
+                  <td className="px-3.5 py-3 align-top leading-6 text-muted">{row.question}</td>
+                  <td className="px-3.5 py-3 align-middle">
                     <Link
                       to={row.link}
-                      className="inline-flex items-center gap-1 rounded-lg border border-code/35 bg-code/10 px-2.5 py-1.5 text-[11px] font-medium text-code transition-colors hover:bg-code/15"
+                      className="flex h-10 w-full items-center justify-between gap-2 whitespace-nowrap rounded-lg border border-code/35 bg-code/10 px-3 text-[11px] font-medium text-code transition-colors hover:bg-code/15"
                     >
-                      {row.linkLabel}
-                      <ArrowRight className="h-3 w-3" aria-hidden="true" />
+                      <span>{row.linkLabel}</span>
+                      <ArrowRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     </Link>
                   </td>
                 </tr>
