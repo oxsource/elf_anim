@@ -27,7 +27,7 @@ export function LoadingPanel({ message = '正在读取真实 ELF 字节…' }: {
       <p className="text-sm text-paper" role="status">
         {message}
       </p>
-      <p className="font-mono text-[11px] text-muted">public/samples/manifest.json + 原始字节</p>
+      <p className="font-mono text-[11px] text-muted">示例工程 manifest.json + 原始字节</p>
     </div>
   );
 }

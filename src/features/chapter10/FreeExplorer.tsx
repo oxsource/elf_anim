@@ -385,7 +385,7 @@ export function FreeExplorer({
             ))}
           </div>
           <p className="mt-2.5 font-mono text-[10px] leading-5 text-muted">
-            内置样本来自 public/samples（真实构建产物）；上传分析完全在本地完成。
+            内置样本来自示例工程（真实构建产物）；上传分析完全在本地完成。
           </p>
         </div>
       </div>

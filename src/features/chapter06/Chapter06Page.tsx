@@ -19,6 +19,7 @@ import {
   RealBadge,
   SectionHeading,
 } from '../../components/Feedback';
+import { toSamplePackagePath } from '../../data/samples';
 import { hexPad } from '../../lib/format';
 import { SECTION_CATEGORY_STYLES } from '../chapter02/viewModel';
 import { MemoryTheater } from './MemoryTheater';
@@ -206,7 +207,7 @@ function LoaderLab({ data }: { data: LoaderData }) {
         </div>
         <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
           本页直接读取 {data.specs.length} 个真实 ELF：程序头、权限、e_entry、节与入口指令字节都来自{' '}
-          <span className="font-mono text-paper/85">public/samples</span> 与 readelf / objdump golden
+          <span className="font-mono text-paper/85">示例工程根目录</span> 与 readelf / objdump golden
           facts。页面里的 load_bias、栈布局、auxv 地址、页表项、物理帧与 TLB 是纯函数
           <span className="text-data"> 教学模拟</span>——不在浏览器里运行 ELF、不执行机器码，也不是内核源码回放；真实内核的随机化范围、映射细节与页表管理都要复杂得多。
         </p>
@@ -315,7 +316,7 @@ function LoaderLab({ data }: { data: LoaderData }) {
           <div className="space-y-2.5 border-t border-line/60 p-3.5">
             {current.command && (
               <pre className="whitespace-pre-wrap break-all rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-5 text-muted">
-                $ {current.command}
+                $ {toSamplePackagePath(current.command)}
               </pre>
             )}
             <div className="grid gap-2.5 lg:grid-cols-2">

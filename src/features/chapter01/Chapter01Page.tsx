@@ -375,7 +375,7 @@ function HeaderLab({
           <div className="min-w-0">
             <div className="mb-2 flex items-center gap-2 font-mono text-[10px] text-muted">
               <FileSearch className="h-3.5 w-3.5 text-code" aria-hidden="true" />
-              $ readelf -hW public/samples/{path}
+              $ readelf -hW {path}
             </div>
             <pre className="max-h-[500px] overflow-auto rounded-xl border border-line/80 bg-ink/70 p-3.5 font-mono text-[11px] leading-5 text-paper/90">
               {artifact.readelf?.header.trimEnd()}

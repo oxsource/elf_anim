@@ -154,11 +154,11 @@ describe('chapter 10 challenge model', () => {
     const ids = CHEAT_GROUPS.map((group) => group.id);
     expect(ids).toEqual(['readelf', 'objdump', 'nm', 'ldd', 'strace', 'strip-objcopy']);
     const commands = CHEAT_GROUPS.flatMap((group) => group.commands.map((item) => item.command));
-    expect(commands).toContain('readelf -lW public/samples/hello/hello_pie');
-    expect(commands).toContain('readelf -sW public/samples/hello/hello_pie');
-    expect(commands).toContain('readelf -dW public/samples/greet/greet');
-    expect(commands).toContain('readelf -V public/samples/greet/greet');
-    expect(commands.some((command) => command.startsWith('ldd public/samples/greet/greet_lazy'))).toBe(true);
+    expect(commands).toContain('readelf -lW hello/hello_pie');
+    expect(commands).toContain('readelf -sW hello/hello_pie');
+    expect(commands).toContain('readelf -dW greet/greet');
+    expect(commands).toContain('readelf -V greet/greet');
+    expect(commands.some((command) => command.startsWith('ldd greet/greet_lazy'))).toBe(true);
     expect(commands.some((command) => command.startsWith('ldconfig -p'))).toBe(true);
     expect(commands.some((command) => command.startsWith('strace -f'))).toBe(true);
     expect(commands.some((command) => command.startsWith('objcopy --add-gnu-debuglink'))).toBe(true);

@@ -173,7 +173,7 @@ function ladderRows(
     rows.push({
       id: 'rpath',
       label: 'DT_RPATH',
-      detail: '$ORIGIN → public/samples/greet',
+      detail: '$ORIGIN → greet/',
       state: succeeded ? 'hit' : 'miss',
       note: succeeded
         ? preload
@@ -278,7 +278,7 @@ function referenceLadder(order: 'rpath' | 'runpath', ldPath: string, preload: bo
     rows.push({
       id: 'rpath',
       label: 'DT_RPATH',
-      detail: '$ORIGIN → public/samples/greet',
+      detail: '$ORIGIN → greet/',
       state: 'skip',
       note: '未记录对应真实实验（仅列顺序）',
     });
@@ -294,7 +294,7 @@ function referenceLadder(order: 'rpath' | 'runpath', ldPath: string, preload: bo
     rows.push({
       id: 'runpath',
       label: 'DT_RUNPATH',
-      detail: '$ORIGIN → public/samples/greet',
+      detail: '$ORIGIN → greet/',
       state: 'skip',
       note: '未记录对应真实实验（仅列顺序）',
     });
@@ -441,14 +441,14 @@ export function SearchLab({ data }: { data: DynData }) {
   const detailFor = (candidate: SampleExperiment | undefined) =>
     candidate?.params?.binary === 'greet_badrunpath'
       ? '$ORIGIN/nowhere'
-      : '$ORIGIN → public/samples/greet';
+      : '$ORIGIN → greet/';
   const rpathRows = rpathExperiment
     ? ladderRows(
         rpathExperiment,
         'rpath',
         rpathExperiment.params?.ldLibraryPath ?? '',
         rpathExperiment.params?.preload === '1',
-        '$ORIGIN → public/samples/greet',
+        '$ORIGIN → greet/',
       )
     : referenceLadder('rpath', ldPath, preload);
   const runpathRows = runpathExperiment
@@ -484,7 +484,7 @@ export function SearchLab({ data }: { data: DynData }) {
       <SectionHeading
         eyebrow="Library search lab"
         title="库搜索路径实验：RUNPATH、RPATH、LD_LIBRARY_PATH 与 LD_PRELOAD 谁先说话？"
-        description="下面每一次切换都对应 manifest 里一条真实运行记录（23 个实验）：同一 cwd（public/samples/greet）下切换二进制、LD_LIBRARY_PATH 与 LD_PRELOAD，展示真实退出码、stdout 与 stderr。"
+        description="下面每一次切换都对应 manifest 里一条真实运行记录（23 个实验）：同一 cwd（greet/，示例工程根目录下）下切换二进制、LD_LIBRARY_PATH 与 LD_PRELOAD，展示真实退出码、stdout 与 stderr。"
         right={
           <>
             <RealBadge>真实产物 · 真实 ld.so 运行记录</RealBadge>
@@ -578,7 +578,7 @@ export function SearchLab({ data }: { data: DynData }) {
           </div>
 
           <div className="rounded-xl border border-line/70 bg-ink/45 p-3 text-[11px] leading-5 text-muted">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted">候选库（都在 public/samples/greet 下，文件名都叫 libgreet.so.1）</p>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-muted">候选库（都在 greet/ 下，文件名都叫 libgreet.so.1）</p>
             <ul className="mt-2 space-y-1.5">
               <li>
                 <span className="font-mono text-paper">libgreet.so.1</span>：同目录原版，GREET_1.0，版本 12

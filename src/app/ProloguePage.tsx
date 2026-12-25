@@ -7,7 +7,10 @@ import {
   Circle,
   Compass,
   Database,
+  Download,
   Eye,
+  FileText,
+  FolderTree,
   Route,
 } from 'lucide-react';
 import { ChapterHeader } from './ChapterHeader';
@@ -15,6 +18,11 @@ import { chapters } from './chapters';
 import { chapterIcons } from './chapterIcons';
 import { useVisitedChapters } from './progress';
 import { RealBadge } from '../components/Feedback';
+import {
+  SAMPLE_PACKAGE,
+  SPEC_DOWNLOADS,
+  formatDownloadSize,
+} from '../data/downloads';
 import { isElfArtifact, type SamplesManifest } from '../data/samples';
 import { useSamplesManifest } from '../data/useElf';
 
@@ -23,8 +31,8 @@ const JOURNEY_STAGES = [
     id: 'source',
     step: '01',
     title: 'C 源码',
-    sub: 'hello.c',
-    detail: '一行 puts("hello, elf") 和一个返回值。',
+    sub: 'src/pipeline/pipeline.c',
+    detail: '第 3 章流水线样本：宏、静态 banner 与 compute() 调用；src/hello/hello.c 的完整一生见第 10 章。',
     chapter: '03',
     link: '/ch/03',
     tone: 'text-code',
@@ -34,8 +42,8 @@ const JOURNEY_STAGES = [
     id: 'compile',
     step: '02',
     title: '预处理 · 编译 · 汇编',
-    sub: '.i → .s → .o',
-    detail: '宏消失、字符串进 .rodata、call 留下重定位占位。',
+    sub: 'pipeline.i → .s → .o',
+    detail: '同一份 src/pipeline/ 样本：宏展开、banner 进入 .rodata、compute 调用留下重定位占位。',
     chapter: '03',
     link: '/ch/03',
     tone: 'text-code',
@@ -45,8 +53,8 @@ const JOURNEY_STAGES = [
     id: 'object',
     step: '03',
     title: '可重定位目标文件',
-    sub: 'hello.o · ET_REL',
-    detail: '有节、符号表与 .rela.*，但还没有程序头与最终地址。',
+    sub: 'hello/hello.o · ET_REL',
+    detail: 'hello 家族的 hello.o：有节、符号表与 .rela.*，但还没有程序头与最终地址。',
     chapter: '02',
     link: '/ch/02?artifact=hello%2Fhello.o',
     tone: 'text-rodata',
@@ -56,8 +64,8 @@ const JOURNEY_STAGES = [
     id: 'layout',
     step: '04',
     title: '链接脚本决定布局',
-    sub: 'SECTIONS / MEMORY / PHDRS',
-    detail: '输出节放在哪个虚拟地址？VMA 与 LMA 为什么分开？',
+    sub: 'src/tiny/link_flat.ld',
+    detail: '第 5 章用 src/tiny/link_*.ld 决定输出节地址；VMA 与 LMA 为什么分开？',
     chapter: '05',
     link: '/ch/05',
     tone: 'text-data',
@@ -67,7 +75,7 @@ const JOURNEY_STAGES = [
     id: 'elf',
     step: '05',
     title: 'ELF 成品',
-    sub: 'hello_pie · ET_DYN',
+    sub: 'hello/hello_pie · ET_DYN',
     detail: '64 字节 ELF 头 + 节 + 段 + 动态表，一个文件多种读法。',
     chapter: '01',
     link: '/ch/01?artifact=hello%2Fhello_pie',
@@ -312,8 +320,11 @@ export function ProloguePage() {
               六组真实示例：每一章都从真实字节出发
             </h2>
             <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
-              所有样本都由固定 Ubuntu 24.04 容器中的真实 GCC / GNU ld / glibc 编译运行，并写入{' '}
-              <span className="font-mono text-paper/80">public/samples/manifest.json</span>。点击任意 ELF 产物可直接在第 2 章文件地图里打开它。
+              所有样本都由固定 Ubuntu 24.04 容器中的真实 GCC / GNU ld / glibc 编译运行，并写入
+              <span className="font-mono text-paper/80"> manifest.json</span>；根目录与下载包{' '}
+              <span className="font-mono text-paper/80">elf-anim-samples/</span> 一致：源码在{' '}
+              <span className="font-mono text-paper/80">src/&lt;family&gt;/</span>，产物在{' '}
+              <span className="font-mono text-paper/80">&lt;family&gt;/</span>。点击任意 ELF 产物可直接在第 2 章文件地图里打开它。
             </p>
           </div>
           {manifestState.status === 'ready' && (
@@ -340,6 +351,8 @@ export function ProloguePage() {
         )}
         {manifestState.status === 'ready' && <SampleFamilies manifest={manifestState.manifest} />}
       </section>
+
+      <DownloadsSection />
 
       <section className="panel mt-5 p-5 sm:p-6" aria-labelledby="progress-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -457,6 +470,138 @@ export function ProloguePage() {
   );
 }
 
+function DownloadsSection() {
+  return (
+    <section
+      className="panel mt-5 p-5 sm:p-6"
+      aria-labelledby="downloads-title"
+      data-testid="downloads-section"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="eyebrow">Sample project & specs</p>
+          <h2 id="downloads-title" className="mt-1.5 text-lg font-semibold text-paper">
+            示例工程目录、下载包与 ELF 规范附件
+          </h2>
+          <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
+            站点与下载包使用同一套固定目录：解压 <span className="font-mono text-paper/85">elf-anim-samples.zip</span> 后根目录为{' '}
+            <span className="font-mono text-paper/85">elf-anim-samples/</span>，与站内{' '}
+            <span className="font-mono text-paper/85">/samples/</span> 同构。源码一律写{' '}
+            <span className="font-mono text-paper/85">src/&lt;family&gt;/…</span>，产物写{' '}
+            <span className="font-mono text-paper/85">&lt;family&gt;/…</span>，<span className="font-mono text-paper/85">manifest.json</span>{' '}
+            中的相对路径可直接从包根目录解析。第 3 章流水线使用独立的{' '}
+            <span className="font-mono text-code">src/pipeline/pipeline.c</span>，第 10 章“Hello 的一生”主源码是{' '}
+            <span className="font-mono text-code">src/hello/hello.c</span>。
+          </p>
+        </div>
+        <span className="mono-chip">
+          <FolderTree className="h-3 w-3" aria-hidden="true" />
+          固定目录 · {SAMPLE_PACKAGE.families} 家族
+        </span>
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="rounded-2xl border border-line/80 bg-ink/50 p-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-code">Sample package</p>
+              <h3 className="mt-1 text-[14px] font-semibold text-paper">下载示例工程包</h3>
+              <p className="mt-1 max-w-xl text-[12px] leading-5 text-muted">
+                {SAMPLE_PACKAGE.sourceCount} 个源文件 / 脚本 + {SAMPLE_PACKAGE.artifactCount} 个真实产物（
+                {SAMPLE_PACKAGE.elfCount} 个 ELF）+ manifest.json + README.md，共 {SAMPLE_PACKAGE.entries} 个文件；解压后目录与站内描述一致。
+              </p>
+            </div>
+            <a
+              href={SAMPLE_PACKAGE.href}
+              download={SAMPLE_PACKAGE.fileName}
+              data-testid="download-samples-package"
+              className="inline-flex items-center gap-2 rounded-xl bg-code px-3.5 py-2 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#6ad4f5]"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              下载示例包（{formatDownloadSize(SAMPLE_PACKAGE.size)}）
+            </a>
+          </div>
+          <pre className="mt-3 overflow-x-auto rounded-xl border border-line/70 bg-ink/70 p-3.5 font-mono text-[10.5px] leading-5 text-paper/85">
+            {SAMPLE_PACKAGE.tree.join('\n')}
+          </pre>
+          <p className="mt-2 break-all font-mono text-[9.5px] leading-4 text-muted">
+            {SAMPLE_PACKAGE.fileName} · {SAMPLE_PACKAGE.size.toLocaleString('en-US')} B · SHA-256 {SAMPLE_PACKAGE.sha256}
+          </p>
+        </div>
+
+        <div className="rounded-2xl border border-line/80 bg-ink/50 p-4">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-data">Source map</p>
+          <h3 className="mt-1 text-[14px] font-semibold text-paper">源文件放在哪</h3>
+          <ul className="mt-2.5 space-y-2">
+            {SAMPLE_PACKAGE.familiesList.map((family) => (
+              <li key={family.id} className="border-b border-line/40 pb-2 last:border-b-0 last:pb-0">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                  <span className="font-mono text-[11px] font-semibold text-code">{family.dir}</span>
+                  <span className="font-mono text-[9.5px] text-muted">
+                    {family.chapters} · {family.sourceCount} 个文件
+                  </span>
+                </div>
+                <p className="mt-0.5 break-words font-mono text-[9.5px] leading-4 text-muted">{family.focus}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-2xl border border-line/80 bg-ink/45 p-4" data-testid="spec-downloads">
+        <div className="flex flex-wrap items-center gap-2">
+          <BookOpen className="h-4 w-4 text-data" aria-hidden="true" />
+          <h3 className="text-[13.5px] font-semibold text-paper">ELF 规范文档附件</h3>
+          <span className="ml-auto font-mono text-[10px] text-muted">官方 PDF / 官方构建快照 · 离线参考</span>
+        </div>
+        <div className="mt-3 grid gap-2.5 lg:grid-cols-3">
+          {SPEC_DOWNLOADS.map((spec) => (
+            <div
+              key={spec.id}
+              className="flex h-full flex-col rounded-xl border border-line/75 bg-surface/45 p-3.5"
+              data-testid={`spec-card-${spec.id}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono text-[9.5px] uppercase tracking-wider text-data">
+                    {spec.org} · {spec.version}
+                  </p>
+                  <h4 className="mt-1 text-[12.5px] font-semibold leading-5 text-paper">{spec.title}</h4>
+                </div>
+                <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted" aria-hidden="true" />
+              </div>
+              <p className="mt-1.5 text-[11.5px] leading-5 text-muted">{spec.detail}</p>
+              <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                <a
+                  href={spec.href}
+                  download={spec.fileName}
+                  data-testid={`download-spec-${spec.id}`}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-code/35 bg-code/10 px-2.5 py-1.5 text-[11.5px] font-medium text-code transition-colors hover:bg-code/15"
+                >
+                  <Download className="h-3 w-3" aria-hidden="true" />
+                  下载 PDF（{formatDownloadSize(spec.size)}）
+                </a>
+                <a
+                  href={spec.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="text-[11px] text-muted underline decoration-line-strong underline-offset-2 transition-colors hover:text-paper"
+                >
+                  {spec.sourceLabel} ↗
+                </a>
+              </div>
+              <p className="mt-2 break-all font-mono text-[9px] leading-4 text-muted/80">SHA-256 {spec.sha256}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-muted">
+          PDF 为官方发布文件或官方仓库 master 构建快照，仅作离线参考；若与官方在线版本有出入，以官方原文为准。示例包里的 ELF 是真实构建产物，请只在可信环境执行。
+        </p>
+      </div>
+    </section>
+  );
+}
+
 function SampleFamilies({ manifest }: { manifest: SamplesManifest }) {
   return (
     <div className="mt-4">
@@ -476,6 +621,9 @@ function SampleFamilies({ manifest }: { manifest: SamplesManifest }) {
                 </span>
               </div>
               <p className="mt-2 text-[12px] leading-5 text-muted">{sample.summary}</p>
+              <p className="mt-1.5 font-mono text-[9.5px] text-muted">
+                源码目录 <span className="text-code">src/{sample.id}/</span> · {sample.sources.length} 个文件
+              </p>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {elfArtifacts.slice(0, 4).map((artifact) => (
                   <Link

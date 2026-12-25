@@ -339,7 +339,7 @@ export function TlsLab({ data }: { data: RuntimeData }) {
               </div>
             </div>
             <div className="mt-2 rounded-lg border border-rodata/25 bg-rodata/5 p-2.5" data-testid="tls-gd-run">
-              <p className="font-mono text-[10px] text-muted">真实运行输出（public/samples/runtime/runtime_tls）</p>
+              <p className="font-mono text-[10px] text-muted">真实运行输出（runtime/runtime_tls）</p>
               <pre className="mt-1.5 whitespace-pre-wrap break-words font-mono text-[10.5px] leading-5 text-paper/85">
                 {gd.runStdout.join('\n')}
               </pre>

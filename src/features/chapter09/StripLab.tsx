@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import clsx from 'clsx';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
+import { toSamplePackagePath } from '../../data/samples';
 import type { SecArtifactKey, SecData } from './useSecData';
 
 const VARIANT_LABELS: Record<string, string> = {
@@ -241,7 +242,7 @@ export function StripLab({ data }: { data: SecData }) {
           <div className="rounded-2xl border border-line/80 bg-ink/45 p-4" data-testid="strip-commands">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted">真实构建命令（manifest · runtime.build.commands）</p>
             <pre className="mt-2 overflow-x-auto whitespace-pre-wrap break-words font-mono text-[10.5px] leading-5 text-paper/85">
-              {data.stripCommands.map((command) => `$ ${command}`).join('\n')}
+              {data.stripCommands.map((command) => `$ ${toSamplePackagePath(command)}`).join('\n')}
             </pre>
             <p className="mt-2 text-[11.5px] leading-5 text-muted">
               这些命令都在固定 Ubuntu 24.04 容器内真实执行；strip 与 objcopy 的输出可确定性重建（连续两次构建文件哈希一致）。注意：strip 删掉的是符号与调试信息，不改变代码与运行行为；.dynsym 不能删，因为 ld.so 仍要用它解析 puts/printf/__libc_start_main 等动态符号。

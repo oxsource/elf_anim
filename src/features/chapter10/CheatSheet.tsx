@@ -13,7 +13,7 @@ export function CheatSheet() {
       <SectionHeading
         eyebrow="Cheat sheet & specs"
         title="命令速查与规范链接"
-        description="把这一路用到的 readelf / objdump / nm / ldd / ldconfig / strace / strip / objcopy 常用选项收在一处；命令里的路径都是本仓库真实样本，可以在固定 Ubuntu 24.04 容器（GNU binutils 2.42、glibc 2.39）里直接复现。"
+        description="把这一路用到的 readelf / objdump / nm / ldd / ldconfig / strace / strip / objcopy 常用选项收在一处；命令路径以示例工程根目录（解压 elf-anim-samples.zip 后的 elf-anim-samples/，与站内 samples/ 同构）为基准，可在固定 Ubuntu 24.04 容器（GNU binutils 2.42、glibc 2.39）里直接复现。"
         right={
           <>
             <span className="rounded-full border border-code/35 bg-code/10 px-2.5 py-1 font-mono text-[10px] text-code">

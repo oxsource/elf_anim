@@ -65,7 +65,7 @@ function DynLab({ data }: { data: DynData }) {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             回看第 6 章：装载与内存剧场
           </Link>
-          <span className="mono-chip">public/samples/greet · {data.sample.artifacts.length} 个产物</span>
+          <span className="mono-chip">greet/ · {data.sample.artifacts.length} 个产物</span>
           <span className="mono-chip">真实实验 {data.experiments.length} 条</span>
         </div>
       </section>

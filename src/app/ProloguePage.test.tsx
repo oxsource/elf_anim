@@ -41,6 +41,29 @@ describe('Prologue · one map, multiple lenses', () => {
       screen.getByRole('heading', { name: /六组真实示例：每一章都从真实字节出发/ }),
     ).toBeInTheDocument();
 
+    // Fixed sample-project directory and downloads: chapter 3 uses pipeline.c,
+    // chapter 10 uses hello.c; both paths are shown explicitly.
+    expect(
+      screen.getByRole('heading', { name: /示例工程目录、下载包与 ELF 规范附件/ }),
+    ).toBeInTheDocument();
+    const journeySection = screen
+      .getByRole('heading', { name: /一行 C 代码的一生/ })
+      .closest('section');
+    expect(journeySection).toHaveTextContent('src/pipeline/pipeline.c');
+    expect(journeySection).toHaveTextContent('src/hello/hello.c');
+    const downloads = screen.getByTestId('downloads-section');
+    expect(downloads).toHaveTextContent('elf-anim-samples/');
+    expect(downloads).toHaveTextContent('src/<family>/');
+    const packageLink = screen.getByTestId('download-samples-package');
+    expect(packageLink).toHaveAttribute('href', './downloads/elf-anim-samples.zip');
+    expect(packageLink).toHaveAttribute('download', 'elf-anim-samples.zip');
+    expect(packageLink).toHaveTextContent('下载示例包');
+    for (const specId of ['gabi41', 'x86-64-psabi', 'elf-1.2']) {
+      const specLink = screen.getByTestId(`download-spec-${specId}`);
+      expect(specLink.getAttribute('href')).toContain('./downloads/specs/');
+      expect(specLink.getAttribute('download')).toMatch(/\.pdf$/);
+    }
+
     // All 11 chapters are reachable; no development-progress badges remain.
     for (const id of ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10']) {
       expect(container.querySelector(`a[href="/ch/${id}"]`)).not.toBeNull();

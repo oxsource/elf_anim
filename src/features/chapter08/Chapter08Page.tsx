@@ -64,7 +64,7 @@ function RuntimeLab({ data }: { data: RuntimeData }) {
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             回看第 7 章：动态链接与 SONAME 链
           </Link>
-          <span className="mono-chip">public/samples/runtime · {data.sample.artifacts.length} 个产物</span>
+          <span className="mono-chip">runtime/ · {data.sample.artifacts.length} 个产物</span>
           <span className="mono-chip">真实输出 {data.timelines.runtime.lines.length} 行 · {data.timelines.runtime_order.lines.length} 行</span>
         </div>
       </section>

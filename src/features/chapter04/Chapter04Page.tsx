@@ -19,6 +19,7 @@ import {
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { DemoBadge, ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
 import type { ElfSymbol, ParsedElf } from '../../core/elf';
+import { toSamplePackagePath } from '../../data/samples';
 import { hexPad, hexRaw } from '../../lib/format';
 import {
   bindLabel,
@@ -125,7 +126,7 @@ function StaticLinkLab({ data }: { data: CalcLinkData }) {
         <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
           下面所有符号绑定、重定位条目、.o 字节、最终 <span className="font-mono text-paper/85">calc</span> 的节与字节、
           <span className="font-mono text-paper/85">calc.map</span>、真实 ld 报错与程序退出码都直接来自
-          <span className="font-mono text-paper/85"> public/samples/calc/</span>。归档抽取、强/弱符号决议、教学布局与重定位打补丁由页内确定性算法计算，
+          <span className="font-mono text-paper/85">calc/</span>（示例工程根目录下，对应站内 samples/calc/）。归档抽取、强/弱符号决议、教学布局与重定位打补丁由页内确定性算法计算，
           并逐项与真实 map / 可执行文件 / 退出码对照；教学布局使用的地址是模拟值（0x401000 / 0x402000 / 0x403000 起），不是重新运行 GNU ld 得到的布局。
         </p>
       </section>
@@ -287,7 +288,7 @@ function ArchiveSection({
 
         {command && (
           <pre className="whitespace-pre-wrap break-all rounded-xl border border-line/70 bg-ink/60 px-3.5 py-2.5 font-mono text-[10.5px] leading-5 text-muted">
-            $ {command}
+            $ {toSamplePackagePath(command)}
           </pre>
         )}
 
@@ -612,7 +613,7 @@ function SymbolResolutionSection({ data }: { data: CalcLinkData }) {
 
         {command && (
           <pre className="whitespace-pre-wrap break-all rounded-xl border border-line/70 bg-ink/60 px-3.5 py-2.5 font-mono text-[10.5px] leading-5 text-muted">
-            $ {command}
+            $ {toSamplePackagePath(command)}
           </pre>
         )}
 

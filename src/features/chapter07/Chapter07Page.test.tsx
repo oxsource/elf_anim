@@ -388,7 +388,7 @@ describe('Chapter 07 · PLT/GOT switchboard and dynamic linking labs', () => {
     const ldDebug = text('ld-debug-excerpt');
     expect(ldDebug).toContain("normal symbol `greet' [GREET_1.0]");
     expect(ldDebug).toContain("normal symbol `greet_version' [GREET_1.0]");
-    expect(ldDebug).toContain('<repo>/public/samples/greet/libgreet.so.1');
+    expect(ldDebug).toContain('<repo>/greet/libgreet.so.1');
     expect(ldDebug).not.toMatch(/^\s*\d+:/m);
 
     const ifunc = text('ifunc-card');

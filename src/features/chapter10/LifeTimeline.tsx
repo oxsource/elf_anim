@@ -353,11 +353,11 @@ export function LifeTimeline({
       <SectionHeading
         eyebrow="One life · 15 stations"
         title="“Hello 的一生”总时间线：从一行 C 到退出码 0"
-        description="把第 1–9 章串成一条可播放的长流程：hello.c → pipeline 流水线样本 → hello.o → link_flat.ld 布局 → hello_pie → 装载 → ld.so/PLT/GOT → _start → init_array → main → exit → 加固 → strip/调试。每一步同时更新文件、地址空间、调用栈三个面板；随时切换视角透镜，看不同角色怎么读同一步。"
+        description="把第 1–9 章串成一条可播放的长流程：src/hello/hello.c → src/pipeline/pipeline.c 的流水线产物 → hello/hello.o → src/tiny/link_flat.ld 布局 → hello/hello_pie → 装载 → ld.so/PLT/GOT → _start → init_array → main → exit → 加固 → strip/调试。每一步同时更新文件、地址空间、调用栈三个面板；随时切换视角透镜，看不同角色怎么读同一步。"
         right={
           <>
             <span className="rounded-full border border-rodata/35 bg-rodata/10 px-2.5 py-1 font-mono text-[10px] text-rodata">
-              真实产物 · hello.c / hello.o / hello_pie / tiny_flat / pipeline
+              真实产物 · hello/ · pipeline/ · tiny/
             </span>
             <span className="rounded-full border border-data/35 bg-data/10 px-2.5 py-1 font-mono text-[10px] text-data">
               固定基址 / glibc 流程逐项标注

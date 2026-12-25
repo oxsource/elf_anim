@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { RealBadge, SectionHeading } from '../../components/Feedback';
-import type { SampleExperiment } from '../../data/samples';
+import { toSamplePackagePath, type SampleExperiment } from '../../data/samples';
 import { summarizeDynamic, type DynamicSummary, type DynElfInput } from './dynModel';
 import type { DynArtifactKey, DynData } from './useDynData';
 
@@ -25,7 +25,7 @@ const SCENARIOS: Scenario[] = [
     library: 'libgreet.so.1',
     blurb: 'libgreet.so.1 有 SONAME；greet_lazy 记录 DT_NEEDED=libgreet.so.1、DT_RUNPATH=$ORIGIN。',
     verdict:
-      'libgreet.so 开发符号链接只参与“链接”这一瞬间：链接器读取 libgreet.so 指向的 libgreet.so.1，把它的 DT_SONAME 写进 greet_lazy 的 DT_NEEDED。运行时 ld.so 不找 -lgreet，也不找 libgreet.so，而是按 DT_NEEDED=libgreet.so.1 查搜索路径；DT_RUNPATH=$ORIGIN 展开为可执行文件所在目录 public/samples/greet，命中相邻的 libgreet.so.1。',
+      'libgreet.so 开发符号链接只参与“链接”这一瞬间：链接器读取 libgreet.so 指向的 libgreet.so.1，把它的 DT_SONAME 写进 greet_lazy 的 DT_NEEDED。运行时 ld.so 不找 -lgreet，也不找 libgreet.so，而是按 DT_NEEDED=libgreet.so.1 查搜索路径；DT_RUNPATH=$ORIGIN 展开为可执行文件所在目录 greet/，命中相邻的 libgreet.so.1。',
     experiments: ['search_greet_lazy_default_nopreload'],
   },
   {
@@ -220,7 +220,7 @@ export function SonamePanel({ data }: { data: DynData }) {
             manifest 中记录的真实构建命令（SONAME / 符号链接 / 清理）
           </summary>
           <pre className="mt-2 overflow-x-auto font-mono text-[10px] leading-5 text-paper/80">
-            {buildLines.join('\n')}
+            {buildLines.map(toSamplePackagePath).join('\n')}
           </pre>
         </details>
         <p className="mt-3 text-[11.5px] leading-5 text-muted">

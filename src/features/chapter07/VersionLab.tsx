@@ -343,7 +343,7 @@ export function VersionLab({ data }: { data: DynData }) {
             </div>
           )}
           <p className="mt-2 text-[11px] leading-5 text-muted">
-            真实运行命令：cd public/samples/greet && LD_LIBRARY_PATH={candidateKey === 'libgreet' ? '（未设置）' : candidateKey}{' '}
+            真实运行命令：cd greet && LD_LIBRARY_PATH={candidateKey === 'libgreet' ? '（未设置）' : candidateKey}{' '}
             ./greet_lazy ELF。ld.so 的版本检查顺序与错误文案来自 glibc {data.libcVersion} 的真实行为；内部数据结构
             （VERDEF/VERNEED/VERNEED 指针）是参考实现说明。
           </p>

@@ -7,7 +7,7 @@
 **M1 文件视角、M2 生成/静态链接/链接脚本、M3 装载与内存剧场、M4 动态链接与 SONAME 链、M5 运行时与安全、M6 综合实验室与发布全部完成（2026-12-25，v1.0 正式版）**：
 
 - **可交互章节**（`npm run dev` 后打开 <http://127.0.0.1:5173/>，序章 + 第 1–10 章，共 11 个单元）：
-  - **序章**：一行 C 到退出的 10 站旅程地图、五种读者视角矩阵、六组真实样本卡片与本地学习进度；
+  - **序章**：一行 C 到退出的 10 站旅程地图、五种读者视角矩阵、六组真实样本卡片、固定示例工程目录与 `elf-anim-samples.zip` 下载、三份 ELF 规范 PDF 附件（gABI 4.1 / x86-64 psABI / TIS ELF 1.2）与本地学习进度；
   - **第 1 章 ELF 头**：真实 `hello_pie` / `hello_nopie` / `hello.o`；64 字节十六进制 + ASCII 字节显微镜、20 个字段卡片、二进制位与大小端解码同步高亮；方向键/Home/End/Enter 键盘操作；`e_entry` 定位到 `PT_LOAD` / `.text` / 文件偏移；三步小端权重演示；两道小挑战；与 GNU `readelf -h` 原文逐字段对照；
   - **第 2 章 节、段与符号**：可打开清单中全部 46 个真实 ELF；文件地图（1×/2×/4× 缩放、分类筛选、对齐空隙、PT_LOAD 叠层与 `memsz > filesz` 内存尾部）；视角透镜在文件偏移 / Section / Segment / Dynamic 四个视图间联动同一选中对象；`.bss` 文件 vs 内存教学滑杆（明确标注教学模拟）；符号表搜索/筛选、悬停仅高亮 `st_name` 字符串字节与定义节、UND 符号虚线追踪重定位；重定位表 `r_offset` / `r_info` / `r_addend` 拆解；
   - **第 3 章 编译流水线**：真实 `pipeline` 的 C 源码 → `.i` → `.s` → `.o` 四栏联动，`-O0` / `-O2` 切换；linemarkers 源码行对齐、宏展开差异（`SCALE/BONUS → 3/5`）、`.loc` 行号、`.s` 指令与 objdump 字节一一配对、`R_X86_64_PC32` 占位字节与重定位详情；可展开 `.debug_*` / `.cfi` 与原始 linemarkers；明确标注“回放真实产物，不在浏览器里编译 C”；
@@ -25,7 +25,7 @@
 - **解析器**（`src/core/elf`）：ELF32/64、大小端、程序头/节头（含扩展编号）、字符串表、`.symtab`/`.dynsym` 与 `SHT_SYMTAB_SHNDX`、`RELA/REL`、`.dynamic`、notes、GNU 符号版本表；统一入口 `parseElf()` 返回结构化错误不抛异常；
 - **真实样本与 golden**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景、23 条真实 ld.so 运行实验；manifest 约 2.0 MB（SHA-256 `806cd77b…`），`facts` 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions；前端 `samples.golden.test.ts` 48 个测试将 46 个真实 ELF 的全部已解析字段与 GNU readelf 输出逐项对照；装载模型对 5 个真实 ELF 校验映射不变量、入口指令字节（objdump vs 文件）与 `PT_INTERP` 字符串（vs `readelf -l`）；动态链接模型对 greet 族真实字节校验 PLT/GOT/重定位、RELRO 页与版本匹配；运行时模型核对 `runtime`/`runtime_order` 的 `_start` 指令、GOT 槽、数组 RELATIVE addend、`fs:` 指令字节并逐步比对真实 stdout；安全模型校验加固证据链、strip 差异与 `.gnu_debuglink` CRC32；
 - **容器验证**：`verify.mjs` **778 项检查**通过，23 个可运行产物、3 个失败链接情景与 23 条 ld.so 运行实验复现（含 `LD_DEBUG=bindings` 节选重放），连续两次重建字节一致（SHA-256 `806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`）；
-- **质量**：`lint` / `typecheck` / `test`（**29 个文件、204 个测试**）/ `build` 全部通过；第 3–10 章路由级懒加载，首屏 JS 约 **158.6 KB gzip**（预算 ≤ 200 KB）、第 10 章 chunk 约 54.0 KB gzip（含总时间线 / 自由探索 / 挑战模式 / 速查表）、共享的 `runtimeModel` / `dynModel` / `secModel` chunk 约 11.3 / 7.6 / 7.1 KB gzip、Worker chunk 47.6 KB（原始）、第 8/9 章约 11.9 / 11.6 KB gzip、第 7 章约 24.2 KB gzip、第 6 章约 35.5 KB gzip、按需 3D chunk（Three.js）约 139.0 KB gzip、CSS 约 9.7 KB gzip；Headless Firefox 在 1440px 与 500px 下检查第 10 章无页面级横向溢出（`scrollWidth === clientWidth`），并在真实浏览器里验证了本地 ELF 上传、错误恢复与 **1.01 MiB 文件经 Web Worker 解析（开发服务 83 ms / 生产预览 106 ms）**；DOM 审计无未命名按钮 / 链接 / 输入框、无重复 id、单 h1、标题层级连贯；减少动效由全局 CSS 媒体查询、`useReducedMotion` 与 `prefers-reduced-motion` 检测处理（第 8 章与第 10 章时间线在 reduced-motion 下禁用自动播放）；
+- **质量**：`lint` / `typecheck` / `test`（**30 个文件、207 个测试**）/ `build` 全部通过；第 3–10 章路由级懒加载，首屏 JS 约 **162.1 KB gzip**（预算 ≤ 200 KB）、第 10 章 chunk 约 54.0 KB gzip（含总时间线 / 自由探索 / 挑战模式 / 速查表）、共享的 `runtimeModel` / `dynModel` / `secModel` chunk 约 11.3 / 7.6 / 7.1 KB gzip、Worker chunk 47.6 KB（原始）、第 8/9 章约 11.9 / 11.6 KB gzip、第 7 章约 24.2 KB gzip、第 6 章约 35.5 KB gzip、按需 3D chunk（Three.js）约 139.0 KB gzip、CSS 约 9.7 KB gzip；Headless Firefox 在 1440px 与 500px 下检查第 10 章无页面级横向溢出（`scrollWidth === clientWidth`），并在真实浏览器里验证了本地 ELF 上传、错误恢复与 **1.01 MiB 文件经 Web Worker 解析（开发服务 83 ms / 生产预览 106 ms）**；DOM 审计无未命名按钮 / 链接 / 输入框、无重复 id、单 h1、标题层级连贯；减少动效由全局 CSS 媒体查询、`useReducedMotion` 与 `prefers-reduced-motion` 检测处理（第 8 章与第 10 章时间线在 reduced-motion 下禁用自动播放）；
 - **CI**：`frontend`（lint/typecheck/test/build）与 `samples`（容器重建 + 校验 + 可复现性 diff）。
 
 ## 文档
@@ -40,11 +40,34 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 npm run lint
 npm run typecheck
-npm test           # 204 tests，含 46 个真实 ELF golden 对照、第 6 章装载/页表模型、第 7 章 PLT/GOT/SONAME/版本模型、第 8 章运行时/TLS 模型、第 9 章安全/strip/家族模型、第 10 章总时间线/本地上传解析（含 Worker 客户端）/挑战与速查数据测试与 M1–M6 交互/键盘测试
+npm test           # 207 tests，含 46 个真实 ELF golden 对照、第 6 章装载/页表模型、第 7 章 PLT/GOT/SONAME/版本模型、第 8 章运行时/TLS 模型、第 9 章安全/strip/家族模型、第 10 章总时间线/本地上传解析（含 Worker 客户端）/挑战与速查数据测试与 M1–M6 交互/键盘测试
 npm run build
 ```
 
 Node 18.20.3 可运行；CI 使用 Node 20。当前解析器位于 `src/core/elf`，真实样本在 `public/samples/`，第 1–10 章交互分别在 `src/features/chapter01`–`chapter10`。第 6 章的 3D 场景使用 `three@0.188.0`，只在点击“3D 内存剧场”时由 `React.lazy` 动态加载；2D SVG 视图为默认且不依赖 WebGL。第 7–10 章没有新 3D 场景，全部使用 HTML/SVG、真实 ELF 字节、真实运行记录与浏览器本地解析。
+
+### 示例工程目录、下载包与规范附件
+
+- 固定目录（解压 `public/downloads/elf-anim-samples.zip` 后为 `elf-anim-samples/`，与站内 `/samples/` 同构）：
+
+```text
+elf-anim-samples/
+├─ README.md
+├─ manifest.json
+├─ src/                    # 30 个源文件 / 脚本
+│  ├─ hello/hello.c        # 第 1、2、10 章
+│  ├─ pipeline/pipeline.c  # 第 3 章（独立流水线样本）
+│  ├─ calc/                # 第 4 章
+│  ├─ tiny/                # 第 5、6 章
+│  ├─ greet/               # 7 章
+│  └─ runtime/             # 第 8、9 章
+├─ hello/ · pipeline/ · calc/          # 真实产物
+└─ tiny/ · greet/ · runtime/           # 真实产物
+```
+
+- 下载包包含 `src/` 30 个源文件、52 个真实产物（46 个 ELF）、`manifest.json` 与 `README.md`，共 84 个文件；`sources[].path` / `artifacts[].path` 都相对包根目录解析。站内描述统一使用 `src/<family>/...` 与 `<family>/...`；第 3 章明确使用独立样本 `src/pipeline/pipeline.c`，第 10 章“Hello 的一生”主源码为 `src/hello/hello.c`。
+- 重新生成下载包：`npm run samples:package`（`tools/samples/package.py`，确定性 ZIP：`352,034 B`，SHA-256 `982098df92e8892f8103faa1e4ed3f70a88be10d91e7a5c345f319a6e85932c4`；两次生成字节一致）。
+- 规范附件位于 `public/downloads/specs/`：`system-v-abi-gabi4.1.pdf`（845,798 B，gABI 4.1 官方 PDF）、`x86-64-psabi.pdf`（510,003 B，x86-64 psABI master 构建快照，2026-12-25）、`elf-1.2.pdf`（345,215 B，TIS ELF 1.2 历史文档）；附 `README.txt` 记录来源、日期与 SHA-256。
 
 ### 第 10 章实现备注
 
@@ -61,13 +84,13 @@ npm run preview    # 本地预览生产构建（默认 http://127.0.0.1:4173）
 ```
 
 - 纯静态站点，**不需要后端、数据库或上传接口**；把 `dist/` 部署到 GitHub Pages、Cloudflare Pages、Netlify、Nginx 或任意对象存储即可（子路径部署也不需要改 `base`）。
-- 路由使用 `HashRouter`（`/#/ch/00` … `/#/ch/10`），服务器**不需要 SPA 重写规则**；`dist/samples/` 必须与 `assets/` 一起发布（真实样本、`manifest.json`、源码与 `samples/src/`）。
+- 路由使用 `HashRouter`（`/#/ch/00` … `/#/ch/10`），服务器**不需要 SPA 重写规则**；`dist/samples/`（真实样本、`manifest.json`、源码与 `samples/src/`）与 `dist/downloads/`（示例包 ZIP 与规范 PDF 附件）必须与 `assets/` 一起发布。
 - 第 10 章的自由探索完全在浏览器本地读取 `File.arrayBuffer()`；超过 1 MB 的文件交给静态 Worker 资源 `assets/elfParse.worker-*.js`，不会发起网络上传。建议对带内容哈希的 `assets/*` 设置长缓存，对 `samples/manifest.json` 使用较短缓存（或部署时随版本刷新）。
 - 推荐通过 HTTPS 提供页面，以保证 `File`、Web Worker 与 `localStorage` 进度在浏览器中的正常行为；若站点需要 CSP，请允许同源脚本与 Worker（`script-src 'self'`、`worker-src 'self'`）；本项目 Worker 是同源模块脚本，不需要 `blob:` 或 `eval`。
 
 ## 验证与无障碍记录（M6，2026-12-25）
 
-- **自动化**：`npm run lint`、`npm run typecheck`、`npm test`（29 文件 / 204 测试）、`npm run build` 通过；`npm run samples:verify` 778 项检查通过，manifest 哈希未变；两次 `npm run build` 输出一致。
+- **自动化**：`npm run lint`、`npm run typecheck`、`npm test`（30 文件 / 207 测试）、`npm run build` 通过；`npm run samples:verify` 778 项检查通过，manifest 哈希未变；两次 `npm run build` 输出一致。
 - **真实浏览器（Headless Firefox，1440×1000 与 500×900）**：第 10 章在桌面与窄屏均无页面级横向溢出；时间线 15 站、视角透镜、内置样本五透镜、上传成功 / 错误（非 ELF、ELF32、大端、AArch64、截断）/ 恢复、挑战答错→跳转、操作任务自动完成、速查表与规范链接全部实测；真实 **1.01 MiB 本地 ELF 通过 Web Worker 解析**（开发服务 83 ms / 生产预览 106 ms；页面无网络上传）。
 - **无障碍与减少动效**：DOM 审计无未命名按钮 / 链接 / 输入框，无重复 id，单 h1，标题层级 h1→h2→h3→h4 连贯；时间线可用键盘 `←/→/Home/End` 单步，所有透镜 / 步骤点 / 选项均为原生按钮并带 `aria-pressed`；跳过导航链接在首次 Tab 可见；`prefers-reduced-motion` 下禁用自动播放与平滑滚动，仍可手动单步；错误 / 状态区域使用 `role="alert"` / `role="status"`。
 - **说明**：本次发布环境没有可用的 Chrome / Lighthouse 运行器，未生成 Lighthouse 分数；以上为构建体积、真实浏览器交互、DOM 审计与减少动效检查的直接结果。
@@ -89,6 +112,7 @@ APT_MIRROR=http://mirrors.tuna.tsinghua.edu.cn/ubuntu npm run samples:image
 npm run samples:build    # 在 Ubuntu 24.04 容器内重新编译并生成 public/samples/manifest.json
 npm run samples:verify   # 重跑 readelf/objdump/ar 与真实运行输出，核对 manifest
 npm run samples:smoke    # 环境冒烟检查
+npm run samples:package  # 从 public/samples 重新生成确定性下载包 public/downloads/elf-anim-samples.zip
 ```
 
 > 代理只用于 Docker 拉取镜像与宿主机安装。不要把宿主代理当作 `apt` 代理传入 `docker build`；请使用 `APT_MIRROR`。

@@ -44,7 +44,7 @@ export function Chapter03Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="03"
-        note="四栏回放容器里 GCC 13 真实生成的 pipeline.i / pipeline_O0.s / pipeline_O2.s / pipeline_O0.o / pipeline_O2.o；浏览器只读取并解析这些产物，不在页面里编译 C。"
+        note="四栏回放容器里 GCC 13 真实生成的 pipeline.i / pipeline_O0.s / pipeline_O2.s / pipeline_O0.o / pipeline_O2.o；浏览器只读取并解析这些产物，不在页面里编译 C。样本是独立流水线源码 src/pipeline/pipeline.c，与第 10 章“Hello 的一生”的主源码 src/hello/hello.c 区分；原始 .i 的 linemarkers 保留构建机路径，对应示例包中的 src/pipeline/pipeline.c。"
       />
 
       <div className="mt-8">
@@ -147,7 +147,7 @@ function PipelineLab({ data }: { data: PipelineData }) {
           <RealBadge>真实产物回放</RealBadge>
           <DemoBadge>不在浏览器里编译 C</DemoBadge>
           <span className="mono-chip">GCC {data.manifest.baseline.tools.gcc?.split(' ').slice(-1)[0]}</span>
-          <span className="mono-chip">pipeline.c · 同一个翻译单元</span>
+          <span className="mono-chip">src/pipeline/pipeline.c · 同一个翻译单元</span>
         </div>
         <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
           四栏分别读取真实文件：<span className="font-mono text-paper/85">{data.sourcePath}</span>、
@@ -155,6 +155,14 @@ function PipelineLab({ data }: { data: PipelineData }) {
           <span className="font-mono text-paper/85"> pipeline/pipeline_O0.s</span> 与
           <span className="font-mono text-paper/85"> pipeline_O2.s</span>、以及由它们汇编出的两个
           <span className="font-mono text-paper/85"> ET_REL</span> 目标文件。点击任意 C 行或指令，四栏会沿真实行号 / 字节映射同步定位。
+        </p>
+        <p className="mt-2 max-w-4xl text-[11.5px] leading-5 text-muted">
+          目录：源码是 <span className="font-mono text-paper/80">src/pipeline/pipeline.c</span>，产物是{' '}
+          <span className="font-mono text-paper/80">pipeline/pipeline.i</span>、{' '}
+          <span className="font-mono text-paper/80">pipeline/pipeline_O0.s</span>、{' '}
+          <span className="font-mono text-paper/80">pipeline/pipeline_O0.o</span>（及 -O2 版本）。这是独立的编译流水线样本；
+          第 10 章“Hello 的一生”的主源码是 <span className="font-mono text-paper/80">src/hello/hello.c</span>，其编译产物是{' '}
+          <span className="font-mono text-paper/80">hello/hello.o</span>。
         </p>
 
         <div className="mt-5 flex flex-wrap items-center gap-2" role="group" aria-label="优化级别">
@@ -283,7 +291,7 @@ function SourceColumn({
       <header className="border-b border-line/70 bg-surface-2/60 px-3 py-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">01 · C 源码</p>
         <p className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
-          <span>pipeline.c</span>
+          <span>src/pipeline/pipeline.c</span>
           <span className="rounded border border-line bg-ink/60 px-1.5 py-0.5 text-[9.5px]">原始输入</span>
         </p>
       </header>

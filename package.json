@@ -19,7 +19,8 @@
     "samples:image": "bash tools/samples/docker.sh image",
     "samples:build": "bash tools/samples/docker.sh build",
     "samples:verify": "bash tools/samples/docker.sh verify",
-    "samples:smoke": "bash tools/samples/docker.sh smoke"
+    "samples:smoke": "bash tools/samples/docker.sh smoke",
+    "samples:package": "python3 tools/samples/package.py"
   },
   "dependencies": {
     "clsx": "^2.1.1",

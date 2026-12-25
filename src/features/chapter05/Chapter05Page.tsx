@@ -13,6 +13,7 @@ import {
 import { Link } from 'react-router-dom';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { DemoBadge, ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
+import { toSamplePackagePath } from '../../data/samples';
 import { hexPad } from '../../lib/format';
 import {
   PRESETS,
@@ -220,7 +221,7 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
       ? 'GNU ld 默认脚本 · 结构示意'
       : preset === 'custom'
         ? '教学模拟脚本片段'
-        : `public/samples/src/tiny/link_${preset === 'flat' ? 'flat' : preset === 'lma' ? 'lma' : preset === 'merge' ? 'merge' : 'overflow'}.ld`;
+        : `src/tiny/link_${preset === 'flat' ? 'flat' : preset === 'lma' ? 'lma' : preset === 'merge' ? 'merge' : 'overflow'}.ld`;
 
   const command = preset === 'custom' ? undefined : data.commands[preset];
 
@@ -320,7 +321,7 @@ function LayoutSandboxLab({ data }: { data: TinyScriptData }) {
             </div>
             {command && (
               <pre className="whitespace-pre-wrap break-all border-t border-line/60 bg-ink/60 px-4 py-2.5 font-mono text-[10px] leading-5 text-muted">
-                $ {command}
+                $ {toSamplePackagePath(command)}
               </pre>
             )}
             {!command && (

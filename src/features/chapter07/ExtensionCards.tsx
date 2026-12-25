@@ -108,8 +108,9 @@ export function ExtensionCards({ data }: { data: DynData }) {
             <span className="mono-chip">LD_DEBUG=bindings ./greet_lazy ELF</span>
           </div>
           <p className="mt-2 text-[12.5px] leading-6 text-muted">
-            真实 stderr 的节选（已去掉每行的 PID 前缀并把仓库路径规范为{' '}
-            <span className="font-mono">&lt;repo&gt;</span>）。可以看到 `libgreet.so.1` 因为自身以
+            真实 stderr 的节选（已去掉每行的 PID 前缀，把仓库路径规范为{' '}
+            <span className="font-mono">&lt;repo&gt;/</span>，并映射到示例包根目录的{' '}
+            <span className="font-mono">greet/libgreet.so.1</span>）。可以看到 `libgreet.so.1` 因为自身以
             BIND_NOW 构建，装载时就完成了到 `libc.so.6` 的 `printf` / `__cxa_finalize` 绑定；而 `greet_lazy` 直到运行时才惰性绑定
             `greet`、`greet_version`（[GREET_1.0]）与 `printf`（[GLIBC_2.2.5]）。
           </p>
@@ -117,7 +118,7 @@ export function ExtensionCards({ data }: { data: DynData }) {
             data-testid="ld-debug-excerpt"
             className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded-xl border border-line/70 bg-ink/65 p-3 font-mono text-[10.5px] leading-5 text-rodata"
           >
-            {data.ldDebugExcerpt.trim()}
+            {data.ldDebugExcerpt.replaceAll('public/samples/', '').trim()}
           </pre>
           <p className="mt-2 text-[11px] leading-5 text-muted">
             每行结构：`binding file 调用方 to 定义方: normal symbol \`名字' [版本]`。PID 与地址每次都变，所以只保留稳定的绑定关系。

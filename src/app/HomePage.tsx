@@ -232,7 +232,7 @@ function HeroPreview() {
         ) : (
           <div className="mt-4 rounded-xl border border-line/70 bg-ink/55 p-4 text-[12px] leading-6 text-muted">
             {state.status === 'loading'
-              ? '正在从 public/samples/ 读取真实 hello_pie 字节，并从 ELF 头与程序头表生成这块预览…'
+              ? '正在从示例工程读取真实 hello_pie 字节，并从 ELF 头与程序头表生成这块预览…'
               : `无法加载真实样本：${state.message}。请通过 npm run dev 或静态服务器访问页面。`}
           </div>
         )}

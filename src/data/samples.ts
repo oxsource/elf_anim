@@ -229,6 +229,15 @@ export function findArtifact(
   return undefined;
 }
 
+/**
+ * Normalize repository-prefixed sample paths/commands (`public/samples/...`) to the
+ * canonical package-root layout shown in UI and shipped in elf-anim-samples.zip
+ * (`src/<family>/...`, `<family>/...`).
+ */
+export function toSamplePackagePath(text: string): string {
+  return text.replaceAll('public/samples/', '');
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   return String(error);

@@ -384,7 +384,11 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     .map((name) => section(tinyFlat.elf, name))
     .filter((value): value is ElfSectionHeader => value !== undefined);
   const linkScriptSnippet = sliceLines(inputs.linkScript, 'ENTRY(_start)', 32);
-  const pipelineSource = sliceLines(inputs.pipelineI, '# 1 "public/samples/src/pipeline/pipeline.c"', 10);
+  const pipelineSource = sliceLines(
+    inputs.pipelineI,
+    '# 1 "public/samples/src/pipeline/pipeline.c"',
+    10,
+  ).map((line) => line.replaceAll('public/samples/', ''));
 
   const helloPieRanges = loadStubs.map((program) => {
     const start = alignDown(Number(program.vaddr), PAGE_SIZE);
@@ -438,11 +442,12 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     summary:
       '故事的起点只有 6 行源码：main 调用 puts 打印一行字符串，然后 return 0。此时还没有 ELF、没有地址，也没有进程。',
     realBasis:
-      'public/samples/src/hello/hello.c 的真实源码；manifest 中 hello 的构建命令（gcc -g -O0 … -Wl,--build-id=sha1）',
-    chapterPrompt: '第 3 章把这行 C 拆成预处理、编译、汇编与 .o 四栏回放。',
+      'src/hello/hello.c 的真实源码；manifest 中 hello 的构建命令（gcc -g -O0 … -Wl,--build-id=sha1）',
+    chapterPrompt:
+      '第 3 章用独立样本 src/pipeline/pipeline.c 展示四栏编译流水线；hello 源码 src/hello/hello.c 的编译产物是 hello/hello.o。',
     file: {
       heading: '文件面板 · 源码文本',
-      subtitle: 'public/samples/src/hello/hello.c',
+      subtitle: 'src/hello/hello.c',
       code: { title: 'hello.c', lines: inputs.sourceText.replace(/\n$/, '').split('\n') },
       rows: [
         { label: '路径', value: 'src/hello/hello.c', tone: 'muted' },
@@ -490,7 +495,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     summary:
       '用同章的真实 pipeline 样本看流水线中间产物：gcc -E 把 #include 与 #define 展开成 pipeline.i；gcc -S 生成的 pipeline_O0.s 里，main 以 endbr64 开头，调用 compute 仍是一条等待链接器填地址的 call。',
     realBasis:
-      'public/samples/pipeline/pipeline.i（586 B）与 pipeline_O0.s（8,877 B，-O0 -masm=intel）真实产物；hello.c 的编译命令为 gcc -g -O0 -c hello.c -o hello.o',
+      'pipeline/pipeline.i（586 B）与 pipeline/pipeline_O0.s（8,877 B，-O0 -masm=intel）真实产物；src/hello/hello.c 的编译命令为 gcc -g -O0 -c src/hello/hello.c -o hello/hello.o',
     chapterPrompt: '第 3 章完整对比 -O0 与 -O2：宏展开、.rodata 字符串、call 重定位占位与指令字节。',
     file: {
       heading: '文件面板 · .i 与 .s（pipeline 样本）',
@@ -505,7 +510,8 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         { label: 'main 序言', value: 'endbr64 · push rbp · mov rbp,rsp · sub rsp,16', tone: 'muted' },
         { label: 'call compute', value: '目标地址未定：汇编器只留下重定位项', tone: 'warn' },
       ],
-      footer: 'hello.c 的编译命令（manifest 原文）：gcc -g -O0 -c hello.c -o hello.o；-g 让 .o 带调试节，稍后会被链接进 hello_pie。',
+      footer:
+        '示例工程根目录下的等价命令：gcc -g -O0 -c src/hello/hello.c -o hello/hello.o（-ffile-prefix-map 等可复现参数见 manifest）；-g 让 .o 带调试节，稍后会被链接进 hello/hello_pie。',
     },
     address: {
       heading: '地址空间 · 还没有最终地址',
@@ -613,7 +619,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     file: {
       heading: '文件面板 · link_flat.ld 与 tiny_flat',
       subtitle: '链接控制脚本（-T）≠ 符号版本脚本（--version-script）',
-      code: { title: 'public/samples/src/tiny/link_flat.ld · 节选', lines: linkScriptSnippet },
+      code: { title: 'src/tiny/link_flat.ld · 节选', lines: linkScriptSnippet },
       rows: [
         { label: '入口', value: 'ENTRY(_start) → e_entry 0x400000', note: 'tiny_flat 的真实入口', tone: 'code' },
         ...tinySections.map((item) => ({
@@ -695,7 +701,8 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         },
       ],
       chips: ['ET_DYN PIE', 'PT_LOAD × 4', 'GNU ld 2.42', 'e_entry 0x1060'],
-      footer: `真实构建命令（manifest）：${'gcc -g -O0 -Wl,--build-id=sha1 public/samples/src/hello/hello.c -o public/samples/hello/hello_pie'}（-ffile-prefix-map 等可复现参数略）。`,
+      footer:
+        '示例工程根目录下的等价命令：gcc -g -O0 -Wl,--build-id=sha1 src/hello/hello.c -o hello/hello_pie（-ffile-prefix-map 等可复现参数略）。',
     },
     address: {
       heading: '地址空间 · 链接后的虚拟地址（未加 load_bias）',
@@ -1322,7 +1329,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         { label: 'Build ID', value: hardeningById.buildId.evidence[0]?.value.slice(0, 24) ?? '—', note: 'GDB / debuginfod 用它匹配调试文件', tone: 'muted' },
       ],
       chips: [`symtab ${symbolCount(elf, 'symtab')}`, `dynsym ${symbolCount(elf, 'dynsym')}`, `debug ${debugSections(elf).length}`, 'Build ID'],
-      footer: 'strip 的对照实验在 public/samples/runtime：runtime_stripped 用 strip --strip-all，runtime_debuglink 用 strip --strip-debug + --add-gnu-debuglink，runtime.debug 用 --only-keep-debug（装入节变 NOBITS）。',
+      footer: 'strip 的对照实验在 runtime/：runtime_stripped 用 strip --strip-all，runtime_debuglink 用 strip --strip-debug + --add-gnu-debuglink，runtime.debug 用 --only-keep-debug（装入节变 NOBITS）。',
     },
     address: {
       heading: '地址空间 · 调试节不在映射里',
@@ -1371,7 +1378,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
       heading: '文件面板 · 15 站留下的坐标',
       subtitle: 'hello 家族为主角，tiny / pipeline 为对照样本',
       rows: [
-        { label: 'source', value: 'hello.c · 6 行 · puts("Hello from ELF!")', tone: 'code' },
+        { label: 'source', value: 'src/hello/hello.c · 6 行 · puts("Hello from ELF!")', tone: 'code' },
         { label: 'compile', value: `hello.o · ET_REL · e_entry 0 · .rela.text ${helloORelocs?.entries.length ?? 2} 项`, note: 'R_X86_64_PC32 .rodata · R_X86_64_PLT32 puts', tone: 'rodata' },
         { label: 'link / layout', value: `hello_pie 4 个 PT_LOAD · tiny_flat 3 个 PT_LOAD（link_flat.ld）`, tone: 'data' },
         { label: 'elf', value: `ELF64 LSB · ET_DYN · e_entry ${hexPad(elf.header.entry)} · shnum ${elf.header.shnum}`, tone: 'code' },

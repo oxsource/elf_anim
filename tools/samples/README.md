@@ -56,7 +56,12 @@ npm run samples:verify     # bash tools/samples/docker.sh verify
 
 # 4) 环境冒烟（编译 hello、readelf、LD_DEBUG、maps、ASLR）
 npm run samples:smoke      # bash tools/samples/docker.sh smoke
+
+# 5) 生成确定性下载包（无需容器；源与产物来自 public/samples）
+npm run samples:package    # python3 tools/samples/package.py → public/downloads/elf-anim-samples.zip
 ```
+
+**固定示例工程目录（`elf-anim-samples/`）**：下载包解压后的根目录与站内 `/samples/`、仓库 `public/samples/` 同构：`manifest.json`、`README.md`、`src/<family>/...`（30 个源文件 / 脚本）与 `<family>/...`（52 个真实产物，46 个 ELF）。站内源码路径统一写 `src/<family>/...`，产物路径写 `<family>/...`；第 3 章流水线样本是 `src/pipeline/pipeline.c`，第 10 章“Hello 的一生”主源码是 `src/hello/hello.c`。`package.py` 使用固定时间戳（`SOURCE_DATE_EPOCH`）与固定顺序生成 ZIP：84 个条目 / 352,034 B / SHA-256 `982098df92e8892f8103faa1e4ed3f70a88be10d91e7a5c345f319a6e85932c4`，连续两次生成一致。规范附件位于 `public/downloads/specs/`（gABI 4.1、x86-64 psABI master 快照、TIS ELF 1.2 PDF，附 `README.txt` 记录来源与哈希）。
 
 **当前校验规模（M5，M6 沿用未变）**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）与 23 条真实动态链接器运行实验（`greet` 的 `experiments`）；`verify.mjs` 的 **778 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，会重跑失败链接情景与全部 23 条实验核对退出码 / stdout / stderr，并重放 `LD_DEBUG=bindings` 节选；manifest 约 2.0 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`。M6（第 10 章综合实验室）**没有新增或修改任何样本**，`phase` 仍为 `"M5"`，manifest 大小 2,045,481 B、哈希与 778 项校验保持不变；总时间线、自由探索与挑战模式只复用并重新核对这些真实产物。
 
@@ -70,6 +75,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
 | `build.mjs` | 编译并运行 6 个示例家族，抓取 `readelf`/`objdump`/`ar`/`nm`，记录 `linkWarnings`、失败链接 `scenarios`、动态链接实验 `experiments`、`strip` / `objcopy` 调试变体与运行时/硬化样本，生成 `public/samples/manifest.json` |
 | `verify.mjs` | 容器内复验脚本：工具链基线、文件哈希、工具输出逐字节、golden facts、运行输出、失败链接情景（退出码 / stdout / stderr / 不产生输出文件）、动态链接实验与 `LD_DEBUG=bindings` 过滤节选 |
 | `smoke.sh` | 环境冒烟脚本 |
+| `package.py` | 从 `public/samples/` 生成确定性示例包 `public/downloads/elf-anim-samples.zip`（固定根目录 `elf-anim-samples/`、固定时间戳、84 个条目） |
 | `env.mjs` | 固定镜像摘要、`SOURCE_DATE_EPOCH`、可复现构建环境与工具链采集 |
 | `readelf.mjs` | 把 GNU readelf 文本输出解析为数值 golden facts（header / program headers / section headers / symbols / relocations / dynamic / notes / versionInfo） |
 | `src/<sample>/` | 示例源码、链接脚本、版本脚本；构建时复制到 `public/samples/src/<sample>/` |

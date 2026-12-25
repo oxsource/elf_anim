@@ -157,9 +157,9 @@ describe('Chapter 09 · hardening dashboard, strip lab and ELF family gallery', 
     expect(text('strip-dynsym')).toContain('puts@GLIBC_2.2.5');
     expect(text('strip-dynsym')).toContain('__libc_start_main@GLIBC_2.34');
     expect(text('strip-run')).toContain('[ctor] before main');
-    expect(text('strip-commands')).toContain('strip --strip-all public/samples/runtime/runtime_stripped');
-    expect(text('strip-commands')).toContain('objcopy --only-keep-debug public/samples/runtime/runtime public/samples/runtime/runtime.debug');
-    expect(text('strip-commands')).toContain('--add-gnu-debuglink=public/samples/runtime/runtime.debug');
+    expect(text('strip-commands')).toContain('strip --strip-all runtime/runtime_stripped');
+    expect(text('strip-commands')).toContain('objcopy --only-keep-debug runtime/runtime runtime/runtime.debug');
+    expect(text('strip-commands')).toContain('--add-gnu-debuglink=runtime/runtime.debug');
     expect(screen.queryByTestId('strip-debuglink')).toBeNull();
 
     // strip --strip-all: no symtab, no debug, dynsym still there, still runs.

@@ -91,7 +91,7 @@ describe('Chapter 10 · “Hello 的一生” capstone timeline', () => {
     expect(screen.getByTestId('life-step-layer')).toHaveAttribute('data-layer', 'real');
     expect(text('life-step-layer')).toContain('真实 ELF 数据');
     expect(text('life-file-panel')).toContain('puts("Hello from ELF!")');
-    expect(text('life-file-panel')).toContain('public/samples/src/hello/hello.c');
+    expect(text('life-file-panel')).toContain('src/hello/hello.c');
     expect(text('life-address-panel')).toContain('地址空间 · 还没有');
     expect(text('life-address-panel')).toContain('没有 section / segment / 虚拟地址');
     expect(text('life-stack-panel')).toContain('还没有调用帧');
@@ -532,13 +532,13 @@ describe('Chapter 10 · challenge mode, persistence and cheat sheet', () => {
     renderAt('/ch/10');
     await waitForTimeline();
 
-    expect(text('cheatsheet')).toContain('readelf -lW public/samples/hello/hello_pie');
-    expect(text('cheatsheet')).toContain('readelf -sW public/samples/hello/hello_pie');
-    expect(text('cheatsheet')).toContain('objdump -d -M intel public/samples/hello/hello_pie');
-    expect(text('cheatsheet')).toContain('nm -s public/samples/calc/libcalc.a');
+    expect(text('cheatsheet')).toContain('readelf -lW hello/hello_pie');
+    expect(text('cheatsheet')).toContain('readelf -sW hello/hello_pie');
+    expect(text('cheatsheet')).toContain('objdump -d -M intel hello/hello_pie');
+    expect(text('cheatsheet')).toContain('nm -s calc/libcalc.a');
     expect(text('cheatsheet')).toContain('strace -f -e trace=execve,openat,mmap,mprotect,exit_group');
-    expect(text('cheatsheet')).toContain('objcopy --add-gnu-debuglink=public/samples/runtime/runtime.debug');
-    expect(text('cheat-group-readelf')).toContain('readelf -h public/samples/hello/hello_pie');
+    expect(text('cheatsheet')).toContain('objcopy --add-gnu-debuglink=runtime/runtime.debug');
+    expect(text('cheat-group-readelf')).toContain('readelf -h hello/hello_pie');
     expect(text('cheat-group-ldd')).toContain('LD_TRACE_LOADED_OBJECTS');
     expect(text('cheat-group-ldd')).toContain('readelf -d');
     expect(text('cheat-group-strace')).toContain('exit_group');
