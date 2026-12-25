@@ -39,7 +39,7 @@ export function ChapterPage() {
             {chapter.lens ?? '全视角'}
           </span>
           <span className="rounded-full border border-line bg-surface/70 px-3 py-1 font-mono text-[11px] text-muted">
-            规划中 · 内容将在 {chapter.milestone} 接入（M0–M2 已上线序章与第 1–5 章）
+            规划中 · 内容将在 {chapter.milestone} 接入（M0–M3 已上线序章与第 1–6 章）
           </span>
         </div>
 
@@ -84,7 +84,7 @@ export function ChapterPage() {
           <Clock3 className="h-5 w-5 text-data" aria-hidden="true" />
           <h2 className="mt-3 text-base font-semibold text-paper">当前进度</h2>
           <p className="mt-2 text-[13px] leading-6 text-muted">
-            M0–M2 已上线：序章、第 1 章（ELF 头字节显微镜）、第 2 章（节/段/符号/重定位与视角透镜）、第 3 章（编译流水线）、第 4 章（静态链接工作台）与第 5 章（链接脚本布局沙盘）现在都能用真实产物交互。本章的解析结果、动画与交互会在{' '}
+            M0–M3 已上线：序章、第 1 章（ELF 头字节显微镜）、第 2 章（节/段/符号/重定位与视角透镜）、第 3 章（编译流水线）、第 4 章（静态链接工作台）、第 5 章（链接脚本布局沙盘）与第 6 章（装载时间线、内存剧场与页表 TLB 实验室）现在都能用真实产物交互。本章的解析结果、动画与交互会在{' '}
             {chapter.milestone} 接入。
           </p>
 
@@ -116,6 +116,13 @@ export function ChapterPage() {
               className="flex items-center justify-between rounded-xl border border-rodata/30 bg-rodata/10 px-3.5 py-2.5 text-[13px] font-medium text-rodata transition-colors hover:bg-rodata/15"
             >
               去第 5 章：链接脚本布局沙盘
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/06"
+              className="flex items-center justify-between rounded-xl border border-dyn/30 bg-dyn/10 px-3.5 py-2.5 text-[13px] font-medium text-dyn transition-colors hover:bg-dyn/15"
+            >
+              去第 6 章：装载与内存剧场
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link

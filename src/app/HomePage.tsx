@@ -297,7 +297,7 @@ export function HomePage() {
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {[
               { value: '11', label: '章节单元' },
-              { value: '6', label: '可交互章节（00–05）' },
+              { value: '7', label: '可交互章节（00–06）' },
               { value: elfCount !== null ? String(elfCount) : '…', label: '真实 ELF 产物' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-line/80 bg-surface/60 px-3 py-3">
@@ -390,7 +390,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            M0–M2 已上线序章与第 1–5 章：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘；其余章节按路线图逐步接入。
+            M0–M3 已上线序章与第 1–6 章：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场；其余章节按路线图逐步接入。
           </p>
         </div>
 

@@ -39,11 +39,11 @@ describe('App shell', () => {
   });
 
   it('renders a planned chapter page for later milestones', () => {
-    renderAt('/ch/06');
+    renderAt('/ch/07');
     expect(
-      screen.getByRole('heading', { level: 1, name: /装载：从文件到进程/ }),
+      screen.getByRole('heading', { level: 1, name: /动态链接：第一次调用 puts 与 SONAME 链/ }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/内存剧场/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/SONAME/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/规划中/).length).toBeGreaterThan(0);
   });
 

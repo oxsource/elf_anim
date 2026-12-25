@@ -1,13 +1,38 @@
+import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './AppShell';
 import { ChapterPage } from './ChapterPage';
 import { HomePage } from './HomePage';
 import { ProloguePage } from './ProloguePage';
+import { LoadingPanel } from '../components/Feedback';
 import { Chapter01Page } from '../features/chapter01/Chapter01Page';
 import { Chapter02Page } from '../features/chapter02/Chapter02Page';
-import { Chapter03Page } from '../features/chapter03/Chapter03Page';
-import { Chapter04Page } from '../features/chapter04/Chapter04Page';
-import { Chapter05Page } from '../features/chapter05/Chapter05Page';
+
+// Heavy interactive chapters are route-level code-split so they stay out of the first-screen bundle.
+const Chapter03Page = lazy(() =>
+  import('../features/chapter03/Chapter03Page').then((module) => ({
+    default: module.Chapter03Page,
+  })),
+);
+const Chapter04Page = lazy(() =>
+  import('../features/chapter04/Chapter04Page').then((module) => ({
+    default: module.Chapter04Page,
+  })),
+);
+const Chapter05Page = lazy(() =>
+  import('../features/chapter05/Chapter05Page').then((module) => ({
+    default: module.Chapter05Page,
+  })),
+);
+const Chapter06Page = lazy(() =>
+  import('../features/chapter06/Chapter06Page').then((module) => ({
+    default: module.Chapter06Page,
+  })),
+);
+
+function LazyChapter({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<LoadingPanel message="正在加载章节交互…" />}>{children}</Suspense>;
+}
 
 export function App() {
   return (
@@ -17,9 +42,38 @@ export function App() {
         <Route path="ch/00" element={<ProloguePage />} />
         <Route path="ch/01" element={<Chapter01Page />} />
         <Route path="ch/02" element={<Chapter02Page />} />
-        <Route path="ch/03" element={<Chapter03Page />} />
-        <Route path="ch/04" element={<Chapter04Page />} />
-        <Route path="ch/05" element={<Chapter05Page />} />
+        <Route
+          path="ch/03"
+          element={
+            <LazyChapter>
+              <Chapter03Page />
+            </LazyChapter>
+          }
+        />
+        <Route
+          path="ch/04"
+          element={
+            <LazyChapter>
+              <Chapter04Page />
+            </LazyChapter>
+          }
+        />
+        <Route
+          path="ch/05"
+          element={
+            <LazyChapter>
+              <Chapter05Page />
+            </LazyChapter>
+          }
+        />
+        <Route
+          path="ch/06"
+          element={
+            <LazyChapter>
+              <Chapter06Page />
+            </LazyChapter>
+          }
+        />
         <Route path="ch/:chapterId" element={<ChapterPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

@@ -23,7 +23,7 @@ export const milestoneLabels: Record<MilestoneId, string> = {
 };
 
 /** Chapters with a finished interactive page (the rest render the roadmap placeholder). */
-export const readyChapterIds = ['00', '01', '02', '03', '04', '05'] as const;
+export const readyChapterIds = ['00', '01', '02', '03', '04', '05', '06'] as const;
 
 export function isChapterReady(id: string): boolean {
   return (readyChapterIds as readonly string[]).includes(id);

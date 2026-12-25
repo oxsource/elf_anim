@@ -8,6 +8,10 @@ export default defineConfig({
     port: 5173,
     host: '127.0.0.1',
   },
+  build: {
+    // The only >500 kB chunk is the on-demand Three.js memory theater; the first-screen bundle is ~160 kB gzip.
+    chunkSizeWarningLimit: 600,
+  },
   test: {
     globals: true,
     environment: 'jsdom',

@@ -1,9 +1,9 @@
 # ELF 漫游指南：交互式 ELF 学习项目实现计划
 
-> 文档版本：v0.7（M1 文件视角与 M2 生成、静态链接与链接脚本已完成：解析器、序章、第 1–5 章交互、真实样本变体与 golden 对照）  
-> 日期：2026-12-24  
+> 文档版本：v0.8（M1 文件视角、M2 生成/链接与 M3 装载与内存剧场已完成：解析器、序章、第 1–6 章交互、2D/3D 内存剧场、页表 TLB 实验室与真实样本变体）  
+> 日期：2026-12-25  
 > 工作目录：`elf_anim`  
-> 状态：M2 完成，下一步进入 M3 装载与内存剧场
+> 状态：M3 完成，下一步进入 M4 动态链接与 SONAME 链
 
 ---
 
@@ -381,6 +381,9 @@ C 源码 → 预处理(.i) → 编译(.s) → 汇编(.o) → 静态链接 → �
 
 **M2 样本扩展（2026-12-24）**：manifest（`phase: "M2"`，约 1.0 MB，SHA-256 `8f48bc29b3a296295093066bd041970825b05d23462965d1730bf721b78ee0e4`）现包含 6 个示例家族、34 个产物（29 个 ELF、1 个归档、4 个文本）、20 个源文件、14 个可运行输出；`calc` 与 `tiny` 新增 9 个 ELF、7 个源文件与 3 个真实失败链接 `scenarios`（`bad_order`、`duplicate_strong`、`overflow`）。`tiny_merge` 的 `linkWarnings` 保存真实 RWX 警告。`verify.mjs` 现执行 440 项检查：除原有 readelf/objdump/ar/nm、哈希、golden facts 与运行输出外，还会重跑 3 个失败链接情景，核对退出码、规范化后的 stdout/stderr 与“不残留输出文件”。连续两次重建 manifest SHA-256 一致。
 
+**M3 样本与校验（2026-12-25）**：M3 无需新增或重建样本——直接复用已有真实产物 `tiny_flat`（静态 ET_EXEC，3 LOAD）、`tiny_merge`（单 RWX LOAD + GNU_STACK）、`hello_pie`（动态 PIE，PT_INTERP + RELRO）、`hello_nopie`（动态 no-PIE，固定入口 0x401050）与 `greet`（glibc PIE + 版本脚本），共 5 个 ELF。`verify.mjs` 仍为 440 项检查通过，manifest 与 SHA-256 未变（`8f48bc29…`）。新增验证全部在前端测试与模型测试中：对 5 个真实 ELF 校验每个 PT_LOAD 的页对齐、`p_vaddr ≡ p_offset (mod p_align)`、运行时范围、零填充、VMA 不重叠、entry 在可执行 LOAD 内、节→段归属；并用真实文件字节核对入口指令字节（objdump vs 文件偏移）、用 manifest `readelf -l` 文本核对 PT_INTERP 字符串。页面额外读取 5 个 ELF 的真实 `objdump` 首两条入口指令（如 `hello_pie` 的 `f3 0f 1e fa endbr64` / `31 ed xor ebp,ebp`，`tiny_flat` 的 `48 c7 c0 01 00 00 00 mov rax,0x1` / `48 c7 c7 01 00 00 00 mov rdi,0x1`）。
+
+
 ### 5.2 构建与消费流程
 
 ```text
@@ -411,10 +414,10 @@ public/samples/
 | 层 | 选择 | 原因 |
 | --- | --- | --- |
 | 构建 | Vite 5.4 + TypeScript（strict） | 当前机器 Node 18.20.3 可直接运行；生态成熟、构建快；后续可升级 Node/Vite |
-| 框架 | React 18.3 + React Router 6 | 组件生态成熟，与 R3F 兼容稳定 |
+| 框架 | React 18.3 + React Router 6 | 组件生态成熟；第 3–6 章路由级懒加载，首屏包与章节包分离 |
 | 样式 | Tailwind CSS 3.4 + CSS 变量设计令牌 | 快速建立一致的主题、色义与响应式布局 |
 | 动效 | Motion（framer-motion 11 系列） | 2D 过渡、布局动画、`prefers-reduced-motion` 支持 |
-| 3D | Three.js + @react-three/fiber 8 + @react-three/drei 9 | 仅在内存剧场等必要场景使用，React 18 兼容 |
+| 3D | Three.js 0.188（原生 API，按需懒加载） | 仅第 6 章“内存剧场”使用。未引入 @react-three/fiber / drei：场景较小且需精细控制按需渲染、DPR 与 WebGL 上下文复用；独立 chunk 138.9 KB gzip，只在点击 3D 时加载 |
 | 状态 | Zustand（章节局部）+ URL 查询参数（可选深链） | 轻量；步骤、开关可分享、可测试 |
 | 图标 | lucide-react | 轻量、风格统一 |
 | 测试 | Vitest + Testing Library + Playwright | 解析器/模拟器单测、章节交互 E2E |
@@ -475,11 +478,11 @@ type Step<S> = {
 
 ### 6.5 Three.js 使用策略
 
-- **只在必要处使用**：第 6 章“内存剧场”是主场景；第 8 章可复用一个轻量 CPU/寄存器/调用栈视图（若 2D 更清晰则退回 2D），其余章节以 HTML/SVG 为主。
-- **2.5D 正交/轻等距**而非自由漫游：标签用 DOM 叠加层（`Html`）保证中文清晰；页块使用 `InstancedMesh`，总线数据包用少量动画对象，不建大量独立 mesh。
-- **按需渲染**：只在本章可见且正在动画/交互时渲染，降低 DPR 上限（如 1.5–1.75），离屏/隐藏标签页暂停；监听 WebGL context lost 并可恢复。
-- **降级路径**：无 WebGL、移动端低端设备、`prefers-reduced-motion` 用户使用 2D SVG 视图；2D 与 3D 共用同一组 snapshot，保证事实一致。
-- **懒加载**：Three.js 相关代码只在进入第 6/8 章时加载，不进入首屏包。
+- **只在必要处使用**：第 6 章“内存剧场”是唯一 3D 场景，但 2D SVG 是默认视图；其余章节全部是 HTML/SVG。第 8 章若需要 CPU/调用栈可视化再评估复用（2D 更清晰则不做 3D）。
+- **2.5D 轻透视**而非自由漫游：四列（文件段 → VMA → 页表/TLB → 物理帧与 CPU）沿 X 轴排开；中文标签用 DOM 叠加层通过相机投影定位，保证清晰；每个快照只建 ~20 个 box，总线数据包是单个发光球（仅 `trace` 存在时）。
+- **按需渲染与上下文复用**：WebGLRenderer 只在组件挂载时创建一次（切步骤只替换轻量 mesh，不泄漏上下文）；DPR 上限 1.5；停止播放后只渲染一帧，仅播放中才以 `requestAnimationFrame` 驱动数据包；标签页隐藏时取消 rAF；ResizeObserver 更新尺寸；监听 `webglcontextlost` 立即切回 2D。
+- **降级路径**：2D SVG 是默认视图；无 WebGL、`prefers-reduced-motion`、窄屏或 3D chunk 加载/运行失败时保持或自动切回 2D。2D 与 3D 共用同一份 `LoaderSnapshot`，地址与数值完全一致；reduced-motion 下禁用自动播放与 3D 按钮。
+- **懒加载**：`three` 只被 `MemoryTheater3D.tsx` 引用，而该组件通过 `React.lazy(() => import('./MemoryTheater3D'))` 在用户点击“3D 内存剧场”后才加载；第 3–6 章页面本身也做路由级懒加载，首屏 JS 从 193.7 KB gzip 降到 159.6 KB gzip。
 
 ### 6.6 性能与无障碍预算
 
@@ -509,7 +512,7 @@ type Step<S> = {
 | **M0 工程底座（已完成）** | 脚手架、设计令牌、布局壳、工具链、示例构建管线、解析器骨架与测试框架 | 可运行的导航壳站点；Colima + Ubuntu 24.04 容器（已验证）；6 个示例家族 / 26 个产物 / 首版 `manifest.json`；`verify.mjs` + golden tests；CI 工作流 | `lint/typecheck/test/build` 通过（42 个测试）；`verify.mjs` 310 项检查通过；连续重建字节一致 | 2–3 人日 |
 | **M1 文件视角（MVP v0.1，已完成）** | `elf-core` 完整只读解析；序章、第 1–2 章；HexViewer、FileMap、Symbol/Reloc 面板、视角透镜 | 可打开 21 个真实 ELF（含 `hello` / `calc/main.o` / `libgreet.so.1`），从字节读到节、段、符号、重定位、动态项、notes、GNU 版本表；首页实时预览与本地学习进度 | 与 `readelf` 逐字段一致（23 个 golden 用例）；跨视角联动与键盘测试通过；64 个测试、`lint/typecheck/build` 通过；桌面/移动端截图抽查；减少动效由 CSS + `useReducedMotion` 处理 | 5–7 人日 |
 | **M2 生成、静态链接与链接脚本（已完成）** | 第 3–5 章；编译流水线查看器；教学链接器与情景；链接脚本布局沙盘与真实 `tiny` 脚本变体 | 真实 `.i/.s/.o` 四栏流水线（-O0/-O2、行号/指令/重定位映射）；`calc` 归档顺序 / `--whole-archive` / 强-弱-重复强符号情景；8 条重定位补丁公式与真实 `calc` 字节核对；布局沙盘 5 个预设 + 开关，与 `tiny_default/flat/lma/merge` 的 readelf facts 逐字段一致；链接控制脚本 vs 版本脚本对照 | 34 个产物 / 29 个 ELF / 3 个失败链接情景，`verify.mjs` 440 项通过且连续重建一致；教学布局与重定位公式经真实 `calc` 字节与 map 验证（8/8 真实字节、教学 6/8 且其余差 0x10 可解释）；沙盘与 4 个真实 `tiny_*` 的 `readelf -S -l` 逐字段一致（53/53、37/37、45/45、29/29），overflow 与真实 ld 112 B 一致；99 个测试、`lint/typecheck/build` 通过 | 10–14 人日 |
-| **M3 装载与内存剧场** | 第 6 章；loader/paging 模拟；Three.js 场景与 2D 降级 | `execve` 时间线、ASLR/PIE 对比、4 级页表走查、缺页/TLB、section↔segment↔映射透镜 | 映射与页表不变量测试通过；3D 性能预算达标；2D 功能等价 | 7–10 人日 |
+| **M3 装载与内存剧场（已完成）** | 第 6 章；loader/paging 模拟；Three.js 场景与 2D 降级 | `loaderModel` 装载时间线（execve 校验 → load_bias → 逐 LOAD 映射 → PT_INTERP → 初始栈/auxv → 寄存器/解释器交接 → 首次取指缺页 → 4 级页表建立 → TLB 回填 → 同页 TLB 命中）；`PageTableLab` 支持 TLB 命中/未命中、按需缺页（P=0）、权限保护错误（P=1）、段错误；2D SVG（默认）与懒加载 Three.js 3D 内存剧场共用 `LoaderSnapshot`；程序头表、section ↔ segment ↔ mapping 透镜、PIE/no-PIE/ASLR 四情景对比与 auxv 表 | 5 个真实 ELF 的映射/页表/ASLR 不变量单测通过（`loaderModel.test.ts` 10 个用例，含入口指令字节对真实文件校验）；第 6 章交互测试 5 个；2D 为默认视图，3D chunk 独立懒加载（138.9 KB gzip）、渲染器只创建一次，DPR≤1.5，仅播放时 rAF；headless Firefox 实测 3D canvas 与 26 个投影标签、播放推进、2D↔3D 互切、reduced-motion 降级；首屏 JS 159.6 KB gzip（≤ 200 KB 预算），总测试 114 个通过 | 7–10 人日 |
 | **M4 动态链接与 SONAME** | 第 7 章；PLT/GOT 模拟；SONAME 依赖链、库搜索路径、符号版本、RELRO 对比 | “电话交换台”调用流、SONAME 档案链、lazy/NOW 对比、搜索与版本实验 | 使用真实 PLT/GOT/重定位/`SONAME`/`NEEDED`；两种绑定模式、搜索与版本匹配状态正确 | 6–9 人日 |
 | **M5 运行时与安全** | 第 8–9 章；运行时时间线、TLS、加固仪表盘、strip 实验、家族图鉴 | `_start→main→exit` 时间线、双线程 TLS、加固证据链 | 输出顺序与真实示例一致；徽章可追溯；可选扩展样本经过真实构建校验 | 6–8 人日 |
 | **M6 综合与发布（v1.0）** | 第 10 章；上传解析；挑战/进度；性能/无障碍收尾；部署与文档 | 总时间线、自由探索、题库、静态站点上线 | E2E 通过；Lighthouse 性能/无障碍 ≥ 90；无 P0 缺陷 | 5–7 人日 |
@@ -524,7 +527,7 @@ type Step<S> = {
 
 **建议启动方式**：先批准并完成 **M0 → M1**，产出第一个可点击评审版本；每个里程碑结束做一次演示和复盘再进入下一阶段。若更想尽早看到“内存剧场”，可在 M1 完成后把 M3 提前做垂直切片，但需先确认解析器与装载状态模型稳定；第 5 章链接脚本的预置变体可与 M3 并行准备。
 
-**当前进展（2026-12-24，M2 完成）**
+**当前进展（2026-12-25，M3 完成）**
 
 - **M0 基线**：Colima v0.10.3（`vz`）+ Ubuntu 24.04.5 容器；GCC 13.3.0 / GNU ld 2.42 / glibc 2.39；首次 git 提交 `9e9ff10` 归档 M0 成果；M1 提交 `27bcab4` 归档文件视角。
 - **解析器（`src/core/elf`）**：ELF 头、程序头 / 节头（含扩展编号）、字符串表、`.symtab/.dynsym`、`SHT_SYMTAB_SHNDX`、`RELA/REL`、`.dynamic`、notes、GNU 版本表与统一入口 `parseElf()`；所有错误都转为结构化 `ElfResult`，截断/非法输入不抛异常。23 个 golden 用例将全部 29 个真实 ELF 的已解析字段与 GNU readelf 输出逐项对照。
@@ -535,7 +538,15 @@ type Step<S> = {
 - **第 5 章（CH 05）**：`sandboxModel` 支持默认脚本与自定义 `MEMORY/SECTIONS/PHDRS/AT>` 教学子集：`default`、`flat`、`lma`、`merge`、`overflow` 五个预设与“按页分离 / 显式 PHDRS / AT> / ROM 容量”开关；与真实 `tiny_default`（53/53）、`tiny_flat`（37/37）、`tiny_lma`（45/45）、`tiny_merge`（29/29）的 `readelf -S -l` facts 逐字段一致（含 Section-to-Segment 映射测试），overflow 预测 112 B / `.text` 与真实 ld stderr 一致；`link_merge` 的 RWX 警告与真实 `linkWarnings` 对照；区域布局可视化、节/段表、逐字段对照明细、readelf 原文、真实脚本文件；独立对照卡片区分链接控制脚本（`-Wl,-T`，`tiny` 的 `.ld`）与版本脚本（`--version-script=greet.map`，`GREET_1.0`），并展示真实 `greet.map`。
 - **集成与质量**：路由/首页/侧栏/序章已接入第 3–5 章与 `M2 · 生成与链接` 标记，首页实时显示 29 个真实 ELF；`lint` / `typecheck` 通过；17 个测试文件共 99 个测试通过（golden、视角映射、序章/第 1–5 章交互、`pipelineModel`/`linkerModel`/`sandboxModel` 单测）；`npm run build` 通过，生产 JS 约 194 KB gzip、CSS 约 8.4 KB gzip；桌面 1440px 与移动 390px 截图抽查无页面级横向溢出。减少动效由全局 CSS 媒体查询与 Framer Motion `useReducedMotion` 处理。
 - **CI**：`.github/workflows/ci.yml` 保持不变：`frontend`（Node 20：lint、typecheck、test、build）与 `samples`（Docker 构建 Ubuntu 24.04 镜像 → 重建样本 → `verify.mjs` → `git diff --exit-code -- public/samples`）。
-- **下一步**：进入 M3（第 6 章 装载与内存剧场）：基于真实 ELF 的 `PT_LOAD` / `PT_INTERP` / `PT_GNU_STACK` 等表项做 `execve` 映射时间线、PIE/ASLR 对比、页表 / 缺页 / TLB 走查与 2D 降级；Three.js 仅用于空间/bus 场景并按需懒加载。
+- **M3 装载与内存剧场（第 6 章）**：
+  - `src/features/chapter06/loaderModel.ts`（纯函数，与 React/Three.js 解耦）：对真实 ELF 计算 load_bias（ET_EXEC 恒 0；ET_DYN 在 ASLR 开时取按页对齐的教学随机基址，ASLR 关时取固定教学基址）、解释器 AT_BASE（仅动态样本；示意大小 0x30000 / 入口偏移 0x2a000 均标注教学模拟）、栈顶/vDSO、逐 PT_LOAD 的页对齐 VMA（文件页、零填充页、末页尾部零填充、`p_vaddr ≡ p_offset (mod p_align)` 检查、PF 权限与 RWX 警告）、初始 2 页栈与 16 字节对齐的 argc/argv/envp/auxv 布局（AT_PHDR 优先取 PT_PHDR，其次取覆盖程序头表的 LOAD，`tiny_flat` 无映射则教学记 0；AT_ENTRY / AT_PHENT / AT_PHNUM / AT_PAGESZ 等逐项标注 `真实 ELF` / `参考实现` / `教学模拟`）。
+  - 时间线 `buildLoaderTimeline`：validate → bias → 逐 LOAD 映射（真实 p_offset/vaddr/filesz/memsz/flags）→ PT_INTERP（仅动态）→ stack → registers（动态样本先到示意解释器入口，再 `handoff` 到主程序 e_entry；静态直接到 e_entry，rdx=0）→ fetch-fault（TLB 空、走查缺在 PML4，`#PF` P=0）→ walk（补 3 个页表页 + 分配帧 + PTE = Present/User/可写/NX，走查 4 级全部命中）→ tlb-fill（重试走查命中后写 TLB）→ tlb-hit（同页下一条真实指令，TLB 命中不访问页表）。`tiny_flat` 11 步、`hello_pie` 14 步、`tiny_merge` 9 步。
+  - `walkPageTable` / `accessPage`：x86-64 4 级页表（PML4 47:39 / PDPT 38:30 / PD 29:21 / PT 20:12 / offset 11:0；每级 512 项 × 8 B），结果可重组出原 VA 与物理地址；TLB 为 8 项统一缓存（教学简化，满则淘汰最旧）；`PageTableLab` 从时间线末帧继续，目标页为入口代码页 / 只读数据页 / 数据与 `.bss` 页 / 初始栈页，访问类型为取指/读/写，覆盖：TLB 命中、TLB 未命中但 PTE 已存在（如栈页）、缺页（P=0，补齐页表页或复用已有页表页 + 分配帧 + 重试）、保护错误（P=1，写只读页 / 对 NX 页取指，TLB 命中时同样检查权限）、无 VMA 的 SIGSEGV；并在结果中显示 4 级走查、TLB 表与物理帧表。
+  - 2D 与 3D 剧场：`MemoryTheater2D.tsx` 是默认视图（SVG 四列：真实 ELF 文件段 → 已映射 VMA → CR3/4 级页表与 TLB → 物理帧与 CPU 寄存器；点击 VMA 与表格/透镜联动；窄屏在框内横向滑动）；`MemoryTheater3D.tsx` 仅在用户点击“3D 内存剧场”后由 `React.lazy` 懒加载 `three@0.188.0`（独立 chunk 547.8 KB raw / 138.9 KB gzip）。渲染器/相机/共享几何体只创建一次，切步骤只替换 content group 的轻量 mesh；DPR 上限 1.5；仅播放时间线时用 rAF 驱动总线数据包，暂停后按需渲染；标签用 DOM 叠加层按相机投影定位；`webglcontextlost`、初始化失败、reduced-motion 或无 WebGL 时切回/保持 2D；headless Firefox 验证 3D 可运行、切步骤复用同一 canvas、播放推进到步骤 13、2D↔3D 互切后 canvas 被正确移除。
+  - 页面其余模块：`/proc/<pid>/maps` 风格渐进 VMA 表（随步骤逐行出现，点击联动透镜/剧场）；寄存器与快照卡（rip/rsp/rdx/cr3/缺页次数/TLB/物理帧）；真实程序头表（13/6/5/4/2 个 p_type、运行时范围与内核/ld.so 用途）；视角透镜（PT_LOAD 真实字段 + SHF_ALLOC 节 `sh_addr + load_bias = 运行时 VA` + 页 + NOBITS 说明；非 SHF_ALLOC 节标为不进入内存）；PIE vs no-PIE 四情景对比（hello_nopie + ASLR 开 / hello_pie + 当前种子 / 下一随机种子 / ASLR 关，实时重算 load_bias、e_entry、AT_BASE、栈顶、vDSO）；auxv 表与初始栈帧视图。
+  - 路由与拆分：`ch/06` 接入，`readyChapterIds` 扩为 `00–06`，侧栏 `M3 · 装载与内存剧场`、页脚 v0.8；`App.tsx` 将第 3–6 章改为路由级 `React.lazy`，`vite.config.ts` 将 chunk 警告阈值调到 600 KB（唯一 >500 KB 的是按需 3D chunk）。构建产物：首屏 `index` 492.5 KB raw / **159.6 KB gzip**（≤200 KB 预算，低于 M2 的 193.7 KB）、`Chapter06Page` 108.3 KB raw / 35.7 KB gzip、Three 3D chunk 547.8 KB raw / 138.9 KB gzip、CSS 45.1 KB raw / 9.0 KB gzip。
+  - 测试与质量：新增 `loaderModel.test.ts`（10 个用例：5 个真实 ELF 映射不变量与入口字节/PT_INTERP 核对、tiny_flat/tiny_merge/hello_pie/hello_nopie 具体事实、节→段→运行时地址联动、ASLR/PIE/auxv/栈布局、页表走查重组、静态与动态时间线不变量、缺页/保护/TLB/容量淘汰）与 `Chapter06Page.test.tsx`（5 个用例：默认 tiny_flat 时间线 + 键盘 + 2D 降级、hello_pie/hello_nopie/ASLR/种子联动、透镜 + 程序头 + PIE 对比 + auxv、页表 TLB 实验室全流程、reduced-motion 降级）；`App.test.tsx` 规划章节测试改用 `/ch/07`，`chapters.test.ts` 更新到 M3。`lint` / `typecheck` 通过；19 个测试文件共 **114 个测试**通过；`npm run build` 通过（无 chunk 警告）。1440px 与 500px 截图抽查无页面级横向溢出。
+- **下一步**：进入 M4（第 7 章 动态链接与 SONAME 链）：基于真实 `greet` / `libgreet.so.1` / `greet_lazy` / `greet_norelro` / `greet_nopie` 的 PLT/GOT 字节、`.rela.plt`/`.rela.dyn`、`DT_NEEDED`/`DT_SONAME`/`DT_RUNPATH`、`DF_BIND_NOW`/`DF_1_NOW`、`PT_GNU_RELRO` 与 GNU 版本表，做“电话交换台”惰性绑定时间线、lazy vs NOW、SONAME 档案链、搜索路径与版本脚本匹配实验；按需在容器内追加真实样本（无 SONAME 库、版本不匹配、无 RUNPATH 等）并保持 `verify.mjs` / golden 校验可复现。
 
 ---
 
@@ -578,14 +589,13 @@ type Step<S> = {
 
 ## 9. 当前进展与下一步
 
-**M0、M1 与 M2 已完成（2026-12-24）**：M0 交付 Linux 验证环境、工程壳、首批真实样本、`manifest.json`、`verify.mjs` 与 CI；M1 交付完整只读 ELF 解析器、扩展 golden facts、序章、第 1–2 章交互、视角透镜、符号/重定位追踪与本地学习进度；M2 交付第 3–5 章交互（编译流水线四栏回放、静态链接工作台、链接脚本布局沙盘）、`calc` 弱/强符号与归档顺序情景、`tiny` 合并/溢出/LMA 变体，以及 440 项容器校验与 99 个前端测试（详见 2.3、5.1 与第 7 节进展）。当前 `npm run dev` 即可在真实产物上体验序章与第 1–5 章。
+**M0、M1、M2 与 M3 已完成（2026-12-25）**：M0 交付 Linux 验证环境、工程壳、首批真实样本、`manifest.json`、`verify.mjs` 与 CI；M1 交付完整只读 ELF 解析器、扩展 golden facts、序章、第 1–2 章交互、视角透镜、符号/重定位追踪与本地学习进度；M2 交付第 3–5 章交互（编译流水线四栏回放、静态链接工作台、链接脚本布局沙盘）、`calc` 弱/强符号与归档顺序情景、`tiny` 合并/溢出/LMA 变体；M3 交付第 6 章“装载与内存剧场”（`loaderModel` 纯函数装载模拟、execve 时间线、2D SVG 默认视图 + 懒加载 Three.js 3D 场景、4 级页表/TLB/缺页/保护错误实验室、section↔segment↔映射透镜、PIE/ASLR 四情景对比、auxv 与初始栈视图、路由级代码拆分），以及 440 项容器校验与 114 个前端测试（详见 2.3、5.1 与第 7 节进展）。当前 `npm run dev` 即可在真实产物上体验序章与第 1–6 章。
 
-接下来进入 **M3 装载与内存剧场**：
+接下来进入 **M4 动态链接与 SONAME 链**：
 
-1. **装载时间线**：基于真实 `hello_pie` / `hello_nopie` / `tiny_flat` 等 ELF 的 `PT_LOAD`、`PT_INTERP`、`PT_GNU_STACK` 与 `e_entry`，实现 `execve` → 映射 → 跳转入口的分步回放，明确教学模拟与内核真实行为的边界。
-2. **地址空间与页表**：页表 / 缺页 / TLB 走查，PIE vs 非 PIE 与 ASLR 对比；section ↔ segment ↔ 映射透镜保持与 M1 选中模型一致。
-3. **Three.js 内存剧场与 2D 降级**：仅在第 6 章空间/总线可视化处懒加载 Three.js，提供功能等价的 2D 视图与性能/无障碍边界。
-4. **样本与验证**：按需补充装载相关真实样本或 golden 字段，并保持 `verify.mjs`、golden tests 与 CI 可复现校验。
+1. **样本补强**：在容器内按需追加真实动态链接变体（无 SONAME 的库、版本不匹配/缺失、无 RUNPATH 等），维持 `verify.mjs` 与确定性重建；继续复用 `greet` / `libgreet.so.1` / `greet_lazy` / `greet_norelro` / `greet_nopie`。
+2. **第 7 章（动态链接）**：PLT/GOT 调用流与惰性绑定回填、lazy vs NOW 与 RELRO 权限差异、SONAME / NEEDED 档案链、构建期符号链接 vs 运行期加载、库搜索路径实验、GNU 符号版本匹配/不匹配与真实 ld.so 诊断、`LD_PRELOAD` 抢占、`dlopen/dlsym` / IFUNC 扩展卡片。
+3. **验证与降级**：所有 PLT/GOT 字节、动态段与版本表与真实产物逐项对照；与第 6 章的 `PT_INTERP` / 初始栈 / `AT_BASE` 教学模型衔接，明确区分真实 loader 行为与教学模拟。
 
 仍保留的默认取舍：TLS、IFUNC、CET、`.ko`/eBPF 放“扩展卡片/选做”，不阻塞主线；发布目标为中文单语纯静态站点，移动端提供 2D 降级。
 
