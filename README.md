@@ -25,7 +25,7 @@
 - **解析器**（`src/core/elf`）：ELF32/64、大小端、程序头/节头（含扩展编号）、字符串表、`.symtab`/`.dynsym` 与 `SHT_SYMTAB_SHNDX`、`RELA/REL`、`.dynamic`、notes、GNU 符号版本表；统一入口 `parseElf()` 返回结构化错误不抛异常；
 - **真实样本与 golden**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景、23 条真实 ld.so 运行实验；manifest 约 2.0 MB（SHA-256 `806cd77b…`），`facts` 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions；前端 `samples.golden.test.ts` 48 个测试将 46 个真实 ELF 的全部已解析字段与 GNU readelf 输出逐项对照；装载模型对 5 个真实 ELF 校验映射不变量、入口指令字节（objdump vs 文件）与 `PT_INTERP` 字符串（vs `readelf -l`）；动态链接模型对 greet 族真实字节校验 PLT/GOT/重定位、RELRO 页与版本匹配；运行时模型核对 `runtime`/`runtime_order` 的 `_start` 指令、GOT 槽、数组 RELATIVE addend、`fs:` 指令字节并逐步比对真实 stdout；安全模型校验加固证据链、strip 差异与 `.gnu_debuglink` CRC32；
 - **容器验证**：`verify.mjs` **778 项检查**通过，23 个可运行产物、3 个失败链接情景与 23 条 ld.so 运行实验复现（含 `LD_DEBUG=bindings` 节选重放），连续两次重建字节一致（SHA-256 `806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`）；
-- **质量**：`lint` / `typecheck` / `test`（**29 个文件、203 个测试**）/ `build` 全部通过；第 3–10 章路由级懒加载，首屏 JS 约 **158.6 KB gzip**（预算 ≤ 200 KB）、第 10 章 chunk 约 54.0 KB gzip（含总时间线 / 自由探索 / 挑战模式 / 速查表）、共享的 `runtimeModel` / `dynModel` / `secModel` chunk 约 11.3 / 7.6 / 7.1 KB gzip、Worker chunk 47.6 KB（原始）、第 8/9 章约 11.9 / 11.6 KB gzip、第 7 章约 24.2 KB gzip、第 6 章约 35.5 KB gzip、按需 3D chunk（Three.js）约 139.0 KB gzip、CSS 约 9.7 KB gzip；Headless Firefox 在 1440px 与 500px 下检查第 10 章无页面级横向溢出（`scrollWidth === clientWidth`），并在真实浏览器里验证了本地 ELF 上传、错误恢复与 **1.01 MiB 文件经 Web Worker 解析（开发服务 83 ms / 生产预览 106 ms）**；DOM 审计无未命名按钮 / 链接 / 输入框、无重复 id、单 h1、标题层级连贯；减少动效由全局 CSS 媒体查询、`useReducedMotion` 与 `prefers-reduced-motion` 检测处理（第 8 章与第 10 章时间线在 reduced-motion 下禁用自动播放）；
+- **质量**：`lint` / `typecheck` / `test`（**29 个文件、204 个测试**）/ `build` 全部通过；第 3–10 章路由级懒加载，首屏 JS 约 **158.6 KB gzip**（预算 ≤ 200 KB）、第 10 章 chunk 约 54.0 KB gzip（含总时间线 / 自由探索 / 挑战模式 / 速查表）、共享的 `runtimeModel` / `dynModel` / `secModel` chunk 约 11.3 / 7.6 / 7.1 KB gzip、Worker chunk 47.6 KB（原始）、第 8/9 章约 11.9 / 11.6 KB gzip、第 7 章约 24.2 KB gzip、第 6 章约 35.5 KB gzip、按需 3D chunk（Three.js）约 139.0 KB gzip、CSS 约 9.7 KB gzip；Headless Firefox 在 1440px 与 500px 下检查第 10 章无页面级横向溢出（`scrollWidth === clientWidth`），并在真实浏览器里验证了本地 ELF 上传、错误恢复与 **1.01 MiB 文件经 Web Worker 解析（开发服务 83 ms / 生产预览 106 ms）**；DOM 审计无未命名按钮 / 链接 / 输入框、无重复 id、单 h1、标题层级连贯；减少动效由全局 CSS 媒体查询、`useReducedMotion` 与 `prefers-reduced-motion` 检测处理（第 8 章与第 10 章时间线在 reduced-motion 下禁用自动播放）；
 - **CI**：`frontend`（lint/typecheck/test/build）与 `samples`（容器重建 + 校验 + 可复现性 diff）。
 
 ## 文档
@@ -40,7 +40,7 @@ npm install
 npm run dev        # http://127.0.0.1:5173
 npm run lint
 npm run typecheck
-npm test           # 203 tests，含 46 个真实 ELF golden 对照、第 6 章装载/页表模型、第 7 章 PLT/GOT/SONAME/版本模型、第 8 章运行时/TLS 模型、第 9 章安全/strip/家族模型、第 10 章总时间线/本地上传解析（含 Worker 客户端）/挑战与速查数据测试与 M1–M6 交互/键盘测试
+npm test           # 204 tests，含 46 个真实 ELF golden 对照、第 6 章装载/页表模型、第 7 章 PLT/GOT/SONAME/版本模型、第 8 章运行时/TLS 模型、第 9 章安全/strip/家族模型、第 10 章总时间线/本地上传解析（含 Worker 客户端）/挑战与速查数据测试与 M1–M6 交互/键盘测试
 npm run build
 ```
 
@@ -67,7 +67,7 @@ npm run preview    # 本地预览生产构建（默认 http://127.0.0.1:4173）
 
 ## 验证与无障碍记录（M6，2026-12-25）
 
-- **自动化**：`npm run lint`、`npm run typecheck`、`npm test`（29 文件 / 203 测试）、`npm run build` 通过；`npm run samples:verify` 778 项检查通过，manifest 哈希未变；两次 `npm run build` 输出一致。
+- **自动化**：`npm run lint`、`npm run typecheck`、`npm test`（29 文件 / 204 测试）、`npm run build` 通过；`npm run samples:verify` 778 项检查通过，manifest 哈希未变；两次 `npm run build` 输出一致。
 - **真实浏览器（Headless Firefox，1440×1000 与 500×900）**：第 10 章在桌面与窄屏均无页面级横向溢出；时间线 15 站、视角透镜、内置样本五透镜、上传成功 / 错误（非 ELF、ELF32、大端、AArch64、截断）/ 恢复、挑战答错→跳转、操作任务自动完成、速查表与规范链接全部实测；真实 **1.01 MiB 本地 ELF 通过 Web Worker 解析**（开发服务 83 ms / 生产预览 106 ms；页面无网络上传）。
 - **无障碍与减少动效**：DOM 审计无未命名按钮 / 链接 / 输入框，无重复 id，单 h1，标题层级 h1→h2→h3→h4 连贯；时间线可用键盘 `←/→/Home/End` 单步，所有透镜 / 步骤点 / 选项均为原生按钮并带 `aria-pressed`；跳过导航链接在首次 Tab 可见；`prefers-reduced-motion` 下禁用自动播放与平滑滚动，仍可手动单步；错误 / 状态区域使用 `role="alert"` / `role="status"`。
 - **说明**：本次发布环境没有可用的 Chrome / Lighthouse 运行器，未生成 Lighthouse 分数；以上为构建体积、真实浏览器交互、DOM 审计与减少动效检查的直接结果。

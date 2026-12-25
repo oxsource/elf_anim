@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
+import { ChapterHeader } from './ChapterHeader';
+import { chapters } from './chapters';
 import { resetSamplesCache } from '../data/samples';
 import { createSampleFetch } from '../test/sampleFetch';
 
@@ -28,6 +30,24 @@ afterEach(() => {
 });
 
 describe('App shell', () => {
+  it('renders a non-empty topic pill for every chapter header', () => {
+    for (const chapter of chapters) {
+      const { unmount } = render(
+        <MemoryRouter
+          initialEntries={[`/ch/${chapter.id}`]}
+          future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+        >
+          <ChapterHeader chapterId={chapter.id} />
+        </MemoryRouter>,
+      );
+      const pill = screen.getByText(chapter.topic);
+      expect(pill.tagName).toBe('SPAN');
+      expect(pill.className).toContain('rounded-full');
+      expect(pill.textContent?.trim()).toBe(chapter.topic);
+      unmount();
+    }
+  });
+
   it('renders the home page with the course map and live hero sample', async () => {
     renderAt('/');
     expect(

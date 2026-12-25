@@ -62,6 +62,7 @@ function scrollToChapters() {
 
 function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
   const Icon = chapterIcons[chapter.id] ?? Compass;
+  const topic = chapter.topic.trim();
   return (
     <Link
       to={`/ch/${chapter.id}`}
@@ -74,7 +75,7 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
           </span>
           <div>
             <p className="font-mono text-[11px] tracking-[0.18em] text-muted">CH {chapter.id}</p>
-            <p className="mt-0.5 text-[11px] font-medium text-rodata">{chapter.topic}</p>
+            {topic && <p className="mt-0.5 text-[11px] font-medium text-rodata">{topic}</p>}
           </div>
         </div>
         <span className="mono-chip hidden sm:inline-flex">{chapter.lens ?? '视角'}</span>

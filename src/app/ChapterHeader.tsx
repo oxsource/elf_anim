@@ -12,6 +12,8 @@ export function ChapterHeader({ chapterId, note }: ChapterHeaderProps) {
   const chapter = getChapter(chapterId);
   if (!chapter) return null;
   const Icon = chapterIcons[chapter.id] ?? Compass;
+  const topic = chapter.topic.trim();
+  const lens = chapter.lens?.trim() || '全视角';
 
   return (
     <header>
@@ -33,16 +35,18 @@ export function ChapterHeader({ chapterId, note }: ChapterHeaderProps) {
           <span className="rounded-full border border-code/30 bg-code/10 px-3 py-1 font-mono text-[11px] text-code">
             CH {chapter.id}
           </span>
-          <span className="rounded-full border border-data/30 bg-data/10 px-3 py-1 font-mono text-[11px] text-data">
-            {chapter.topic}
-          </span>
+          {topic && (
+            <span className="rounded-full border border-data/30 bg-data/10 px-3 py-1 font-mono text-[11px] text-data">
+              {topic}
+            </span>
+          )}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-rodata/35 bg-rodata/10 px-3 py-1 font-mono text-[11px] text-rodata">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
             真实 ELF 驱动
           </span>
           <span className="mono-chip">
             <Compass className="h-3 w-3" aria-hidden="true" />
-            {chapter.lens ?? '全视角'}
+            {lens}
           </span>
         </div>
 

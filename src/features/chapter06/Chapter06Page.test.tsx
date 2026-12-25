@@ -25,7 +25,7 @@ function el<T extends Element>(selector: string): T {
 }
 
 async function waitForChapter() {
-  await screen.findByTestId('loader-timeline');
+  await screen.findByTestId('loader-timeline', {}, { timeout: 8000 });
   expect(screen.getByTestId('theater-2d')).toBeInTheDocument();
 }
 

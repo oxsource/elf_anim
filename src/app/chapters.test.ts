@@ -25,7 +25,8 @@ describe('chapter catalog', () => {
       expect(chapter.question.length).toBeGreaterThan(0);
       expect(chapter.summary.length).toBeGreaterThan(0);
       expect(chapter.highlights.length).toBeGreaterThan(0);
-      expect(chapter.topic.length).toBeGreaterThan(0);
+      expect(chapter.topic.trim()).toBe(chapter.topic);
+      expect(chapter.topic.trim().length).toBeGreaterThan(0);
     }
   });
 

@@ -415,6 +415,7 @@ export function ProloguePage() {
           {chapters.map((chapter) => {
             const Icon = chapterIcons[chapter.id] ?? Compass;
             const isVisited = visited.includes(chapter.id);
+            const topic = chapter.topic.trim();
             return (
               <Link
                 key={chapter.id}
@@ -436,9 +437,11 @@ export function ProloguePage() {
                       {chapter.shortTitle}
                     </span>
                   </span>
-                  <span className="mt-0.5 block truncate font-mono text-[9.5px] text-muted">
-                    {chapter.topic}
-                  </span>
+                  {topic && (
+                    <span className="mt-0.5 block truncate font-mono text-[9.5px] text-muted">
+                      {topic}
+                    </span>
+                  )}
                 </span>
                 {isVisited ? (
                   <CheckCircle2 className="h-4 w-4 shrink-0 text-rodata" aria-label="已探索" />
