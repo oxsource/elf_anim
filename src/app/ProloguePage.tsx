@@ -151,9 +151,9 @@ const JOURNEY_PHASES = [
     numeral: 'I',
     label: '生成',
     range: '01 → 03',
-    caption: 'C 源码经过预处理、编译与汇编，变成带重定位信息的可重定位目标文件。',
+    caption: 'C 源码经预处理、编译、汇编，成为可重定位目标文件。',
     accent: 'text-code',
-    waypoint: 'border-code/60 bg-code/10 text-code',
+    waypoint: 'border-code bg-code text-ink',
     rail: 'from-code/60 via-code/25 to-transparent',
   },
   {
@@ -161,9 +161,9 @@ const JOURNEY_PHASES = [
     numeral: 'II',
     label: '链接与成品',
     range: '04 → 05',
-    caption: '链接脚本安排节与段的地址，链接器把输入合并成最终 ELF 成品。',
+    caption: '链接脚本安排节与段地址，链接器合并出 ELF。',
     accent: 'text-rodata',
-    waypoint: 'border-rodata/60 bg-rodata/10 text-rodata',
+    waypoint: 'border-rodata bg-rodata text-ink',
     rail: 'from-rodata/60 via-rodata/25 to-transparent',
   },
   {
@@ -171,9 +171,9 @@ const JOURNEY_PHASES = [
     numeral: 'III',
     label: '装载与运行',
     range: '06 → 08',
-    caption: '内核按 PT_LOAD 映射，ld.so 完成绑定，运行时从 _start 接力到退出。',
+    caption: '内核映射段，ld.so 绑定符号，运行时接力到退出。',
     accent: 'text-data',
-    waypoint: 'border-data/60 bg-data/10 text-data',
+    waypoint: 'border-data bg-data text-ink',
     rail: 'from-data/60 via-data/25 to-transparent',
   },
   {
@@ -181,9 +181,9 @@ const JOURNEY_PHASES = [
     numeral: 'IV',
     label: '安全与综合',
     range: '09 → 10',
-    caption: '从加固证据、strip 与 ELF 家族，走到独立读懂任意一个 ELF。',
+    caption: '从加固证据、strip 与家族图鉴，到读懂任意 ELF。',
     accent: 'text-bss',
-    waypoint: 'border-bss/60 bg-bss/10 text-bss',
+    waypoint: 'border-bss bg-bss text-ink',
     rail: 'from-bss/60 via-bss/25 to-transparent',
   },
 ] as const;
@@ -246,7 +246,7 @@ export function ProloguePage() {
         note="先拿一张地图：后面每一章都会回到同一份真实 ELF，只是换一个角色、换一张表来读它。"
       />
 
-      <section className="panel relative mt-8 overflow-hidden p-5 sm:p-6" aria-labelledby="journey-title">
+      <section className="panel relative mt-8 overflow-hidden p-5 sm:p-7" aria-labelledby="journey-title">
         <div className="grid-mask pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
@@ -271,12 +271,12 @@ export function ProloguePage() {
           </div>
         </div>
 
-        <div className="relative mt-6" data-testid="journey-roadmap">
+        <div className="relative mt-8" data-testid="journey-roadmap">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-3.5 hidden h-px bg-gradient-to-r from-code/70 via-data/45 to-bss/60 min-[1360px]:block"
+            className="pointer-events-none absolute inset-x-0 top-4 hidden h-px bg-gradient-to-r from-code/70 via-data/45 to-bss/60 min-[1360px]:block"
           />
-          <ol className="relative grid gap-x-5 gap-y-8 md:grid-cols-2 min-[1360px]:grid-cols-4">
+          <ol className="relative grid gap-x-6 gap-y-10 md:grid-cols-2 min-[1360px]:grid-cols-4">
             {JOURNEY_PHASES.map((phase, phaseIndex) => {
               const phaseStages = JOURNEY_STAGES.filter((stage) => stage.phase === phase.id);
               return (
@@ -288,48 +288,48 @@ export function ProloguePage() {
                   {phaseIndex < JOURNEY_PHASES.length - 1 && (
                     <ArrowRight
                       aria-hidden="true"
-                      className="absolute -right-4 top-3.5 hidden h-3 w-3 -translate-y-1/2 text-muted/80 min-[1360px]:block"
+                      className="absolute -right-[18px] top-4 hidden h-3 w-3 -translate-y-1/2 text-muted/80 min-[1360px]:block"
                     />
                   )}
                   <span
                     aria-hidden="true"
                     className={clsx(
-                      'pointer-events-none absolute bottom-0 left-[13px] top-3.5 w-0.5 bg-gradient-to-b',
+                      'pointer-events-none absolute bottom-0 left-[15px] top-4 w-0.5 bg-gradient-to-b',
                       phase.rail,
                     )}
                   />
                   <div className="relative">
                     <span
                       className={clsx(
-                        'relative z-10 flex h-7 w-7 items-center justify-center rounded-full border bg-ink font-mono text-[10px] font-semibold',
+                        'relative z-10 flex h-8 w-8 items-center justify-center rounded-full border font-mono text-[11px] font-semibold',
                         phase.waypoint,
                       )}
                     >
                       {phase.numeral}
                     </span>
-                    <div className="mt-2 pl-10">
-                      <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-muted">
+                    <div className="mt-3 pl-11">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
                         Phase {phase.numeral} · {phase.range}
                       </p>
-                      <h3 className={clsx('text-[13.5px] font-semibold leading-5', phase.accent)}>
+                      <h3 className={clsx('mt-0.5 text-[14px] font-semibold leading-5', phase.accent)}>
                         {phase.label}
                       </h3>
                     </div>
                   </div>
-                  <p className="relative mt-1.5 pl-10 text-[11.5px] leading-5 text-muted">
+                  <p className="relative mt-2 pl-11 text-[12px] leading-6 text-muted">
                     {phase.caption}
                   </p>
-                  <ol className="relative mt-2.5">
+                  <ol className="relative mt-3 space-y-1">
                     {phaseStages.map((stage) => (
                       <li key={stage.id}>
                         <Link
                           to={stage.link}
                           data-testid={`journey-stop-${stage.id}`}
-                          className="group -mx-2 flex gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/55"
+                          className="group -mx-2 flex gap-3 rounded-xl px-2 py-2.5 transition-colors hover:bg-surface-2/55"
                         >
                           <span
                             className={clsx(
-                              'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-ink font-mono text-[9.5px] font-semibold transition-colors group-hover:border-code/60',
+                              'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border bg-ink font-mono text-[10px] font-semibold transition-colors group-hover:border-code/60',
                               stage.tone,
                               stage.border,
                             )}
@@ -338,21 +338,21 @@ export function ProloguePage() {
                           </span>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
-                              <h4 className="text-[13px] font-semibold leading-5 text-paper transition-colors group-hover:text-code">
+                              <h4 className="text-[13.5px] font-semibold leading-5 text-paper transition-colors group-hover:text-code">
                                 {stage.title}
                               </h4>
-                              <span className="mt-0.5 shrink-0 font-mono text-[9px] tracking-wider text-muted">
+                              <span className="mt-1 shrink-0 font-mono text-[9.5px] tracking-wider text-muted">
                                 CH {stage.chapter}
                               </span>
                             </div>
-                            <p className={clsx('mt-0.5 break-all font-mono text-[10px] leading-4', stage.tone)}>
+                            <p className={clsx('mt-1 break-all font-mono text-[10.5px] leading-4', stage.tone)}>
                               {stage.sub}
                             </p>
-                            <p className="mt-1 text-[11.5px] leading-5 text-muted">{stage.detail}</p>
-                            <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-muted transition-colors group-hover:text-code">
+                            <p className="mt-1.5 text-[12px] leading-[1.65] text-muted">{stage.detail}</p>
+                            <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors group-hover:text-code">
                               去第 {stage.chapter} 章
                               <ArrowRight
-                                className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5"
+                                className="h-3 w-3 transition-transform group-hover:translate-x-0.5"
                                 aria-hidden="true"
                               />
                             </span>
