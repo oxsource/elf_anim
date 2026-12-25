@@ -62,7 +62,7 @@ function scrollToChapters() {
 
 function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
   const Icon = chapterIcons[chapter.id] ?? Compass;
-  const topic = chapter.topic.trim();
+  const topic = chapter.topic?.trim() ?? '';
   return (
     <Link
       to={`/ch/${chapter.id}`}

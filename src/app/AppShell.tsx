@@ -107,7 +107,7 @@ export function AppShell() {
                           <span className="block text-[13px] font-medium leading-5">
                             {chapter.shortTitle}
                           </span>
-                          {chapter.topic.trim() && (
+                          {chapter.topic?.trim() && (
                             <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-muted/75">
                               {chapter.topic.trim()}
                             </span>

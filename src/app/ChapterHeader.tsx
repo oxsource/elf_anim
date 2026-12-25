@@ -12,7 +12,7 @@ export function ChapterHeader({ chapterId, note }: ChapterHeaderProps) {
   const chapter = getChapter(chapterId);
   if (!chapter) return null;
   const Icon = chapterIcons[chapter.id] ?? Compass;
-  const topic = chapter.topic.trim();
+  const topic = chapter.topic?.trim() ?? '';
   const lens = chapter.lens?.trim() || '全视角';
 
   return (

@@ -415,7 +415,7 @@ export function ProloguePage() {
           {chapters.map((chapter) => {
             const Icon = chapterIcons[chapter.id] ?? Compass;
             const isVisited = visited.includes(chapter.id);
-            const topic = chapter.topic.trim();
+            const topic = chapter.topic?.trim() ?? '';
             return (
               <Link
                 key={chapter.id}
