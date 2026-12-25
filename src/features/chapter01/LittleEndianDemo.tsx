@@ -87,20 +87,22 @@ export function LittleEndianDemo({ header, bytes }: { header: ElfHeader; bytes: 
                 0x{hexRaw(item.byte, 2)}
               </div>
               <div className="mt-1 font-mono text-[10px] text-muted">{item.order}</div>
-              <AnimatePresence initial={false} mode="wait">
-                {step >= 1 && (
-                  <motion.div
-                    key={`weight-${step}`}
-                    initial={{ opacity: 0, y: 4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: -4 }}
-                    transition={transition}
-                    className="mt-2 rounded-md border border-data/25 bg-ink/50 px-2 py-1 font-mono text-[10.5px] text-data"
-                  >
-                    × 256^{item.exponent} = × {item.weight}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <div className="mt-1.5 flex h-[26px] items-center justify-center" data-testid="weight-slot">
+                <AnimatePresence initial={false} mode="wait">
+                  {step >= 1 && (
+                    <motion.div
+                      key={`weight-${step}`}
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={transition}
+                      className="whitespace-nowrap rounded-md border border-data/25 bg-ink/50 px-2 py-0.5 font-mono text-[10.5px] leading-4 text-data"
+                    >
+                      × 256^{item.exponent} = × {item.weight}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
             </motion.div>
           ))}
           <div className="flex items-center justify-center px-1 font-mono text-lg text-muted" aria-hidden="true">
@@ -145,7 +147,11 @@ export function LittleEndianDemo({ header, bytes }: { header: ElfHeader; bytes: 
           </motion.div>
         </div>
 
-        <div className="mt-3 min-h-[52px] rounded-lg border border-line/60 bg-surface/60 px-3 py-2 font-mono text-[11px] leading-6 text-paper/90" aria-live="polite">
+        <div
+          className="mt-3 h-[66px] overflow-y-auto rounded-lg border border-line/60 bg-surface/60 px-3 py-2 font-mono text-[11px] leading-6 text-paper/90 sm:h-[52px]"
+          aria-live="polite"
+          data-testid="endian-explanation"
+        >
           {step === 0 && (
             <span>
               文件里先读到 <span className="text-code">0x{hexRaw(low, 2)}</span>，再读到{' '}

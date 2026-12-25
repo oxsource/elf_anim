@@ -1,10 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, FileText, Layers } from 'lucide-react';
+import { ArrowRight, BookOpen, Layers } from 'lucide-react';
 import type { ElfHeader } from '../../core/elf';
 import { SectionHeading } from '../../components/Feedback';
-import { SPEC_DOWNLOADS } from '../../data/downloads';
-
-const GABI_SPEC = SPEC_DOWNLOADS.find((spec) => spec.id === 'gabi41');
 
 const SECTION_READERS = ['链接器 ld', '调试器 gdb', 'readelf / objdump'];
 const PROGRAM_READERS = ['内核 execve', '动态链接器 ld.so'];
@@ -179,88 +176,6 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
             章由 PT_DYNAMIC 进入动态链接。
           </p>
         </article>
-      </div>
-
-      <div
-        className="mt-4 rounded-2xl border border-line/80 bg-ink/50 p-4"
-        data-testid="spec-quotes"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <BookOpen className="h-4 w-4 text-code" aria-hidden="true" />
-            <h3 className="text-[13.5px] font-semibold text-paper">规范原文：两种并行视图</h3>
-            <span className="font-mono text-[10px] text-muted">System V gABI 4.1 · 节选</span>
-          </div>
-          <a
-            href={GABI_SPEC?.href ?? './downloads/specs/system-v-abi-gabi4.1.pdf'}
-            target="_blank"
-            rel="noreferrer noopener"
-            className="inline-flex items-center gap-1.5 text-[11px] text-code transition-colors hover:underline"
-          >
-            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-            打开 gABI 4.1 PDF（序章可下载）
-          </a>
-        </div>
-
-        <div className="mt-3 grid gap-3 md:grid-cols-2">
-          <blockquote className="rounded-xl border border-line/70 bg-surface/40 p-3 md:col-span-2">
-            <p className="text-[12px] leading-6 text-paper/90">
-              “For convenience and efficiency, the object file format provides parallel views of a
-              file’s contents, reflecting the differing needs of these activities.”
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
-              为了同时服务链接与执行，ELF 为同一份文件内容提供两张并行的视图。
-            </p>
-            <footer className="mt-1.5 font-mono text-[9.5px] text-muted/80">
-              — System V gABI 4.1, Chapter 4 · Object Files
-            </footer>
-          </blockquote>
-
-          <blockquote className="rounded-xl border border-code/20 bg-code/5 p-3">
-            <p className="text-[12px] leading-6 text-paper/90">
-              “An executable or shared object file’s program header table is an array of structures,
-              each describing a segment or other information the system needs to prepare the program
-              for execution.”
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
-              程序头表逐项描述“段”：系统准备执行程序时需要的映射与信息。
-            </p>
-            <footer className="mt-1.5 font-mono text-[9.5px] text-muted/80">
-              — System V gABI 4.1, Chapter 5 · Program Header
-            </footer>
-          </blockquote>
-
-          <blockquote className="rounded-xl border border-rodata/20 bg-rodata/5 p-3">
-            <p className="text-[12px] leading-6 text-paper/90">
-              “A program header table, if present, tells the system how to create a process image.
-              Files used to build a process image (execute a program) must have a program header
-              table; relocatable files do not need one. A section header table contains information
-              describing the file’s sections. … Files used during linking must have a section header
-              table; other object files may or may not have one.”
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
-              程序头表负责“创建进程镜像”，可执行 / 共享对象必须有；节头表描述各节，参与链接的文件必须有，其他文件可以没有。
-            </p>
-            <footer className="mt-1.5 font-mono text-[9.5px] text-muted/80">
-              — System V gABI 4.1, Chapter 4 · Object Files
-            </footer>
-          </blockquote>
-
-          <blockquote className="rounded-xl border border-line/70 bg-surface/40 p-3 md:col-span-2">
-            <p className="text-[12px] leading-6 text-paper/90">
-              “Although the figure shows the program header table immediately after the ELF header,
-              and the section header table following the sections, actual files may differ.
-              Moreover, sections and segments have no specified order. Only the ELF header has a
-              fixed position in the file.”
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-5 text-muted">
-              两张表与节、段在文件中的先后并不固定，只有 ELF 头永远在偏移 0；它们的真实位置要靠 e_phoff / e_shoff 去找。
-            </p>
-            <footer className="mt-1.5 font-mono text-[9.5px] text-muted/80">
-              — System V gABI 4.1, Chapter 4 · Object Files
-            </footer>
-          </blockquote>
-        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-code/25 bg-code/5 px-4 py-3.5">

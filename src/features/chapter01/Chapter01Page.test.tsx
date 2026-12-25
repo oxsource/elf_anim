@@ -152,6 +152,9 @@ describe('Chapter 01 · ELF header byte microscope', () => {
 
     // Little-endian demo: e_type 03 00 -> 0x0003; switch to e_machine 3e 00 -> 0x003e.
     const endian = screen.getByTestId('endian-demo');
+    // Both byte cards reserve a fixed weight slot even on step 1, so steps never change height.
+    expect(within(endian).getAllByTestId('weight-slot')).toHaveLength(2);
+    expect(within(endian).getByTestId('endian-explanation')).toHaveClass('h-[66px]', 'sm:h-[52px]');
     fireEvent.click(within(endian).getByRole('button', { name: /下一步/ }));
     expect(within(endian).queryByTestId('endian-result')).not.toBeInTheDocument();
     fireEvent.click(within(endian).getByRole('button', { name: /下一步/ }));
@@ -204,15 +207,10 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(execution).toHaveTextContent('第 6 章');
     expect(execution).toHaveTextContent('第 7 章');
 
-    // Specification quotes from System V gABI 4.1 (Chapters 4 and 5).
-    const quotes = within(bridge).getByTestId('spec-quotes');
-    expect(quotes).toHaveTextContent(/parallel views of a\s+file’s contents/);
-    expect(quotes).toHaveTextContent(/tells the system how to create a process image/);
-    expect(quotes).toHaveTextContent(/Only the ELF header has a\s+fixed position in the file/);
-    expect(quotes).toHaveTextContent('Chapter 4 · Object Files');
-    expect(quotes).toHaveTextContent('Chapter 5 · Program Header');
-    const specLink = within(quotes).getByRole('link', { name: /打开 gABI 4.1 PDF/ });
-    expect(specLink).toHaveAttribute('href', './downloads/specs/system-v-abi-gabi4.1.pdf');
+    // The bridge points back to the spec by chapter reference; raw spec quotes are not repeated here.
+    expect(bridge).toHaveTextContent('System V gABI 4.1 · Ch.4 / Ch.5');
+    expect(within(bridge).queryByTestId('spec-quotes')).toBeNull();
+    expect(bridge.textContent).not.toContain('For convenience and efficiency');
 
     // Bridge CTA keeps the current real sample and goes to chapter 2.
     expect(within(bridge).getByTestId('bridge-to-ch02')).toHaveAttribute(
