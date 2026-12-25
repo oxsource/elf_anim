@@ -173,6 +173,72 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(window.localStorage.getItem('elf-anim:progress:v1')).toBeNull();
   });
 
+  it('ends with spec quotes and a bridge from the ELF header to program and section headers', async () => {
+    renderAt('/ch/01');
+    await screen.findByTestId('header-hex-viewer');
+
+    const bridge = screen.getByTestId('header-to-tables');
+    expect(
+      within(bridge).getByRole('heading', {
+        name: /头部之后：为什么还需要程序头表和节头表/,
+      }),
+    ).toBeInTheDocument();
+
+    // Linking view card: real e_shoff / e_shentsize / e_shnum values from hello_pie.
+    const linking = within(bridge).getByTestId('view-linking-card');
+    expect(linking).toHaveTextContent('LINKING VIEW · 链接视图');
+    expect(linking).toHaveTextContent('e_shoff');
+    expect(linking).toHaveTextContent('0x39c8');
+    expect(linking).toHaveTextContent('64 B × 37 = 2,368 B');
+    expect(linking).toHaveTextContent('e_shstrndx');
+    expect(linking).toHaveTextContent('第 2 章读节');
+    expect(linking).toHaveTextContent('第 4 章');
+    expect(linking).toHaveTextContent('第 5 章');
+
+    // Execution view card: real e_phoff / e_phentsize / e_phnum values from hello_pie.
+    const execution = within(bridge).getByTestId('view-execution-card');
+    expect(execution).toHaveTextContent('EXECUTION VIEW · 执行视图');
+    expect(execution).toHaveTextContent('e_phoff');
+    expect(execution).toHaveTextContent('0x40');
+    expect(execution).toHaveTextContent('56 B × 13 = 728 B');
+    expect(execution).toHaveTextContent('第 6 章');
+    expect(execution).toHaveTextContent('第 7 章');
+
+    // Specification quotes from System V gABI 4.1 (Chapters 4 and 5).
+    const quotes = within(bridge).getByTestId('spec-quotes');
+    expect(quotes).toHaveTextContent(/parallel views of a\s+file’s contents/);
+    expect(quotes).toHaveTextContent(/tells the system how to create a process image/);
+    expect(quotes).toHaveTextContent(/Only the ELF header has a\s+fixed position in the file/);
+    expect(quotes).toHaveTextContent('Chapter 4 · Object Files');
+    expect(quotes).toHaveTextContent('Chapter 5 · Program Header');
+    const specLink = within(quotes).getByRole('link', { name: /打开 gABI 4.1 PDF/ });
+    expect(specLink).toHaveAttribute('href', './downloads/specs/system-v-abi-gabi4.1.pdf');
+
+    // Bridge CTA keeps the current real sample and goes to chapter 2.
+    expect(within(bridge).getByTestId('bridge-to-ch02')).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=hello%2Fhello_pie',
+    );
+
+    // hello.o (ET_REL) has no program header table; the execution card explains why.
+    fireEvent.change(screen.getByLabelText('选择真实样本'), {
+      target: { value: 'hello/hello.o' },
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('no-program-headers-note')).toBeInTheDocument();
+    });
+    const relBridge = screen.getByTestId('header-to-tables');
+    expect(within(relBridge).getByTestId('no-program-headers-note')).toHaveTextContent('ET_REL');
+    expect(within(relBridge).getByTestId('no-program-headers-note')).toHaveTextContent('e_phnum = 0');
+    expect(within(relBridge).getByTestId('view-execution-card')).toHaveTextContent(
+      '0 B × 0 = 0 B',
+    );
+    expect(within(relBridge).getByTestId('bridge-to-ch02')).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=hello%2Fhello.o',
+    );
+  });
+
   it('switches to the ET_REL hello.o artifact and resets header state', async () => {
     renderAt('/ch/01');
     await screen.findByTestId('header-hex-viewer');

@@ -13,6 +13,7 @@ import {
   HeaderFieldLayoutMap,
 } from './HeaderFieldPanels';
 import { HeaderHexViewer } from './HeaderHexViewer';
+import { HeaderToTablesSection } from './HeaderToTables';
 import {
   computeHeaderFields,
   HEADER_TONE_CLASSES,
@@ -383,6 +384,8 @@ function HeaderLab({
           </span>
         </div>
       </section>
+
+      <HeaderToTablesSection header={header} path={path} />
     </div>
   );
 }
