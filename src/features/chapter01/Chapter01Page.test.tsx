@@ -60,10 +60,14 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     const fieldMap = screen.getByTestId('header-field-map');
     expect(fieldMap.querySelectorAll('[data-field-row]')).toHaveLength(8);
     expect(fieldMap.querySelectorAll('[data-field-card]')).toHaveLength(20);
-    expect(el<HTMLElement>('[data-field-card="magic"]').style.gridColumn).toBe('1 / span 4');
-    expect(el<HTMLElement>('[data-field-card="class"]').style.gridColumn).toBe('5 / span 1');
-    expect(el<HTMLElement>('[data-field-card="type"]').style.gridColumn).toBe('1 / span 2');
-    expect(el<HTMLElement>('[data-field-card="entry"]').style.gridColumn).toBe('1 / span 8');
+    expect(el('[data-field-card="magic"]')).toHaveAttribute('data-start', '1');
+    expect(el('[data-field-card="magic"]')).toHaveAttribute('data-span', '4');
+    expect(el('[data-field-card="class"]')).toHaveAttribute('data-start', '5');
+    expect(el('[data-field-card="class"]')).toHaveAttribute('data-span', '1');
+    expect(el('[data-field-card="type"]')).toHaveAttribute('data-start', '1');
+    expect(el('[data-field-card="type"]')).toHaveAttribute('data-span', '2');
+    expect(el('[data-field-card="entry"]')).toHaveAttribute('data-start', '1');
+    expect(el('[data-field-card="entry"]')).toHaveAttribute('data-span', '8');
     expect(document.querySelector('[data-field-row="00"]')?.querySelectorAll('[data-field-card]')).toHaveLength(5);
     expect(document.querySelector('[data-field-row="08"]')?.querySelectorAll('[data-field-card]')).toHaveLength(2);
     expect(document.querySelector('[data-field-row="10"]')?.querySelectorAll('[data-field-card]')).toHaveLength(3);
@@ -131,7 +135,7 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x003e');
   });
 
-  it('runs the little-endian step demo and both header challenges on real bytes', async () => {
+  it('runs the little-endian step demo and omits the removed challenge section', async () => {
     renderAt('/ch/01');
     await screen.findByTestId('header-hex-viewer');
 
@@ -146,26 +150,13 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     fireEvent.click(within(endian).getByRole('button', { name: /3\. 合成结果/ }));
     expect(within(endian).getByTestId('endian-result')).toHaveTextContent('0x003e');
 
-    const challenge = screen.getByTestId('header-challenge');
-
-    // Type challenge: correct + wrong feedback with real evidence bytes.
-    fireEvent.click(within(challenge).getByRole('button', { name: /ET_DYN/ }));
-    expect(within(challenge).getByText(/回答正确/)).toBeInTheDocument();
-    fireEvent.click(within(challenge).getByRole('button', { name: /ET_REL/ }));
-    expect(within(challenge).getByText(/再看一眼偏移 16–17/)).toBeInTheDocument();
-
-    // Find e_entry start byte: wrong click then corrected click.
-    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
-    fireEvent.click(hexByte(16));
-    expect(within(challenge).getByText(/你点击的是偏移 16/)).toBeInTheDocument();
-    expect(within(challenge).getByText(/e_type/)).toBeInTheDocument();
-    fireEvent.click(within(challenge).getByRole('button', { name: /再试一次/ }));
-    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
-    fireEvent.click(hexByte(24));
-    expect(within(challenge).getByText(/正确！偏移 24/)).toBeInTheDocument();
-    expect(hexByte(24)).toHaveAttribute('data-active', 'true');
+    // The former challenge section is intentionally gone from chapter 1.
+    expect(screen.queryByTestId('header-challenge')).toBeNull();
+    expect(screen.queryByRole('heading', { name: /两道小挑战/ })).toBeNull();
+    expect(document.body.textContent).not.toContain('Check yourself');
 
     // Raw readelf -h output from the manifest is shown verbatim.
+    expect(screen.getByRole('heading', { name: /与 GNU readelf -h 的真实输出对照/ })).toBeInTheDocument();
     expect(screen.getByText(/Entry point address:\s+0x1060/)).toBeInTheDocument();
     expect(screen.getByText(/Start of section headers:\s+14792/)).toBeInTheDocument();
     expect(window.localStorage.getItem('elf-anim:progress:v1')).toBeNull();
@@ -188,16 +179,15 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(screen.queryByText('PT_LOAD[3]')).not.toBeInTheDocument();
     expect(screen.getByText(/Entry point address:\s+0x0/)).toBeInTheDocument();
 
-    // Type challenge now expects ET_REL, and old feedback state was reset.
-    const challenge = screen.getByTestId('header-challenge');
-    expect(within(challenge).queryByText(/回答正确/)).not.toBeInTheDocument();
-    fireEvent.click(within(challenge).getByRole('button', { name: /ET_REL/ }));
-    expect(within(challenge).getByText(/回答正确/)).toBeInTheDocument();
+    // Selecting the type field decodes the new artifact's real bytes.
+    fireEvent.click(el('[data-field-card="type"]'));
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
+    expect(screen.getByTestId('decoded-value')).toHaveTextContent('ET_REL');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0001');
 
     // e_entry in hello.o still starts at byte offset 24; its value is zero.
-    fireEvent.click(within(challenge).getByRole('button', { name: '开始找 e_entry' }));
     fireEvent.click(hexByte(24));
-    expect(within(challenge).getByText(/正确！偏移 24/)).toBeInTheDocument();
+    expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'entry');
     expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0000000000000000');
   });
 });

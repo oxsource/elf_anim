@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -46,6 +46,24 @@ describe('App shell', () => {
       expect(pill.textContent?.trim()).toBe(chapter.topic);
       unmount();
     }
+  });
+
+  it('collapses the desktop course map to a narrow numbered rail and expands it again', () => {
+    renderAt('/ch/01');
+    const aside = screen.getByRole('complementary', { name: '课程侧栏' });
+    expect(aside).toHaveClass('w-[276px]');
+    expect(within(aside).getByText('编译流水线')).toBeInTheDocument();
+
+    fireEvent.click(within(aside).getByRole('button', { name: '折叠侧栏' }));
+    expect(aside).toHaveClass('w-[72px]');
+    expect(within(aside).queryByText('编译流水线')).toBeNull();
+    expect(within(aside).getByRole('link', { name: /第 03 章/ })).toBeInTheDocument();
+    const expand = within(aside).getByRole('button', { name: '展开侧栏' });
+    expect(expand).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(expand);
+    expect(aside).toHaveClass('w-[276px]');
+    expect(within(aside).getByText('编译流水线')).toBeInTheDocument();
   });
 
   it('renders the home page with the course map and live hero sample', async () => {

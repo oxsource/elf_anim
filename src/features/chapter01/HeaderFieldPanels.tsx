@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { ArrowRight, Binary, ChevronLeft, ChevronRight, Info } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
@@ -62,117 +63,140 @@ export function HeaderFieldLayoutMap({
   return (
     <div>
       <div
-        className="overflow-x-auto pb-1"
         onMouseLeave={() => onHoverField(null)}
         data-testid="header-field-map"
         role="group"
         aria-label="ELF 头部字段字节排布"
       >
-        <div className="min-w-[580px]">
-          <div className="grid grid-cols-[2.8rem_minmax(0,1fr)] items-center gap-2 px-0.5 pb-2 font-mono text-[9.5px] uppercase tracking-wider text-muted">
-            <span>offset</span>
-            <div className="grid grid-cols-8 gap-1">
-              {Array.from({ length: MAP_COLUMNS }, (_, column) => (
-                <span key={column} className="text-center">
-                  +{column}
-                </span>
-              ))}
-            </div>
+        <div className="hidden grid-cols-[2.8rem_minmax(0,1fr)] items-center gap-2 px-0.5 pb-2 font-mono text-[9.5px] uppercase tracking-wider text-muted md:grid">
+          <span>offset</span>
+          <div className="grid grid-cols-8 gap-1">
+            {Array.from({ length: MAP_COLUMNS }, (_, column) => (
+              <span key={column} className="text-center">
+                +{column}
+              </span>
+            ))}
           </div>
+        </div>
 
-          <div className="space-y-1.5">
-            {rowStarts.map((rowStart) => {
-              const rowFields = fields.filter(
-                (field) =>
-                  field.offset >= rowStart && field.offset < rowStart + MAP_COLUMNS,
-              );
-              const covered = rowFields.reduce((sum, field) => sum + field.size, 0);
-              const rowBytes = Math.min(MAP_COLUMNS, byteCount - rowStart);
-              const remaining = Math.max(0, rowBytes - covered);
-              return (
-                <div
-                  key={rowStart}
-                  data-field-row={hexRaw(rowStart, 2)}
-                  className="grid grid-cols-[2.8rem_minmax(0,1fr)] items-stretch gap-2"
-                >
-                  <span className="flex items-center font-mono text-[10px] text-muted">
+        <div className="space-y-3 md:space-y-1.5">
+          {rowStarts.map((rowStart) => {
+            const rowFields = fields.filter(
+              (field) =>
+                field.offset >= rowStart && field.offset < rowStart + MAP_COLUMNS,
+            );
+            const covered = rowFields.reduce((sum, field) => sum + field.size, 0);
+            const rowBytes = Math.min(MAP_COLUMNS, byteCount - rowStart);
+            const remaining = Math.max(0, rowBytes - covered);
+            return (
+              <div
+                key={rowStart}
+                data-field-row={hexRaw(rowStart, 2)}
+                className="md:grid md:grid-cols-[2.8rem_minmax(0,1fr)] md:items-stretch md:gap-2"
+              >
+                <span className="mb-1.5 flex items-center gap-2 font-mono text-[10px] text-muted md:mb-0">
+                  <span className="rounded bg-surface-2/80 px-1.5 py-0.5 text-paper/80">
                     0x{hexRaw(rowStart, 2)}
                   </span>
-                  <div className="grid grid-cols-8 gap-1">
-                    {rowFields.map((field) => {
-                      const tone = HEADER_TONE_CLASSES[field.tone];
-                      const active = activeFieldId === field.id;
-                      const selected = selectedFieldId === field.id;
-                      const compact = field.size === 1;
-                      const startColumn = field.offset - rowStart + 1;
-                      return (
-                        <button
-                          key={field.id}
-                          type="button"
-                          data-field-card={field.id}
-                          data-active={active ? 'true' : undefined}
-                          data-selected={selected ? 'true' : undefined}
-                          aria-pressed={selected}
-                          aria-label={`${field.name}（${field.label}），偏移 ${field.offset}，大小 ${field.size} 字节，值 ${field.value}`}
-                          title={`${field.name} · ${field.label}\n${field.value}`}
-                          onMouseEnter={() => onHoverField(field.id)}
-                          onMouseLeave={() => onHoverField(null)}
-                          onFocus={() => onHoverField(field.id)}
-                          onBlur={() => onHoverField(null)}
-                          onClick={() => onSelectField(field.id)}
-                          style={{ gridColumn: `${startColumn} / span ${field.size}` }}
-                          className={clsx(
-                            'group flex h-16 min-w-0 flex-col justify-between rounded-lg border py-1.5 text-left transition-all',
-                            compact ? 'px-1' : 'px-2',
-                            active
-                              ? MAP_ACTIVE_CLASSES[field.tone]
-                              : 'border-line/75 bg-ink/45 hover:border-line-strong hover:bg-surface-2/70',
-                          )}
-                        >
+                  <span className="md:hidden">
+                    字节偏移 0x{hexRaw(rowStart, 2)}–0x{hexRaw(rowStart + rowBytes - 1, 2)}
+                  </span>
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 md:grid-cols-8 md:gap-1">
+                  {rowFields.map((field) => {
+                    const tone = HEADER_TONE_CLASSES[field.tone];
+                    const active = activeFieldId === field.id;
+                    const selected = selectedFieldId === field.id;
+                    const compact = field.size === 1;
+                    const startColumn = field.offset - rowStart + 1;
+                    const blockStyle = {
+                      '--field-start': startColumn,
+                      '--field-span': field.size,
+                    } as CSSProperties;
+                    return (
+                      <button
+                        key={field.id}
+                        type="button"
+                        data-field-card={field.id}
+                        data-start={startColumn}
+                        data-span={field.size}
+                        data-active={active ? 'true' : undefined}
+                        data-selected={selected ? 'true' : undefined}
+                        aria-pressed={selected}
+                        aria-label={`${field.name}（${field.label}），偏移 ${field.offset}，大小 ${field.size} 字节，值 ${field.value}`}
+                        title={`${field.name} · ${field.label}\n${field.value}`}
+                        onMouseEnter={() => onHoverField(field.id)}
+                        onMouseLeave={() => onHoverField(null)}
+                        onFocus={() => onHoverField(field.id)}
+                        onBlur={() => onHoverField(null)}
+                        onClick={() => onSelectField(field.id)}
+                        style={blockStyle}
+                        className={clsx(
+                          'field-map-block group flex h-16 min-w-0 flex-col justify-between rounded-lg border py-1.5 text-left transition-all',
+                          compact ? 'px-1.5 md:px-1' : 'px-2',
+                          active
+                            ? MAP_ACTIVE_CLASSES[field.tone]
+                            : 'border-line/75 bg-ink/45 hover:border-line-strong hover:bg-surface-2/70',
+                        )}
+                      >
+                        <span className="flex items-center justify-between gap-1">
                           <span
                             className={clsx(
-                              'block min-w-0 truncate font-mono text-[9.5px] font-semibold leading-4',
+                              'block min-w-0 truncate font-mono text-[10.5px] font-semibold leading-4 md:text-[9.5px]',
                               tone.text,
                             )}
                           >
                             {fieldMapName(field)}
                           </span>
-                          <span
-                            className={clsx(
-                              'block min-w-0 truncate font-mono leading-4 text-paper/85',
-                              compact ? 'text-[8.5px]' : 'text-[10px]',
-                            )}
-                          >
-                            {field.compact}
+                          <span className="shrink-0 font-mono text-[8.5px] leading-3 text-muted md:hidden">
+                            {field.size}B
                           </span>
-                          <span className="block min-w-0 truncate font-mono text-[8.5px] leading-3 text-muted">
-                            +0x{hexRaw(field.offset, 2)}
-                            {!compact && ` · ${field.size}B`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                    {remaining > 0 && (
-                      <div
-                        aria-hidden="true"
-                        style={{ gridColumn: `${covered + 1} / span ${remaining}` }}
-                        className="flex h-16 items-center justify-center rounded-lg border border-dashed border-line/70 bg-ink/25 px-2 text-center font-mono text-[9px] leading-4 text-muted"
-                      >
-                        头部结束 · 后续文件内容不属于 ELF 头
-                      </div>
-                    )}
-                  </div>
+                        </span>
+                        <span
+                          className={clsx(
+                            'block min-w-0 truncate font-mono leading-4 text-paper/85',
+                            compact ? 'text-[10px] md:text-[8.5px]' : 'text-[10.5px] md:text-[10px]',
+                          )}
+                        >
+                          {field.compact}
+                        </span>
+                        <span
+                          className={clsx(
+                            'block min-w-0 truncate font-mono leading-3 text-muted',
+                            compact ? 'text-[9.5px] md:text-[8px]' : 'text-[9.5px] md:text-[8.5px]',
+                          )}
+                        >
+                          +0x{hexRaw(field.offset, 2)}
+                          {!compact && ` · ${field.size}B`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {remaining > 0 && (
+                    <div
+                      aria-hidden="true"
+                      style={
+                        {
+                          '--field-start': covered + 1,
+                          '--field-span': remaining,
+                        } as CSSProperties
+                      }
+                      className="field-map-placeholder flex h-16 items-center justify-center rounded-lg border border-dashed border-line/70 bg-ink/25 px-2 text-center font-mono text-[9px] leading-4 text-muted"
+                    >
+                      头部结束 · 后续文件内容不属于 ELF 头
+                    </div>
+                  )}
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })}
         </div>
       </div>
       <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10px] text-muted">
-        <span>1 列 = 1 字节 · 一行 8 字节 · 块宽 = 字段字节数</span>
+        <span className="hidden md:inline">1 列 = 1 字节 · 一行 8 字节 · 块宽 = 字段字节数</span>
+        <span className="md:hidden">按字节偏移分组 · 块内标注偏移与字节数</span>
         <span>· {fields.length} 个字段 / {byteCount} 字节</span>
         <span>· 悬停预览，点击固定</span>
-        <span className="min-[600px]:hidden">← 左右滑动查看完整 8 列 →</span>
       </p>
     </div>
   );

@@ -8,7 +8,6 @@ import type { ParsedElf } from '../../core/elf';
 import type { SampleArtifact, SampleFamily, SamplesManifest } from '../../data/samples';
 import { useElfArtifact } from '../../data/useElf';
 import { bytesHex, formatFileSize, hexPad } from '../../lib/format';
-import { HeaderChallenge, type EntryChallengeState } from './HeaderChallenge';
 import {
   HeaderFieldInspector,
   HeaderFieldLayoutMap,
@@ -18,7 +17,6 @@ import {
   computeHeaderFields,
   HEADER_TONE_CLASSES,
   resolveEntry,
-  type HeaderField,
   type HeaderTone,
 } from './headerFields';
 import { LittleEndianDemo } from './LittleEndianDemo';
@@ -137,16 +135,10 @@ function HeaderLab({
   const fields = useMemo(() => computeHeaderFields(elf.header, bytes), [elf.header, bytes]);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>('entry');
   const [hoverFieldId, setHoverFieldId] = useState<string | null>(null);
-  const [entryChallenge, setEntryChallenge] = useState<EntryChallengeState>({
-    active: false,
-    outcome: null,
-    clickedOffset: null,
-  });
 
   const activeFieldId = hoverFieldId ?? selectedFieldId;
   const activeField = fields.find((field) => field.id === activeFieldId) ?? null;
   const selectedField = fields.find((field) => field.id === selectedFieldId) ?? null;
-  const entryField = fields.find((field) => field.id === 'entry');
   const entryResolution = useMemo(
     () => resolveEntry(elf.header, elf.programHeaders, elf.sections),
     [elf.header, elf.programHeaders, elf.sections],
@@ -155,34 +147,6 @@ function HeaderLab({
   const selectField = (fieldId: string) => {
     setSelectedFieldId(fieldId);
     setHoverFieldId(null);
-  };
-
-  const handleActivateOffset = (offset: number, field: HeaderField) => {
-    if (entryChallenge.active && entryField) {
-      const correct = offset === entryField.offset;
-      setEntryChallenge({
-        active: false,
-        outcome: correct ? 'correct' : 'wrong',
-        clickedOffset: offset,
-        clickedFieldName: field.name,
-      });
-      setSelectedFieldId(correct ? 'entry' : field.id);
-      return;
-    }
-    setSelectedFieldId(field.id);
-    setHoverFieldId(null);
-  };
-
-  const startEntryChallenge = () => {
-    setSelectedFieldId(null);
-    setHoverFieldId(null);
-    setEntryChallenge({ active: true, outcome: null, clickedOffset: null });
-  };
-
-  const resetEntryChallenge = () => {
-    setSelectedFieldId(null);
-    setHoverFieldId(null);
-    setEntryChallenge({ active: false, outcome: null, clickedOffset: null });
   };
 
   const header = elf.header;
@@ -270,7 +234,7 @@ function HeaderLab({
             selectedFieldId={selectedFieldId}
             activeFieldId={activeFieldId}
             onHoverField={setHoverFieldId}
-            onActivateOffset={handleActivateOffset}
+            onActivateField={(field) => selectField(field.id)}
           />
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 font-mono text-[10.5px] text-muted">
@@ -292,12 +256,17 @@ function HeaderLab({
           title="头部内存排布：点字段，立即解码"
           description={
             <>
-              按真实偏移把头部排成字节地图：一行 8 字节，每列 1 字节，块宽等于字段字节数。点击任意字段块，或用同一面板里的
+              宽屏按真实偏移排成 8 列字节地图：一行 8 字节，每列 1 字节，块宽等于字段字节数；小屏自动改为按偏移分组的紧凑块列表，不会横向滚动。点击任意字段块，或用同一面板里的
               <span className="font-mono text-paper/80">字段选择器</span>
               与上 / 下一个按钮，二进制位和解码结果会同步更新，不用来回滚动。
             </>
           }
-          right={<span className="mono-chip">1 列 = 1 字节</span>}
+          right={
+            <>
+              <span className="mono-chip hidden md:inline-flex">1 列 = 1 字节</span>
+              <span className="mono-chip md:hidden">按偏移分组</span>
+            </>
+          }
         />
         <div
           className="mt-5 grid items-start gap-5 min-[1360px]:grid-cols-[minmax(0,1.16fr)_minmax(0,0.84fr)]"
@@ -334,48 +303,21 @@ function HeaderLab({
         </div>
       </section>
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-        <section className="panel p-5 sm:p-6" aria-labelledby="endian-title">
-          <SectionHeading
-            eyebrow="03 · Little-endian"
-            title="小端组合：为什么 03 00 是 3 而不是 768？"
-            description="用当前样本真实的 e_type 与 e_machine 字节，分三步看权重与合并结果。"
-            right={<span className="mono-chip">e_ident[EI_DATA] = {header.ident.data}</span>}
-          />
-          <div className="mt-4" id="endian-title">
-            <LittleEndianDemo header={header} bytes={bytes} />
-          </div>
-        </section>
-
-        <section className="panel p-5 sm:p-6" aria-labelledby="challenge-title">
-          <SectionHeading
-            eyebrow="04 · Check yourself"
-            title="两道小挑战"
-            description="答案都藏在当前文件的真实字节里；答错会给出定位提示，可以重试。"
-          />
-          <div className="mt-4" id="challenge-title">
-            <HeaderChallenge
-              header={header}
-              bytes={bytes}
-              fields={fields}
-              entryChallenge={entryChallenge}
-              onStartEntry={startEntryChallenge}
-              onCancelEntry={() => {
-                setEntryChallenge({ active: false, outcome: null, clickedOffset: null });
-              }}
-              onResetEntry={resetEntryChallenge}
-              onSelectEntry={() => {
-                setEntryChallenge({ active: false, outcome: null, clickedOffset: null });
-                selectField('entry');
-              }}
-            />
-          </div>
-        </section>
-      </div>
+      <section className="panel p-5 sm:p-6" aria-labelledby="endian-title">
+        <SectionHeading
+          eyebrow="03 · Little-endian"
+          title="小端组合：为什么 03 00 是 3 而不是 768？"
+          description="用当前样本真实的 e_type 与 e_machine 字节，分三步看权重与合并结果。"
+          right={<span className="mono-chip">e_ident[EI_DATA] = {header.ident.data}</span>}
+        />
+        <div className="mt-4" id="endian-title">
+          <LittleEndianDemo header={header} bytes={bytes} />
+        </div>
+      </section>
 
       <section className="panel p-5 sm:p-6" aria-labelledby="readelf-title">
         <SectionHeading
-          eyebrow="05 · Readelf cross-check"
+          eyebrow="04 · Readelf cross-check"
           title="与 GNU readelf -h 的真实输出对照"
           description={
             <>

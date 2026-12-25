@@ -15,7 +15,7 @@ type HeaderHexViewerProps = {
   selectedFieldId: string | null;
   activeFieldId: string | null;
   onHoverField: (fieldId: string | null) => void;
-  onActivateOffset: (offset: number, field: HeaderField) => void;
+  onActivateField: (field: HeaderField) => void;
 };
 
 const COLUMNS = 16;
@@ -27,7 +27,7 @@ export function HeaderHexViewer({
   selectedFieldId,
   activeFieldId,
   onHoverField,
-  onActivateOffset,
+  onActivateField,
 }: HeaderHexViewerProps) {
   const [cursor, setCursor] = useState(0);
   const buttonRefs = useRef(new Map<number, HTMLButtonElement>());
@@ -120,7 +120,7 @@ export function HeaderHexViewer({
                         if (field) {
                           setCursor(offset);
                           onHoverField(field.id);
-                          onActivateOffset(offset, field);
+                          onActivateField(field);
                         }
                       }}
                       onKeyDown={(event) => handleKeyDown(event, offset)}

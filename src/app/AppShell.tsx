@@ -1,6 +1,6 @@
-import { FocusEvent, useRef } from 'react';
+import { FocusEvent, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { BookOpen, GitBranch, TerminalSquare } from 'lucide-react';
+import { BookOpen, GitBranch, PanelLeftClose, PanelLeftOpen, TerminalSquare } from 'lucide-react';
 import clsx from 'clsx';
 import { chapters } from './chapters';
 
@@ -13,6 +13,7 @@ function skipToMain() {
 }
 
 export function AppShell() {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const location = useLocation();
   const navRef = useRef<HTMLElement>(null);
   const activeId = location.pathname.match(/\/ch\/(\d+)/)?.[1];
@@ -68,21 +69,71 @@ export function AppShell() {
       </header>
 
       <div className="mx-auto flex max-w-[1440px]">
-        <aside className="sticky top-16 hidden h-[calc(100vh-4rem)] w-[276px] shrink-0 flex-col border-r border-line/70 lg:flex">
-          <div className="flex items-center gap-2 px-5 pb-3 pt-6">
-            <BookOpen className="h-4 w-4 text-code" aria-hidden="true" />
-            <span className="eyebrow">Course map</span>
-          </div>
-          <nav ref={navRef} aria-label="章节目录" className="flex-1 overflow-y-auto px-3 pb-5">
+        <aside
+          className={clsx(
+            'sticky top-16 hidden h-[calc(100vh-4rem)] shrink-0 flex-col border-r border-line/70 transition-[width] duration-200 lg:flex',
+            sidebarCollapsed ? 'w-[72px]' : 'w-[276px]',
+          )}
+          aria-label="课程侧栏"
+        >
+          {sidebarCollapsed ? (
+            <div className="flex justify-center px-2 pb-3 pt-6">
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(false)}
+                aria-label="展开侧栏"
+                aria-expanded={false}
+                aria-controls="course-sidebar-nav"
+                title="展开侧栏"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line/80 bg-ink/60 text-muted transition-colors hover:border-code/40 hover:text-code"
+              >
+                <PanelLeftOpen className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-2 px-5 pb-3 pt-6">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-code" aria-hidden="true" />
+                <span className="eyebrow">Course map</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSidebarCollapsed(true)}
+                aria-label="折叠侧栏"
+                aria-expanded={true}
+                aria-controls="course-sidebar-nav"
+                title="折叠侧栏"
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line/80 bg-ink/60 text-muted transition-colors hover:border-code/40 hover:text-code"
+              >
+                <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+          <nav
+            id="course-sidebar-nav"
+            ref={navRef}
+            aria-label="章节目录"
+            className={clsx('flex-1 overflow-y-auto pb-5', sidebarCollapsed ? 'px-2' : 'px-3')}
+          >
             <ol className="space-y-1">
               {chapters.map((chapter) => (
                 <li key={chapter.id}>
                   <NavLink
                     to={`/ch/${chapter.id}`}
                     data-chapter-chip
+                    aria-label={sidebarCollapsed ? `第 ${chapter.id} 章 ${chapter.title}` : undefined}
+                    title={
+                      sidebarCollapsed
+                        ? [chapter.id, chapter.shortTitle, chapter.topic?.trim()]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : undefined
+                    }
                     className={({ isActive }) =>
                       clsx(
-                        'group flex items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors',
+                        sidebarCollapsed
+                          ? 'group flex items-center justify-center rounded-xl border px-2 py-2 transition-colors'
+                          : 'group flex items-start gap-3 rounded-xl border px-3 py-2.5 transition-colors',
                         isActive
                           ? 'border-code/35 bg-code/10 text-paper'
                           : 'border-transparent text-muted hover:border-line hover:bg-surface/70 hover:text-paper',
@@ -93,7 +144,8 @@ export function AppShell() {
                       <>
                         <span
                           className={clsx(
-                            'mt-0.5 rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold',
+                            'rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold',
+                            !sidebarCollapsed && 'mt-0.5',
                             isActive
                               ? 'bg-code text-ink'
                               : 'bg-surface-2 text-muted group-hover:text-code',
@@ -101,16 +153,18 @@ export function AppShell() {
                         >
                           {chapter.id}
                         </span>
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-[13px] font-medium leading-5">
-                            {chapter.shortTitle}
-                          </span>
-                          {chapter.topic?.trim() && (
-                            <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-muted/75">
-                              {chapter.topic.trim()}
+                        {!sidebarCollapsed && (
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-[13px] font-medium leading-5">
+                              {chapter.shortTitle}
                             </span>
-                          )}
-                        </span>
+                            {chapter.topic?.trim() && (
+                              <span className="mt-0.5 block font-mono text-[10px] uppercase tracking-wider text-muted/75">
+                                {chapter.topic.trim()}
+                              </span>
+                            )}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>
@@ -118,16 +172,26 @@ export function AppShell() {
               ))}
             </ol>
           </nav>
-          <div className="space-y-3 border-t border-line/70 px-5 py-4">
-            <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
-              <TerminalSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-data" aria-hidden="true" />
-              <span>
-                真实 Linux ELF 产物驱动
-                <br />
-                教学模拟部分会明确标注
-              </span>
-            </p>
-          </div>
+          {sidebarCollapsed ? (
+            <div
+              className="flex justify-center border-t border-line/70 px-2 py-4"
+              title="真实 Linux ELF 产物驱动 · 教学模拟部分会明确标注"
+            >
+              <TerminalSquare className="h-3.5 w-3.5 text-data" aria-hidden="true" />
+              <span className="sr-only">真实 Linux ELF 产物驱动；教学模拟部分会明确标注</span>
+            </div>
+          ) : (
+            <div className="space-y-3 border-t border-line/70 px-5 py-4">
+              <p className="flex items-start gap-2 text-[11px] leading-5 text-muted">
+                <TerminalSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-data" aria-hidden="true" />
+                <span>
+                  真实 Linux ELF 产物驱动
+                  <br />
+                  教学模拟部分会明确标注
+                </span>
+              </p>
+            </div>
+          )}
         </aside>
 
         <div className="min-w-0 flex-1">
