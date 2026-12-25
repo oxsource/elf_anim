@@ -194,9 +194,7 @@ export function PageTableLab({ layout, initialState }: Props) {
       <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-dyn">
-              Page walk &amp; TLB lab
-            </p>
+            <p className="eyebrow">04 · 页表走查与 TLB</p>
             <h2 id="page-lab-title" className="mt-1 text-[17px] font-semibold text-paper">
               页表走查与 TLB 实验室
             </h2>

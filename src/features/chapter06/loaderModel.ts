@@ -1684,7 +1684,7 @@ export function accessPage(
       frame: installed.frame,
       flags: meta.flags,
       state: installed.state,
-      message: `缺页（P=0）→ 内核装入页面并建立只读/受保护 PTE；重试访问仍触发保护错误：${denied} → #PF（P=1），TLB 未回填`,
+      message: `缺页（P=0）→ 内核装入页面并建立 PTE（权限由真实 PT_LOAD 决定）；重试访问仍触发保护错误：${denied} → #PF（P=1），TLB 未回填`,
     };
   }
   const leaf = walkAfter.steps[3]?.entry;
@@ -1827,7 +1827,7 @@ function emptyRegisters(): RegisterState {
 }
 
 function instrText(instr: EntryInstruction | undefined): string {
-  if (!instr) return '（manifest 未提供 objdump 指令，真实字节可从文件读取）';
+  if (!instr) return '（未提供 objdump 指令记录，真实字节可从文件读取）';
   return `${instr.bytesHex}  ${instr.mnemonic}`;
 }
 
@@ -1954,7 +1954,7 @@ export function buildLoaderTimeline(
     mappedIds.push(load.mappingId);
     const zeroText =
       load.zeroFillBytes > 0n
-        ? `memsz 超出 filesz 的 ${load.zeroFillBytes.toString(10)} B 为零填充（.bss）`
+        ? `memsz 超出 filesz 的 ${load.zeroFillBytes.toString(10)} B 为零填充（含 .bss 与对齐间隙）`
         : '没有零填充';
     addStep({
       id: `map-${load.index}`,

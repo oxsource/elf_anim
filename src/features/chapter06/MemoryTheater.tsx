@@ -96,7 +96,7 @@ export function MemoryTheater({
       ? '系统开启了“减少动效”：保持 2D SVG 视图并禁用 3D 场景。2D 与 3D 共享同一份 snapshot，所有地址与数值完全一致。'
       : webglAvailable
         ? '2D SVG 是默认视图；点击“3D 内存剧场”才会懒加载 Three.js 独立 chunk。所有数值来自同一份 snapshot，可随时切回 2D。'
-        : '当前环境没有可用的 WebGL：自动使用 2D SVG 降级视图，分段映射、页表走查与地址数值与 3D 完全等价。';
+        : '当前环境没有可用的 WebGL：自动使用 2D SVG 视图，分段映射、页表走查与地址数值与 3D 完全等价。';
 
   return (
     <div className="space-y-3">
@@ -104,7 +104,7 @@ export function MemoryTheater({
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mono-chip">
             <MonitorPlay className="h-3 w-3 text-code" aria-hidden="true" />
-            2D SVG 降级 · 默认
+            2D SVG · 默认视图
           </span>
           <span className="mono-chip">
             <Box className="h-3 w-3 text-dyn" aria-hidden="true" />

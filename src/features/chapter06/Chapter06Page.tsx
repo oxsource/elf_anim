@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import clsx from 'clsx';
 import {
-  ArrowLeft,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
   Pause,
@@ -10,7 +8,6 @@ import {
   RotateCcw,
   Shuffle,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import {
   DemoBadge,
@@ -19,10 +16,13 @@ import {
   RealBadge,
   SectionHeading,
 } from '../../components/Feedback';
-import { toSamplePackagePath } from '../../data/samples';
 import { hexPad } from '../../lib/format';
 import { SECTION_CATEGORY_STYLES } from '../chapter02/viewModel';
+import { BoundarySection } from './BoundarySection';
+import { Chapter06Summary } from './Chapter06Summary';
+import { LoadWalkthrough, type LoadWalkthroughSyncTarget } from './LoadWalkthrough';
 import { MemoryTheater } from './MemoryTheater';
+import { OverviewSection } from './OverviewSection';
 import { PageTableLab } from './PageTableLab';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
 import {
@@ -58,7 +58,7 @@ export function Chapter06Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="06"
-        note="程序头、权限、e_entry、节与入口指令字节来自真实 ELF（readelf / objdump golden facts）；load_bias、栈与 auxv 地址、页表项、物理帧和 TLB 是页内教学模拟，不执行真实机器码，也不是内核源码回放。"
+        note="程序头、权限、e_entry、节与入口指令字节来自真实 ELF（readelf / objdump 记录）；load_bias、栈与 auxv 地址、页表项、物理帧和 TLB 是页内教学模拟，不执行真实机器码，也不是内核源码回放。"
       />
       <div className="mt-8">
         {state.status === 'loading' && (
@@ -151,6 +151,18 @@ function LoaderLab({ data }: { data: LoaderData }) {
     setSelectedSectionName(null);
   };
 
+  const syncFromWalkthrough = (target: LoadWalkthroughSyncTarget) => {
+    const spec = data.specs.find((candidate) => candidate.id === target.artifactId) ?? current;
+    const nextTimeline = buildLoaderTimeline(spec.loader, { aslr, seed });
+    const nextIndex = nextTimeline.steps.findIndex((item) => item.id === target.stepId);
+    setArtifactId(spec.id);
+    setPlaying(false);
+    setSelectedMappingId(null);
+    setLensSegmentIndex(null);
+    setSelectedSectionName(null);
+    setStepIndex(nextIndex >= 0 ? nextIndex : 0);
+  };
+
   const selectMapping = (id: string) => {
     setSelectedMappingId(id);
     if (id.startsWith('load-')) {
@@ -192,175 +204,31 @@ function LoaderLab({ data }: { data: LoaderData }) {
     }
   };
 
-  const binutilsVersion = data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '—';
-
   return (
     <div className="space-y-5">
-      {/* Intro + artifact selector */}
-      <section className="panel overflow-hidden p-5 sm:p-6" aria-label="真实样例与模拟边界">
-        <div className="flex flex-wrap items-center gap-2">
-          <RealBadge>真实产物 · 程序头 / 节 / e_entry / 入口字节</RealBadge>
-          <DemoBadge>教学模拟 · load_bias / 栈 / 页表 / 物理帧 / TLB</DemoBadge>
-          <span className="mono-chip">参考实现 · auxv 与页表格式</span>
-          <span className="mono-chip">GNU binutils {binutilsVersion}</span>
-          <span className="mono-chip">x86-64 · 4 KiB 页 · 4 级分页</span>
-        </div>
-        <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
-          本页直接读取 {data.specs.length} 个真实 ELF：程序头、权限、e_entry、节与入口指令字节都来自{' '}
-          <span className="font-mono text-paper/85">示例工程根目录</span> 与 readelf / objdump golden
-          facts。页面里的 load_bias、栈布局、auxv 地址、页表项、物理帧与 TLB 是纯函数
-          <span className="text-data"> 教学模拟</span>——不在浏览器里运行 ELF、不执行机器码，也不是内核源码回放；真实内核的随机化范围、映射细节与页表管理都要复杂得多。
-        </p>
+      <OverviewSection data={data} />
 
-        <div
-          className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-5"
-          role="group"
-          aria-label="选择真实 ELF"
-        >
-          {data.specs.map((spec) => {
-            const active = spec.id === current.id;
-            const loadCount = spec.elf.programHeaders.filter((program) => program.type === 1).length;
-            const typeLabel =
-              spec.elf.header.type === 3 ? 'ET_DYN' : spec.elf.header.type === 2 ? 'ET_EXEC' : 'ET_?';
-            return (
-              <button
-                key={spec.id}
-                type="button"
-                data-testid={`artifact-${spec.id}`}
-                aria-pressed={active}
-                onClick={() => selectArtifact(spec.id)}
-                className={clsx(
-                  'rounded-xl border px-3 py-2.5 text-left transition-colors',
-                  active
-                    ? 'border-code/55 bg-code/10'
-                    : 'border-line bg-ink/45 hover:border-line-strong hover:bg-surface-2/60',
-                )}
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span
-                    className={clsx(
-                      'font-mono text-[12.5px] font-semibold',
-                      active ? 'text-code' : 'text-paper',
-                    )}
-                  >
-                    {spec.label}
-                  </span>
-                  <span className="font-mono text-[9.5px] text-muted">{typeLabel}</span>
-                </span>
-                <span className="mt-1 block text-[11px] leading-4 text-muted">{spec.blurb}</span>
-                <span className="mt-1.5 block font-mono text-[10px] text-muted/80">
-                  {loadCount} PT_LOAD · {spec.loader.interp ? 'PT_INTERP' : '无解释器'}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+      <LoadWalkthrough data={data} onSync={syncFromWalkthrough} />
 
-        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={aslr}
-            data-testid="aslr-toggle"
-            onClick={() => setAslr((value) => !value)}
-            className={clsx(
-              'inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
-              aslr
-                ? 'border-code/45 bg-code/10 text-code'
-                : 'border-line bg-ink/50 text-muted hover:text-paper',
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={clsx(
-                'relative h-4 w-7 rounded-full border transition-colors',
-                aslr ? 'border-code/60 bg-code/30' : 'border-line-strong bg-surface-2',
-              )}
-            >
-              <span
-                className={clsx(
-                  'absolute top-0.5 h-2.5 w-2.5 rounded-full transition-all',
-                  aslr ? 'left-3.5 bg-code' : 'left-0.5 bg-muted',
-                )}
-              />
-            </span>
-            ASLR {aslr ? '开' : '关'}
-          </button>
-          <button
-            type="button"
-            data-testid="reseed-button"
-            disabled={!aslr}
-            onClick={() => setSeed((value) => (value >= 99999 ? 1 : value + 1))}
-            className={clsx(
-              'inline-flex items-center gap-1.5 rounded-xl border border-line bg-ink/50 px-3 py-1.5 text-[12px] transition-colors',
-              aslr ? 'text-paper hover:border-code/40 hover:text-code' : 'cursor-not-allowed text-muted/50',
-            )}
-          >
-            <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
-            重新随机基址
-          </button>
-          <span className="mono-chip" data-testid="seed-chip">
-            种子 #{seed}
-          </span>
-          <span className="text-[11.5px] leading-5 text-muted">
-            {aslr
-              ? 'ASLR 开：ET_DYN 的 load_bias、解释器基址、栈顶与 vDSO 随种子变化；ET_EXEC 主程序仍固定。'
-              : 'ASLR 关：使用固定教学基址（PIE_FIXED_BASE / STACK_FIXED_TOP 等常量，不是内核精确地址）。'}
-          </span>
-        </div>
-
-        <details className="mt-4 rounded-xl border border-line/70 bg-ink/45">
-          <summary className="cursor-pointer select-none px-3.5 py-2.5 text-[12px] font-medium text-paper marker:text-code">
-            真实构建命令与 readelf 原文（{current.path}）
-          </summary>
-          <div className="space-y-2.5 border-t border-line/60 p-3.5">
-            {current.command && (
-              <pre className="whitespace-pre-wrap break-all rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-5 text-muted">
-                $ {toSamplePackagePath(current.command)}
-              </pre>
-            )}
-            <div className="grid gap-2.5 lg:grid-cols-2">
-              {current.readelfProgramHeaders && (
-                <div>
-                  <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted">
-                    readelf -lW
-                  </p>
-                  <pre className="max-h-64 overflow-auto rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-4 text-muted">
-                    {current.readelfProgramHeaders.trim()}
-                  </pre>
-                </div>
-              )}
-              {current.readelfHeader && (
-                <div>
-                  <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted">
-                    readelf -h
-                  </p>
-                  <pre className="max-h-64 overflow-auto rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-4 text-muted">
-                    {current.readelfHeader.trim()}
-                  </pre>
-                </div>
-              )}
-            </div>
-          </div>
-        </details>
-      </section>
-
-      {/* Timeline + theater */}
+      {/* 03 Timeline + theater */}
       <section
         className="panel overflow-hidden"
-        aria-label="装载时间线"
+        aria-label="装载时间线与内存剧场"
         data-testid="loader-timeline"
         onKeyDown={handleTimelineKeyDown}
       >
         <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3.5 sm:px-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">
-                execve → memory theater
-              </p>
-              <h2 className="mt-1 text-[17px] font-semibold text-paper">
+            <div className="min-w-0">
+              <p className="eyebrow">03 · 装载时间线与内存剧场</p>
+              <h2 className="mt-1.5 text-lg font-semibold leading-snug text-paper">
                 装载时间线 · {current.label}
               </h2>
+              <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
+                按 execve 的真实步骤逐步查看：校验 ELF 头与程序头表 → 决定 load_bias → 逐 PT_LOAD 映射 →
+                PT_INTERP / 初始栈 / 寄存器 → 第一次取指缺页 → 页表走查与 TLB 回填。程序头、权限、e_entry
+                与入口指令字节来自真实 ELF；load_bias、栈地址、页表、物理帧与 TLB 为教学模拟。
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="mono-chip" data-testid="step-counter">
@@ -460,6 +328,16 @@ function LoaderLab({ data }: { data: LoaderData }) {
         </div>
 
         <div className="space-y-4 p-4 sm:p-5">
+          <SampleControls
+            data={data}
+            current={current}
+            aslr={aslr}
+            seed={seed}
+            onSelectArtifact={selectArtifact}
+            onToggleAslr={() => setAslr((value) => !value)}
+            onReseed={() => setSeed((value) => (value >= 99999 ? 1 : value + 1))}
+          />
+
           <div
             className="rounded-xl border border-code/25 bg-code/[0.06] px-3.5 py-3"
             data-testid="step-card"
@@ -539,42 +417,163 @@ function LoaderLab({ data }: { data: LoaderData }) {
 
       <AuxvSection layout={layout} />
 
-      <nav aria-label="相邻章节" className="grid gap-3 sm:grid-cols-2">
-        <Link
-          to="/ch/05"
-          className="panel group flex items-center gap-3 p-4 transition-colors hover:border-code/35"
+      <BoundarySection data={data} />
+
+      <Chapter06Summary data={data} />
+    </div>
+  );
+}
+
+function SampleControls({
+  data,
+  current,
+  aslr,
+  seed,
+  onSelectArtifact,
+  onToggleAslr,
+  onReseed,
+}: {
+  data: LoaderData;
+  current: LoaderArtifactSpec;
+  aslr: boolean;
+  seed: number;
+  onSelectArtifact: (id: string) => void;
+  onToggleAslr: () => void;
+  onReseed: () => void;
+}) {
+  return (
+    <div className="rounded-xl border border-line/70 bg-ink/45 p-3.5 sm:p-4" data-testid="sample-controls">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">样本与 ASLR</p>
+        <span className="font-mono text-[10px] text-muted">
+          {data.specs.length} 个真实 ELF · 3 个样本家族
+        </span>
+      </div>
+
+      <div
+        className="mt-2.5 grid gap-2 sm:grid-cols-2 xl:grid-cols-5"
+        role="group"
+        aria-label="选择真实 ELF"
+      >
+        {data.specs.map((spec) => {
+          const active = spec.id === current.id;
+          const loadCount = spec.elf.programHeaders.filter((program) => program.type === 1).length;
+          const typeLabel =
+            spec.elf.header.type === 3 ? 'ET_DYN' : spec.elf.header.type === 2 ? 'ET_EXEC' : 'ET_?';
+          return (
+            <button
+              key={spec.id}
+              type="button"
+              data-testid={`artifact-${spec.id}`}
+              aria-pressed={active}
+              onClick={() => onSelectArtifact(spec.id)}
+              className={clsx(
+                'min-w-0 rounded-xl border px-3 py-2.5 text-left transition-colors',
+                active
+                  ? 'border-code/55 bg-code/10'
+                  : 'border-line bg-ink/45 hover:border-line-strong hover:bg-surface-2/60',
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <span
+                  className={clsx(
+                    'font-mono text-[12.5px] font-semibold',
+                    active ? 'text-code' : 'text-paper',
+                  )}
+                >
+                  {spec.label}
+                </span>
+                <span className="font-mono text-[9.5px] text-muted">{typeLabel}</span>
+              </span>
+              <span className="mt-1 block text-[11px] leading-4 text-muted">{spec.blurb}</span>
+              <span className="mt-1.5 block font-mono text-[10px] text-muted/80">
+                {loadCount} PT_LOAD · {spec.loader.interp ? 'PT_INTERP' : '无解释器'}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2.5">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={aslr}
+          data-testid="aslr-toggle"
+          onClick={onToggleAslr}
+          className={clsx(
+            'inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-[12px] font-medium transition-colors',
+            aslr
+              ? 'border-code/45 bg-code/10 text-code'
+              : 'border-line bg-ink/50 text-muted hover:text-paper',
+          )}
         >
-          <ArrowLeft
-            className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:-translate-x-0.5"
+          <span
             aria-hidden="true"
-          />
-          <span className="min-w-0">
-            <span className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              上一章 · 05
-            </span>
-            <span className="mt-0.5 block truncate text-[13px] font-medium text-paper">
-              链接脚本：谁决定地址与布局
-            </span>
+            className={clsx(
+              'relative h-4 w-7 rounded-full border transition-colors',
+              aslr ? 'border-code/60 bg-code/30' : 'border-line-strong bg-surface-2',
+            )}
+          >
+            <span
+              className={clsx(
+                'absolute top-0.5 h-2.5 w-2.5 rounded-full transition-all',
+                aslr ? 'left-3.5 bg-code' : 'left-0.5 bg-muted',
+              )}
+            />
           </span>
-        </Link>
-        <Link
-          to="/ch/07"
-          className="panel group flex items-center justify-end gap-3 p-4 text-right transition-colors hover:border-dyn/35"
+          ASLR {aslr ? '开' : '关'}
+        </button>
+        <button
+          type="button"
+          data-testid="reseed-button"
+          disabled={!aslr}
+          onClick={onReseed}
+          className={clsx(
+            'inline-flex items-center gap-1.5 rounded-xl border border-line bg-ink/50 px-3 py-1.5 text-[12px] transition-colors',
+            aslr ? 'text-paper hover:border-code/40 hover:text-code' : 'cursor-not-allowed text-muted/50',
+          )}
         >
-          <span className="min-w-0">
-            <span className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              下一章 · 07
-            </span>
-            <span className="mt-0.5 block truncate text-[13px] font-medium text-paper">
-              动态链接：第一次调用 puts 与 SONAME 链
-            </span>
-          </span>
-          <ArrowRight
-            className="h-4 w-4 shrink-0 text-muted transition-transform group-hover:translate-x-0.5"
-            aria-hidden="true"
-          />
-        </Link>
-      </nav>
+          <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
+          重新随机基址
+        </button>
+        <span className="mono-chip" data-testid="seed-chip">
+          种子 #{seed}
+        </span>
+        <span className="text-[11.5px] leading-5 text-muted">
+          {aslr
+            ? 'ASLR 开：ET_DYN 的 load_bias、解释器基址、栈顶与 vDSO 随种子变化；ET_EXEC 主程序仍固定。'
+            : 'ASLR 关：使用固定教学基址（PIE_FIXED_BASE / STACK_FIXED_TOP 等常量，不是内核精确地址）。'}
+        </span>
+      </div>
+
+      <details className="mt-3 rounded-xl border border-line/70 bg-ink/45">
+        <summary className="cursor-pointer select-none px-3.5 py-2.5 text-[12px] font-medium text-paper marker:text-code">
+          当前样本 readelf 原文（{current.path}）
+        </summary>
+        <div className="grid gap-2.5 border-t border-line/60 p-3.5 lg:grid-cols-2">
+          {current.readelfProgramHeaders && (
+            <div className="min-w-0">
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted">
+                readelf -lW
+              </p>
+              <pre className="max-h-64 overflow-auto rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-4 text-muted">
+                {current.readelfProgramHeaders.trim()}
+              </pre>
+            </div>
+          )}
+          {current.readelfHeader && (
+            <div className="min-w-0">
+              <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-muted">
+                readelf -h
+              </p>
+              <pre className="max-h-64 overflow-auto rounded-lg bg-ink/60 px-3 py-2 font-mono text-[10px] leading-4 text-muted">
+                {current.readelfHeader.trim()}
+              </pre>
+            </div>
+          )}
+        </div>
+      </details>
     </div>
   );
 }
@@ -728,17 +727,14 @@ function ProgramHeaderSection({
   onSelectSegment: (index: number) => void;
 }) {
   return (
-    <section className="panel overflow-hidden" aria-labelledby="ch06-ph-title">
+    <section className="panel overflow-hidden" aria-label="程序头表：内核只看这些段">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="Program headers"
+          eyebrow="05 · 程序头表"
           title="真实程序头表：内核只看这些段"
           description="readelf -l 的全部 p_type；PT_LOAD 的运行时范围 = load_bias + p_vaddr。点击任意 PT_LOAD 行可切换视角透镜与剧场高亮。"
           right={<RealBadge>真实产物 · readelf -l</RealBadge>}
         />
-      </div>
-      <div id="ch06-ph-title" className="sr-only">
-        程序头表
       </div>
       <div className="mt-4 overflow-x-auto border-t border-line/70">
         <table
@@ -885,19 +881,16 @@ function SegmentLens({
   ];
 
   return (
-    <section className="panel overflow-hidden" aria-labelledby="ch06-lens-title">
+    <section className="panel overflow-hidden" aria-label="视角透镜：Section ↔ Segment ↔ Mapping">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="Perspective lens"
+          eyebrow="06 · 视角透镜：Section ↔ Segment ↔ Mapping"
           title="视角透镜：Section ↔ Segment ↔ Mapping"
           description="同一个对象，链接器看节（sh_addr），装载器看段（PT_LOAD），CPU 看映射后的页。切换段或点选节，三处高亮始终保持同步。"
           right={
             <span className="mono-chip">load_bias {hexPad(layout.loadBias, 12)}</span>
           }
         />
-      </div>
-      <div id="ch06-lens-title" className="sr-only">
-        视角透镜
       </div>
 
       <div
@@ -1205,10 +1198,10 @@ function PieAslrCompare({
   ];
 
   return (
-    <section className="panel overflow-hidden" aria-labelledby="ch06-pie-title">
+    <section className="panel overflow-hidden" aria-label="PIE / no-PIE 与 ASLR 对比">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="PIE · no-PIE · ASLR"
+          eyebrow="07 · PIE / no-PIE / ASLR"
           title="哪些地址在变，哪些不变？"
           description="hello_pie 与 hello_nopie 是同一份源码的两个真实变体。对比它们的 e_type / DF_1_PIE，再切换 ASLR 与种子，观察主程序基址、入口、解释器、栈顶与 vDSO 的联动。"
           right={
@@ -1218,9 +1211,6 @@ function PieAslrCompare({
             </div>
           }
         />
-      </div>
-      <div id="ch06-pie-title" className="sr-only">
-        PIE 与 ASLR 对比
       </div>
 
       <div className="space-y-4 border-t border-line/70 p-4 sm:p-5">
@@ -1346,12 +1336,12 @@ function PieAslrCompare({
 function AuxvSection({ layout }: { layout: LoaderLayout }) {
   const { stack, auxv } = layout;
   return (
-    <section className="panel overflow-hidden" aria-labelledby="ch06-auxv-title">
+    <section className="panel overflow-hidden" aria-label="初始栈与 auxv">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="Initial stack & auxv"
+          eyebrow="08 · 初始栈与 auxv"
           title="初始栈与 auxv：内核交给用户态的初始状态"
-          description="execve 建立初始栈：rsp 指向 argc，后面依次是 argv 指针、envp 指针与 auxv 键值对。AT_ENTRY / AT_PHENT / AT_PHNUM 由真实 ELF 推出，其余地址与辅助值按下方来源标签区分。"
+          description="execve 建立初始栈：rsp 指向 argc，后面依次是 argv 指针、envp 指针与 auxv 键值对。AT_ENTRY / AT_PHENT / AT_PHNUM 由真实 ELF 字段与当前 load_bias 推出，其余地址与辅助值按下方来源标签区分。"
           right={
             <div className="flex flex-wrap gap-1.5">
               <RealBadge>真实 ELF 字段</RealBadge>
@@ -1362,9 +1352,6 @@ function AuxvSection({ layout }: { layout: LoaderLayout }) {
             </div>
           }
         />
-      </div>
-      <div id="ch06-auxv-title" className="sr-only">
-        初始栈与 auxv
       </div>
 
       <div className="grid gap-4 border-t border-line/70 p-4 sm:p-5 xl:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
