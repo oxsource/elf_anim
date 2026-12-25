@@ -115,4 +115,200 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     expect(screen.getByTestId('col-assembly')).toHaveTextContent('.debug_info');
     expect(screen.getByTestId('col-assembly')).not.toHaveTextContent('已折叠');
   });
+
+  it('frames the chapter with overview, walkthrough, comparison, boundary and wrap-up into chapter 4', async () => {
+    renderAt('/ch/03');
+    await screen.findByTestId('pipeline-columns');
+
+    // 01 Overview: bridge from chapter 2 + pipeline stages + real ELF placements.
+    const overview = screen.getByTestId('pipeline-overview');
+    expect(overview).toHaveTextContent('01 · Overview');
+    expect(within(overview).getByTestId('overview-bridge')).toHaveTextContent('承接第 2 章');
+    expect(within(overview).getByTestId('overview-bridge')).toHaveTextContent('R_X86_64_PC32');
+    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=pipeline%2Fpipeline_O0.o',
+    );
+    const stages = within(overview).getByTestId('pipeline-stages');
+    expect(stages).toHaveTextContent('预处理');
+    expect(stages).toHaveTextContent('gcc -E');
+    expect(stages).toHaveTextContent('编译');
+    expect(stages).toHaveTextContent('gcc -S');
+    expect(stages).toHaveTextContent('汇编');
+    expect(stages).toHaveTextContent('gcc -c');
+    expect(stages).toHaveTextContent('链接');
+    expect(stages).toHaveTextContent('本章不执行');
+    expect(within(overview).getByTestId('overview-et-rel')).toHaveTextContent('ET_REL');
+    expect(within(overview).getByTestId('overview-et-rel')).toHaveTextContent('e_phnum = 0');
+    expect(within(overview).getByTestId('overview-et-rel')).toHaveTextContent('22 个有效节');
+
+    const placement = within(overview).getByTestId('elf-placement');
+    expect(within(placement).getByTestId('placement-text')).toHaveTextContent('148 B');
+    expect(within(placement).getByTestId('placement-text')).toHaveTextContent(
+      'helper @ 节内 0x0 · 25 B · compute @ 节内 0x19 · 61 B · main @ 节内 0x56 · 62 B',
+    );
+    expect(within(placement).getByTestId('placement-rodata')).toHaveTextContent('banner');
+    expect(within(placement).getByTestId('placement-rodata')).toHaveTextContent('14 B');
+    expect(within(placement).getByTestId('placement-rodata')).toHaveTextContent(
+      '70 69 70 65 6c 69 6e 65 20 64 65 6d 6f 00',
+    );
+    expect(within(placement).getByTestId('placement-data')).toHaveTextContent('global_seed');
+    expect(within(placement).getByTestId('placement-data')).toHaveTextContent('4 B');
+    expect(within(placement).getByTestId('placement-data')).toHaveTextContent('07 00 00 00');
+    expect(within(placement).getByTestId('placement-bss')).toHaveTextContent('0 B');
+    expect(within(placement).getByTestId('placement-bss')).toHaveTextContent('SHT_NOBITS');
+    expect(within(placement).getByTestId('placement-symtab')).toHaveTextContent('360 + 51 B');
+    expect(within(placement).getByTestId('placement-rela')).toHaveTextContent(
+      'R_X86_64_PC32 global_seed − 0x4 @ 0x47',
+    );
+    expect(within(placement).getByTestId('placement-rela')).toHaveTextContent(
+      'R_X86_64_PLT32 compute − 0x4 @ 0x78',
+    );
+    expect(within(placement).getByTestId('placement-debug')).toHaveTextContent('不进入进程内存');
+
+    // 02 Walkthrough: six steps with real data, syncing selection into the workbench.
+    const walkthrough = screen.getByTestId('compile-walkthrough');
+    expect(walkthrough).toHaveTextContent('02 · 逐行走查');
+    expect(screen.getByTestId('compile-walkthrough-step')).toHaveTextContent('第 1 / 6 步');
+    expect(screen.getByTestId('walkthrough-source-text')).toHaveTextContent('return value * SCALE + BONUS;');
+    const stepGroup = within(walkthrough).getByRole('group', { name: '编译流水线走查步骤' });
+    const clickStep = (pattern: RegExp) => {
+      fireEvent.click(within(stepGroup).getByRole('button', { name: pattern }));
+    };
+
+    clickStep(/^2\. \.i$/);
+    expect(screen.getByTestId('compile-walkthrough-step')).toHaveTextContent('第 2 / 6 步');
+    expect(screen.getByTestId('walkthrough-i-line')).toHaveTextContent('return value * 3 + 5;');
+    expect(screen.getByTestId('compile-walkthrough-step')).toHaveTextContent('586 B');
+
+    clickStep(/^3\. \.s$/);
+    expect(screen.getByTestId('walkthrough-asm-lines')).toHaveTextContent('mov edx, DWORD PTR [rbp-4]');
+    expect(screen.getByTestId('walkthrough-asm-lines')).toHaveTextContent('add eax, 5');
+    expect(screen.getByTestId('compile-walkthrough-step')).toHaveTextContent('.loc 1 20');
+
+    clickStep(/^4\. \.o$/);
+    expect(screen.getByTestId('walkthrough-o-bytes')).toHaveTextContent('8b 55 fc');
+    expect(screen.getByTestId('walkthrough-o-bytes')).toHaveTextContent('83 c0 05');
+    expect(screen.getByTestId('walkthrough-helper-symbol')).toHaveTextContent('helper @ 节内 0x0 · 25 B');
+    expect(screen.getByTestId('walkthrough-et-rel')).toHaveTextContent('ET_REL');
+    expect(el('[data-source-row="20"]')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('8b 55 fc');
+    expect(document.querySelectorAll('[data-asm-line][data-active="true"]')).toHaveLength(1);
+
+    clickStep(/^5\. 数据$/);
+    expect(screen.getByTestId('walkthrough-rodata')).toHaveTextContent('banner @ 节内 0x0');
+    expect(screen.getByTestId('walkthrough-rodata')).toHaveTextContent(
+      '70 69 70 65 6c 69 6e 65 20 64 65 6d 6f 00',
+    );
+    expect(screen.getByTestId('walkthrough-data')).toHaveTextContent('global_seed @ 节内 0x0');
+    expect(screen.getByTestId('walkthrough-data')).toHaveTextContent('07 00 00 00');
+    expect(screen.getByTestId('walkthrough-bss')).toHaveTextContent('SHT_NOBITS');
+    expect(screen.getByTestId('walkthrough-symtab')).toHaveTextContent('banner → .rodata');
+    expect(el('[data-source-row="15"]')).toHaveAttribute('data-active', 'true');
+
+    clickStep(/^6\. 重定位$/);
+    expect(screen.getByTestId('walkthrough-reloc-pc32')).toHaveTextContent('R_X86_64_PC32');
+    expect(screen.getByTestId('walkthrough-reloc-pc32')).toHaveTextContent('global_seed');
+    expect(screen.getByTestId('walkthrough-reloc-pc32')).toHaveTextContent('0x47');
+    expect(screen.getByTestId('walkthrough-reloc-plt32')).toHaveTextContent('R_X86_64_PLT32');
+    expect(screen.getByTestId('walkthrough-reloc-plt32')).toHaveTextContent('compute');
+    expect(screen.getByTestId('walkthrough-reloc-plt32')).toHaveTextContent('0x78');
+    expect(screen.getByTestId('walkthrough-call-helper')).toHaveTextContent('e8 cc ff ff ff');
+    expect(screen.getByTestId('walkthrough-call-helper')).toHaveTextContent('不需要重定位');
+    expect(el('[data-source-row="26"]')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('R_X86_64_PC32 · global_seed − 0x4');
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('8b 15 00 00 00 00');
+
+    // 04 Compare: real facts including relocation-type change and .s line-count caveat.
+    expect(screen.getByTestId('compare-facts')).toHaveTextContent(
+      'R_X86_64_PC32 → global_seed − 0x4 × 2',
+    );
+    expect(screen.getByTestId('compare-facts')).toHaveTextContent('call compute 的 PLT32 消失');
+    expect(screen.getByTestId('compare-s-line-note')).toHaveTextContent('605 行 / 8877 B');
+    expect(screen.getByTestId('compare-s-line-note')).toHaveTextContent('922 行 / 13260 B');
+    expect(screen.getByTestId('compare-s-line-note')).toHaveTextContent('从 148 B');
+
+    // 05 Boundary: real build commands, shared .i caveat and self-check commands.
+    const boundary = screen.getByTestId('pipeline-boundary');
+    expect(boundary).toHaveTextContent('__OPTIMIZE__');
+    expect(boundary).toHaveTextContent('readelf -h -S -s -r pipeline/pipeline_O0.o');
+    expect(boundary).toHaveTextContent('objdump -dr -M intel pipeline/pipeline_O0.o');
+    expect(boundary).toHaveTextContent('并不是把这里的 pipeline.o 重新链接');
+    const commands = within(boundary).getByTestId('build-commands');
+    expect(commands.querySelectorAll('li')).toHaveLength(5);
+    expect(commands).toHaveTextContent('gcc -E -fno-pie');
+    expect(commands).toHaveTextContent('-O2');
+    expect(within(boundary).getByRole('link', { name: /pipeline_O2.o/ })).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=pipeline%2Fpipeline_O2.o',
+    );
+
+    // 06 Wrap-up: placement recap + explicit next-chapter CTA.
+    const summary = screen.getByTestId('chapter-summary');
+    expect(summary).toHaveTextContent('06 · Wrap-up');
+    expect(summary).toHaveTextContent('helper @ 0x0（25 B）');
+    expect(summary).toHaveTextContent('R_X86_64_PC32 global_seed − 0x4 @ 0x47');
+    expect(summary).toHaveTextContent('R_X86_64_PLT32 compute − 0x4 @ 0x78');
+    const cta = screen.getByTestId('summary-to-ch04');
+    expect(cta).toHaveAttribute('href', '/ch/04');
+    expect(cta).toHaveTextContent('下一章：静态链接 · 符号决议与重定位');
+  });
+
+  it('preselects a real L20 instruction, lists related instructions and links the .o back to chapter 2', async () => {
+    renderAt('/ch/03');
+    await screen.findByTestId('pipeline-columns');
+
+    // Initial selection locks the first real L20 instruction instead of showing an empty prompt.
+    const detail = screen.getByTestId('instruction-detail');
+    expect(detail).toHaveTextContent('.text @ 0x000b');
+    expect(detail).toHaveTextContent('edx,DWORD PTR [rbp-0x4]');
+    expect(detail).toHaveTextContent('8b 55 fc');
+    expect(detail).toHaveTextContent('源码 L20');
+    expect(detail).not.toHaveTextContent('点击左侧 .s 指令');
+    expect(screen.getByTestId('object-ch02-link')).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=pipeline%2Fpipeline_O0.o',
+    );
+
+    // Clicking a C line releases the lock and lists the related .o instructions.
+    fireEvent.click(el('[data-source-row="25"]'));
+    const related = screen.getByTestId('related-instructions');
+    const relatedButtons = Array.from(related.querySelectorAll<HTMLButtonElement>('button'));
+    expect(relatedButtons.length).toBeGreaterThan(2);
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('点击左侧 .s 指令');
+
+    // Locking one of them restores the twin .s highlight and byte detail.
+    fireEvent.click(relatedButtons[0]);
+    expect(screen.getByTestId('instruction-detail')).not.toHaveTextContent('点击左侧 .s 指令');
+    expect(document.querySelectorAll('[data-asm-line][data-active="true"]')).toHaveLength(1);
+    expect(document.querySelectorAll('[data-disasm-index][data-active="true"]')).toHaveLength(1);
+
+    // Switching optimization swaps the real artifact and its chapter-2 deep link.
+    fireEvent.click(el('[data-opt="O2"]'));
+    expect(screen.getByTestId('object-ch02-link')).toHaveAttribute(
+      'href',
+      '/ch/02?artifact=pipeline%2Fpipeline_O2.o',
+    );
+
+    // Raw .i mode explains linemarkers and keeps the active source line marked.
+    fireEvent.click(screen.getByTestId('toggle-raw-preprocessed'));
+    expect(screen.getByTestId('linemarker-help')).toHaveTextContent('linemarker');
+    expect(el('[data-preprocessed-row="25"]')).toHaveAttribute('data-active', 'true');
+
+    // The walkthrough is always -O0: stepping it while the workbench is on -O2 switches back to -O0.
+    const stepGroup = within(screen.getByTestId('compile-walkthrough')).getByRole('group', {
+      name: '编译流水线走查步骤',
+    });
+    fireEvent.click(within(stepGroup).getByRole('button', { name: /^6\. 重定位$/ }));
+    expect(el('[data-opt="O0"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(el('[data-opt="O2"]')).toHaveAttribute('aria-pressed', 'false');
+    expect(el('[data-source-row="26"]')).toHaveAttribute('data-active', 'true');
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent(
+      'R_X86_64_PC32 · global_seed − 0x4',
+    );
+
+    // A data-definition line has no machine instruction; the detail panel says so.
+    fireEvent.click(el('[data-source-row="15"]'));
+    expect(screen.getByTestId('instruction-detail')).toHaveTextContent('这一行没有对应的 .o 指令');
+  });
 });

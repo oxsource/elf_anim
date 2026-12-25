@@ -10,7 +10,7 @@ import {
   linkTargetOptions,
   type LinkTargetKey,
 } from './walkthroughModel';
-import { FormulaBox, StepControls, ValueTile } from './WalkthroughUi';
+import { FormulaBox, StepControls, ValueTile } from '../../components/WalkthroughUi';
 
 const STEPS = ['ELF 头', '节头表项', '读名字', '内容与地址', '关联节'];
 

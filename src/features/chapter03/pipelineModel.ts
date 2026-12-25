@@ -497,12 +497,23 @@ export type FunctionSymbol = {
   bind: number;
 };
 
+export type TextRelocationDetail = {
+  sectionName: string;
+  targetSectionName: string;
+  offset: number;
+  typeName: string;
+  symbolName: string;
+  addend: number;
+};
+
 export type PipelineStats = {
   textSize: bigint;
   textSectionNames: string[];
+  textSectionSizes: Array<{ name: string; size: number }>;
   instructionCount: number;
   relocationCount: number;
   relocationTypes: string[];
+  relocationDetails: TextRelocationDetail[];
   functionSymbols: FunctionSymbol[];
   inlinedContexts: string[];
   symbolTableNames: string[];
@@ -521,6 +532,16 @@ export function buildPipelineStats(elf: ParsedElf, disasm: ParsedObjdump): Pipel
   const relocationTypes = Array.from(
     new Set(textRelocations.flatMap((section) => section.entries.map((entry) => entry.typeName))),
   ).sort();
+  const relocationDetails: TextRelocationDetail[] = textRelocations.flatMap((section) =>
+    section.entries.map((entry) => ({
+      sectionName: section.sectionName,
+      targetSectionName: section.targetSectionName,
+      offset: Number(entry.offset),
+      typeName: entry.typeName,
+      symbolName: entry.symbolDisplayName ?? entry.symbolName ?? `symbol[${entry.symbolIndex}]`,
+      addend: Number(entry.addend),
+    })),
+  );
 
   const functionSymbols: FunctionSymbol[] = [];
   for (const table of elf.symbolTables) {
@@ -552,9 +573,14 @@ export function buildPipelineStats(elf: ParsedElf, disasm: ParsedObjdump): Pipel
   return {
     textSize,
     textSectionNames: textSections.map((section) => section.name ?? ''),
+    textSectionSizes: textSections.map((section) => ({
+      name: section.name ?? '',
+      size: Number(section.size),
+    })),
     instructionCount: disasm.instructions.length,
     relocationCount: textRelocations.reduce((sum, section) => sum + section.entries.length, 0),
     relocationTypes,
+    relocationDetails,
     functionSymbols,
     inlinedContexts: Array.from(inlined),
     symbolTableNames: elf.symbolTables.map((table) => table.sectionName),

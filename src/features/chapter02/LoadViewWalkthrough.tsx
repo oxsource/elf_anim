@@ -8,7 +8,7 @@ import { RealBadge, SectionHeading } from '../../components/Feedback';
 import { hexPad } from '../../lib/format';
 import { programDisplayName } from './viewModel';
 import { buildLoadWalkthrough } from './walkthroughModel';
-import { FormulaBox, StepControls, ValueTile } from './WalkthroughUi';
+import { FormulaBox, StepControls, ValueTile } from '../../components/WalkthroughUi';
 
 const STEPS = ['ELF 头', '找 PT_LOAD', '映射规则', '反推偏移', '零填充尾部'];
 

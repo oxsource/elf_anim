@@ -97,6 +97,19 @@ describe('pipelineModel · real GCC artifacts', () => {
     expect(stats2.functionSymbols.map((fn) => fn.name)).toEqual(['compute', 'main']);
     expect(stats0.relocationTypes).toEqual(['R_X86_64_PC32', 'R_X86_64_PLT32']);
     expect(stats2.relocationTypes).toEqual(['R_X86_64_PC32']);
+    expect(stats0.relocationDetails.map((entry) => [entry.typeName, entry.symbolName])).toEqual([
+      ['R_X86_64_PC32', 'global_seed'],
+      ['R_X86_64_PLT32', 'compute'],
+    ]);
+    expect(stats2.relocationDetails.map((entry) => [entry.typeName, entry.symbolName])).toEqual([
+      ['R_X86_64_PC32', 'global_seed'],
+      ['R_X86_64_PC32', 'global_seed'],
+    ]);
+    expect(stats0.textSectionSizes).toEqual([{ name: '.text', size: 148 }]);
+    expect(stats2.textSectionSizes).toEqual([
+      { name: '.text', size: 28 },
+      { name: '.text.startup', size: 14 },
+    ]);
     expect(stats2.inlinedContexts).toEqual(expect.arrayContaining(['helper', 'compute']));
     expect(stats2.instructionCount).toBeLessThan(stats0.instructionCount);
     expect(stats2.textSectionNames).toEqual(['.text', '.text.startup']);
