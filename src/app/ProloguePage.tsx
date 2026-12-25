@@ -127,6 +127,18 @@ const JOURNEY_STAGES = [
     border: 'border-data/30',
     ready: true,
   },
+  {
+    id: 'capstone',
+    step: '10',
+    title: '综合实验室',
+    sub: 'Hello 的一生 · 自由探索 · 挑战',
+    detail: '把九章串成 15 站总时间线；上传本地 ELF 用视角透镜自由探索，再用 13+2 道挑战检验。',
+    chapter: '10',
+    link: '/ch/10',
+    tone: 'text-code',
+    border: 'border-code/45',
+    ready: true,
+  },
 ] as const;
 
 const LENS_ROWS = [
@@ -197,12 +209,12 @@ export function ProloguePage() {
         <div className="grid-mask pointer-events-none absolute inset-0 opacity-40" aria-hidden="true" />
         <div className="relative flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="eyebrow">One journey · nine stations</p>
+            <p className="eyebrow">One journey · ten stations</p>
             <h2 id="journey-title" className="mt-2 text-xl font-semibold text-paper">
               一行 C 代码的一生：从源码到退出
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M5：序章与第 1–9 章）；第 10 章综合实验室会先打开章节预告，按路线图在 M6 上线。
+              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M6：序章与第 1–10 章全部上线）；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
             </p>
           </div>
           <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
@@ -368,7 +380,7 @@ export function ProloguePage() {
               课程地图与本地进度
             </h2>
             <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M5 已可交互的序章与第 1–9 章。
+              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M6 已全部可交互的序章与第 1–10 章。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -419,6 +431,13 @@ export function ProloguePage() {
               className="inline-flex items-center gap-2 rounded-xl border border-data/40 bg-data/10 px-3.5 py-2 text-[12.5px] font-medium text-data transition-colors hover:bg-data/15"
             >
               第 9 章安全与调试
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/10"
+              className="inline-flex items-center gap-2 rounded-xl border border-code/40 bg-code/10 px-3.5 py-2 text-[12.5px] font-medium text-code transition-colors hover:bg-code/15"
+            >
+              第 10 章综合实验室
               <Route className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>

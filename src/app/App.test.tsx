@@ -38,13 +38,16 @@ describe('App shell', () => {
     expect(screen.getByText(/真实产物 · hello\/hello_pie/)).toBeInTheDocument();
   });
 
-  it('renders a planned chapter page for later milestones', () => {
+  it('renders the interactive capstone chapter with timeline, explorer and challenge', async () => {
     renderAt('/ch/10');
+    expect(await screen.findByTestId('chapter10-page', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: /综合实验室/ }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/视角透镜/).length).toBeGreaterThan(0);
-    expect(screen.getAllByText(/规划中/).length).toBeGreaterThan(0);
+    expect(await screen.findByTestId('life-timeline', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(screen.getByTestId('free-explorer')).toBeInTheDocument();
+    expect(screen.getByTestId('challenge-mode')).toBeInTheDocument();
+    expect(screen.getByTestId('cheatsheet')).toBeInTheDocument();
   });
 
   it('redirects unknown routes back to home', async () => {

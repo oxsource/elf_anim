@@ -123,11 +123,13 @@ function assetUrl(relativePath: string): string {
 let manifestPromise: Promise<SamplesManifest> | null = null;
 const bytesCache = new Map<string, Promise<Uint8Array>>();
 const textCache = new Map<string, Promise<string>>();
+const sourceTextCache = new Map<string, Promise<string>>();
 
 export function resetSamplesCache(): void {
   manifestPromise = null;
   bytesCache.clear();
   textCache.clear();
+  sourceTextCache.clear();
 }
 
 async function fetchOk(url: string): Promise<Response> {
@@ -174,6 +176,21 @@ export function loadArtifactText(path: string): Promise<string> {
         throw error;
       });
     textCache.set(path, pending);
+  }
+  return pending;
+}
+
+/** Load a source / script file relative to `public/samples/` (e.g. `src/hello/hello.c`). */
+export function loadSourceText(relativePath: string): Promise<string> {
+  let pending = sourceTextCache.get(relativePath);
+  if (!pending) {
+    pending = fetchOk(assetUrl(relativePath))
+      .then((response) => response.text())
+      .catch((error: unknown) => {
+        sourceTextCache.delete(relativePath);
+        throw error;
+      });
+    sourceTextCache.set(relativePath, pending);
   }
   return pending;
 }

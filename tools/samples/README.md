@@ -58,7 +58,7 @@ npm run samples:verify     # bash tools/samples/docker.sh verify
 npm run samples:smoke      # bash tools/samples/docker.sh smoke
 ```
 
-**当前校验规模（M5）**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）与 23 条真实动态链接器运行实验（`greet` 的 `experiments`）；`verify.mjs` 的 **778 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，会重跑失败链接情景与全部 23 条实验核对退出码 / stdout / stderr，并重放 `LD_DEBUG=bindings` 节选；manifest 约 2.0 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`。
+**当前校验规模（M5，M6 沿用未变）**：6 个示例家族、52 个产物（46 个 ELF，含 1 个仅调试信息的 `runtime.debug`、1 个归档、5 个文本）、30 个源文件、23 个可运行输出、3 个真实失败链接情景（`calc` 的 `bad_order` / `duplicate_strong` 与 `tiny` 的 `overflow`）与 23 条真实动态链接器运行实验（`greet` 的 `experiments`）；`verify.mjs` 的 **778 项检查**通过（facts 覆盖 header / program headers / sections / symbols / relocations / dynamic / notes / versions，会重跑失败链接情景与全部 23 条实验核对退出码 / stdout / stderr，并重放 `LD_DEBUG=bindings` 节选；manifest 约 2.0 MB）。连续两次重建 `manifest.json` 的 SHA-256 一致：`806cd77bc900324e88851d6954844ca77859c4ec518332e7e73ae41d50a949e1`。M6（第 10 章综合实验室）**没有新增或修改任何样本**，`phase` 仍为 `"M5"`，manifest 大小 2,045,481 B、哈希与 778 项校验保持不变；总时间线、自由探索与挑战模式只复用并重新核对这些真实产物。
 
 ## 目录与脚本
 
@@ -148,7 +148,7 @@ npm run samples:smoke      # bash tools/samples/docker.sh smoke
   - `libtls.so.1` + `runtime_tls`：`-fPIC -ftls-model=global-dynamic` 的真实共享库（SONAME `libtls.so.1`）与消费程序。库内 `tls_read` / `tls_bump` 通过 `__tls_get_addr@plt`（`.plt.sec` 桩 `0x1050`）访问 TLS，GOT 中 `tls_counter` 的 `DTPMOD64/DTPOFF64` 在 `0x3fc0/0x3fc8`、`tls_zero` 在 `0x3fe8/0x3ff0`，JUMP_SLOT `__tls_get_addr` 在 `0x3fb8`；消费程序 `runtime_tls` 记录 `DT_NEEDED=libtls.so.1`、`RUNPATH=$ORIGIN`、`R_X86_64_TPOFF64` 槽 `0x3fe0/0x3ff0`，运行输出 `tls_read=4660` / `4668`。在 PIE 可执行文件里直接加 `-ftls-model=global-dynamic` 会被 GNU ld 松弛成本地访问，因此 GD 正例放在共享库。
   - `runtime_stripped`（`cp` + `strip --strip-all`）、`runtime_debuglink`（`cp` + `strip --strip-debug` + `objcopy --add-gnu-debuglink=public/samples/runtime/runtime.debug`）与 `runtime.debug`（`objcopy --only-keep-debug`）。前者 `.symtab` 与 6 个 `.debug_*` 消失、`.dynsym` 9 项保留；`runtime_debuglink` 保留 `.symtab` 39 项与 20 B 的 `.gnu_debuglink`（`runtime.debug\0\0\0` + 4 字节小端 CRC32，由前端与测试对 `runtime.debug` 实算校验）；`runtime.debug` 保留 `.symtab` 44 项与 6 个 `.debug_*`，装入节变为 NOBITS（`.dynsym` 节头仍在但文件无内容，因此前端解析结果只含 `.symtab`）。三个可运行变体的 stdout 与 `runtime` 完全一致，由 `verify.mjs` 重跑确认。
   - `runtime.debug` 用 `readelf -lW` / `-sW` 时 stderr 会出现 `readelf: Error: Unable to find program interpreter name`（`.interp` 已变为 NOBITS），退出码仍是 0；manifest 只采集 stdout，golden facts 与前端解析器仍逐字段一致。
-- 后续里程碑（M6 综合实验室）不会新增伪造样本；ET_CORE、内核模块 `.ko` 与 eBPF 仍作为扩展阅读，不在没有真实样本时放置伪造 ELF，也不在容器内构建内核模块。
+- M6 综合实验室沿用以上全部样本，没有新增或修改文件；ET_CORE、内核模块 `.ko` 与 eBPF 仍作为浏览器的扩展阅读卡片，不在没有真实样本时放置伪造 ELF，也不在容器内构建内核模块。
 
 ## 可复现性
 

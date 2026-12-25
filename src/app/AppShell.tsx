@@ -63,7 +63,7 @@ export function AppShell() {
             </span>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-rodata/35 bg-rodata/10 px-3 py-1 font-mono text-[11px] text-rodata">
               <span className="h-1.5 w-1.5 rounded-full bg-rodata" aria-hidden="true" />
-              M5 · 运行时与安全
+              M6 · 综合与发布
             </span>
           </div>
         </div>
@@ -195,7 +195,7 @@ export function AppShell() {
 
           <footer className="border-t border-line/60 px-4 py-6 text-[11px] leading-5 text-muted sm:px-6 lg:px-10">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span>ELF 漫游指南 · 方案 v1.0 · M5 运行时与安全</span>
+              <span>ELF 漫游指南 · v1.0 正式版 · M0–M6 全部上线</span>
               <span className="font-mono">System V ELF gABI 4.1 · x86-64 psABI · Linux / glibc</span>
             </div>
           </footer>

@@ -89,7 +89,7 @@ function SecLab({ data }: { data: SecData }) {
           to="/ch/10"
           className="inline-flex items-center gap-2 rounded-xl border border-line bg-surface/70 px-4 py-2.5 text-[13px] text-paper transition-colors hover:border-code/40 hover:text-code"
         >
-          第 10 章 · 综合实验室（M6 规划中）
+          第 10 章 · 综合实验室
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
       </nav>
