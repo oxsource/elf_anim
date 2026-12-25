@@ -39,11 +39,11 @@ describe('App shell', () => {
   });
 
   it('renders a planned chapter page for later milestones', () => {
-    renderAt('/ch/07');
+    renderAt('/ch/08');
     expect(
-      screen.getByRole('heading', { level: 1, name: /动态链接：第一次调用 puts 与 SONAME 链/ }),
+      screen.getByRole('heading', { level: 1, name: /运行时接力：从 _start 到退出/ }),
     ).toBeInTheDocument();
-    expect(screen.getAllByText(/SONAME/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/TLS/).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/规划中/).length).toBeGreaterThan(0);
   });
 
@@ -54,6 +54,6 @@ describe('App shell', () => {
     ).toBeInTheDocument();
     // Let the manifest-backed live preview settle inside act().
     expect(await screen.findByTestId('hero-real-bytes')).toHaveTextContent('7f');
-    expect(await screen.findByText('29')).toBeInTheDocument();
+    expect(await screen.findByText('39')).toBeInTheDocument();
   });
 });

@@ -1,0 +1,12 @@
+/*
+ * Second version script used only for the version-mismatch experiment:
+ * the same symbols are exported under GREET_2.0 instead of GREET_1.0.
+ * Like greet.map this is a symbol version script, not a linker layout script.
+ */
+GREET_2.0 {
+    global:
+        greet;
+        greet_version;
+    local:
+        *;
+};

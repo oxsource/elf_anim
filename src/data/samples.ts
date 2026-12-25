@@ -44,6 +44,23 @@ export type SampleScenario = {
   output?: string;
 };
 
+/** A real runtime experiment (dynamic-loader search path, version check, dlopen, …). */
+export type SampleExperiment = {
+  id: string;
+  title: string;
+  description: string;
+  kind: string;
+  /** Working directory relative to public/samples. */
+  cwd: string;
+  argv: string[];
+  env: Record<string, string>;
+  params?: Record<string, string>;
+  command: string;
+  exitCode: number;
+  stdout: string;
+  stderr: string;
+};
+
 export type SampleSource = { path: string; size: number; sha256: string };
 
 export type SampleFamily = {
@@ -55,6 +72,7 @@ export type SampleFamily = {
   build: { commands: string[] };
   artifacts: SampleArtifact[];
   scenarios?: SampleScenario[];
+  experiments?: SampleExperiment[];
   notes: string[];
 };
 

@@ -101,6 +101,7 @@ const JOURNEY_STAGES = [
     link: '/ch/07',
     tone: 'text-dyn',
     border: 'border-dyn/30',
+    ready: true,
   },
   {
     id: 'runtime',
@@ -143,7 +144,7 @@ const LENS_ROWS = [
     reads: '程序头表：PT_LOAD、PT_INTERP、PT_DYNAMIC、PT_GNU_*',
     question: '哪些文件字节被映射到哪些虚拟地址？权限与 .bss 怎么定？',
     link: '/ch/02',
-    linkLabel: '第 2 章（视角透镜）已可交互；第 6 章 M3',
+    linkLabel: '第 2 章（视角透镜）与第 6 章（内存剧场）已可交互',
     ready: true,
   },
   {
@@ -152,8 +153,8 @@ const LENS_ROWS = [
     chip: 'border-dyn/35 bg-dyn/10 text-dyn',
     reads: 'PT_DYNAMIC / .dynamic、DT_NEEDED、DT_SONAME、版本表、.rela.plt',
     question: '运行时加载哪个 .so？符号由谁提供？lazy 与 NOW 差在哪？',
-    link: '/ch/02',
-    linkLabel: '第 2 章可看真实动态表；第 7 章 M4',
+    link: '/ch/07',
+    linkLabel: '第 7 章 · 可交互（PLT/GOT、SONAME 与版本）',
     ready: true,
   },
   {
@@ -188,7 +189,7 @@ export function ProloguePage() {
               一行 C 代码的一生：从源码到退出
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M3：序章与第 1–6 章）；其余站点会先打开章节预告，按路线图逐步上线。
+              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M4：序章与第 1–7 章）；其余站点会先打开章节预告，按路线图逐步上线。
             </p>
           </div>
           <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
@@ -354,7 +355,7 @@ export function ProloguePage() {
               课程地图与本地进度
             </h2>
             <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M3 已可交互的序章与第 1–6 章。
+              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M4 已可交互的序章与第 1–7 章。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -385,6 +386,13 @@ export function ProloguePage() {
             >
               第 6 章内存剧场
               <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+            </Link>
+            <Link
+              to="/ch/07"
+              className="inline-flex items-center gap-2 rounded-xl border border-dyn/40 bg-dyn/10 px-3.5 py-2 text-[12.5px] font-medium text-dyn transition-colors hover:bg-dyn/15"
+            >
+              第 7 章动态链接
+              <Route className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
         </div>

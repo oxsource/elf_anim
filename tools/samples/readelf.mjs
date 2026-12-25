@@ -523,6 +523,9 @@ export function parseDynamic(text) {
       entry.value = flagsValue(tokens, DT_FLAGS_1);
     } else if (tagName === 'PLTREL') {
       entry.value = must(valueText === 'RELA' ? 7 : valueText === 'REL' ? 17 : undefined, `readelf -d: unexpected PLTREL "${valueText}"`);
+    } else if (tagName === 'BIND_NOW' || tagName === 'NULL') {
+      // Flag-only dynamic tags such as DT_BIND_NOW (0x18) have no d_val in readelf -d output.
+      entry.value = 0;
     } else {
       const token = valueText.split(/\s+/)[0];
       entry.value = token.startsWith('0x')

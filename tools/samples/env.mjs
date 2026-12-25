@@ -47,6 +47,31 @@ export function collectToolchain() {
   };
 }
 
+/** Replace the absolute repository path so command output stays portable. */
+export function normalizeSampleText(text) {
+  return text.replaceAll(REPO_ROOT, '<repo>');
+}
+
+/**
+ * Curated, deterministic excerpt of a real `LD_DEBUG=bindings` run:
+ * keep binding events for greet's own symbols and for libgreet.so.1, drop the
+ * PID prefix (it changes on every run) and normalize repository paths.
+ */
+export function filterLdDebugBindings(stderr) {
+  const lines = stderr
+    .split('\n')
+    .map((line) => line.replace(/^\s*\d+:\s?/, ''))
+    .filter((line) => {
+      if (!line.startsWith('binding file')) return false;
+      if (line.includes('libgreet.so.1 [0] to')) return true;
+      return /binding file \.\/greet_lazy \[0\] to .*: normal symbol `(greet|greet_version|printf|__libc_start_main|__cxa_finalize)'/.test(
+        line,
+      );
+    })
+    .map((line) => normalizeSampleText(line));
+  return lines.length > 0 ? `${lines.join('\n')}\n` : '';
+}
+
 export function collectBaseline() {
   const osRelease = readFileSync('/etc/os-release', 'utf8');
   const pretty = osRelease.match(/^PRETTY_NAME="?([^"\n]+)"?/m);

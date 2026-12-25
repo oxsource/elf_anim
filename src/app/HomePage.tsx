@@ -272,7 +272,7 @@ export function HomePage() {
             走进一个 <span className="text-code">Linux 进程</span>
           </h1>
           <p className="mt-5 max-w-xl text-pretty text-[15px] leading-7 text-muted">
-            沿着一行 C 代码的旅程，逐层拆开编译、静态链接、链接控制脚本、装载与动态链接。
+            沿着一行 C 代码的旅程，逐层拆开编译、静态链接、链接控制脚本、装载与动态链接（PLT/GOT、SONAME 与符号版本）。
             同一个 ELF，用链接器、内核与动态链接器的不同视角反复阅读。
           </p>
 
@@ -297,7 +297,7 @@ export function HomePage() {
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {[
               { value: '11', label: '章节单元' },
-              { value: '7', label: '可交互章节（00–06）' },
+              { value: '8', label: '可交互章节（00–07）' },
               { value: elfCount !== null ? String(elfCount) : '…', label: '真实 ELF 产物' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-line/80 bg-surface/60 px-3 py-3">
@@ -390,7 +390,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            M0–M3 已上线序章与第 1–6 章：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场；其余章节按路线图逐步接入。
+            M0–M4 已上线序章与第 1–7 章：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场、PLT/GOT 电话交换台与 SONAME 档案链；其余章节按路线图逐步接入。
           </p>
         </div>
 

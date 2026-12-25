@@ -16,7 +16,13 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { BUILD_ENV, OUT_ROOT, REPO_ROOT, collectBaseline } from './env.mjs';
+import {
+  BUILD_ENV,
+  OUT_ROOT,
+  REPO_ROOT,
+  collectBaseline,
+  filterLdDebugBindings,
+} from './env.mjs';
 import { collectFacts } from './readelf.mjs';
 
 const MAX_BUFFER = 64 * 1024 * 1024;
@@ -169,6 +175,54 @@ function verifyScenario(sample, scenario) {
   }
 }
 
+function verifyExperiment(sample, experiment) {
+  const label = `${sample.id}/experiment:${experiment.id}`;
+  check(Array.isArray(experiment.argv) && experiment.argv.length > 0, `${label}: argv missing`);
+  if (!Array.isArray(experiment.argv) || experiment.argv.length === 0) return;
+  const cwd = path.resolve(OUT_ROOT, experiment.cwd ?? '');
+  if (!cwd.startsWith(`${OUT_ROOT}${path.sep}`)) {
+    check(false, `${label}: cwd escapes public/samples`);
+    return;
+  }
+  const result = spawnSync(experiment.argv[0], experiment.argv.slice(1), {
+    cwd,
+    env: { ...BUILD_ENV, ...(experiment.env ?? {}) },
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) {
+    check(false, `${label}: cannot re-run experiment: ${result.error.message}`);
+    return;
+  }
+  check(result.status === experiment.exitCode, `${label}: exit code ${result.status} != ${experiment.exitCode}`);
+  check(normalizeText(result.stdout) === experiment.stdout, `${label}: stdout changed`);
+  check(normalizeText(result.stderr) === experiment.stderr, `${label}: stderr changed`);
+}
+
+function verifyLdDebugExcerpt() {
+  const cwd = path.join(OUT_ROOT, 'greet');
+  const result = spawnSync('./greet_lazy', ['ELF'], {
+    cwd,
+    env: { ...BUILD_ENV, LD_DEBUG: 'bindings' },
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) {
+    check(false, `greet/ld_debug_bindings.txt: cannot re-run LD_DEBUG: ${result.error.message}`);
+    return;
+  }
+  const expectedPath = path.join(cwd, 'ld_debug_bindings.txt');
+  if (!existsSync(expectedPath)) {
+    check(false, 'greet/ld_debug_bindings.txt: missing file');
+    return;
+  }
+  const fresh = filterLdDebugBindings(result.stderr);
+  const stored = readFileSync(expectedPath, 'utf8');
+  check(result.status === 0, `greet/ld_debug_bindings.txt: greet_lazy exited ${result.status}`);
+  check(fresh.length > 0, 'greet/ld_debug_bindings.txt: filtered LD_DEBUG output is empty');
+  check(fresh === stored, 'greet/ld_debug_bindings.txt: filtered LD_DEBUG excerpt changed');
+}
+
 function verifySource(sample, source) {
   const label = `${sample.id}/${source.path}`;
   const abs = path.resolve(OUT_ROOT, source.path);
@@ -210,6 +264,7 @@ function main() {
   let runnableCount = 0;
   let sourceCount = 0;
   let scenarioCount = 0;
+  let experimentCount = 0;
 
   for (const sample of manifest.samples) {
     for (const source of sample.sources) {
@@ -232,6 +287,11 @@ function main() {
       scenarioCount += 1;
       verifyScenario(sample, scenario);
     }
+    for (const experiment of sample.experiments ?? []) {
+      experimentCount += 1;
+      verifyExperiment(sample, experiment);
+    }
+    if (sample.id === 'greet') verifyLdDebugExcerpt();
   }
 
   if (failures.length > 0) {
@@ -243,7 +303,7 @@ function main() {
 
   console.log(`[verify] OK: ${checks} checks passed`);
   console.log(
-    `[verify] ${manifest.samples.length} samples, ${artifactCount} artifacts (${elfCount} ELF), ${sourceCount} sources, ${runnableCount} runnable outputs, ${scenarioCount} failing-link scenarios reproduced`,
+    `[verify] ${manifest.samples.length} samples, ${artifactCount} artifacts (${elfCount} ELF), ${sourceCount} sources, ${runnableCount} runnable outputs, ${scenarioCount} failing-link scenarios, ${experimentCount} runtime experiments reproduced`,
   );
   console.log(`[verify] image: ${manifest.baseline.image}`);
   console.log(`[verify] toolchain: ${manifest.baseline.tools.gcc}; ${manifest.baseline.tools.ld}; glibc ${manifest.baseline.tools.libc6}`);

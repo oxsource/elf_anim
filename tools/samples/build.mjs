@@ -28,6 +28,7 @@ import {
   REPO_ROOT,
   SOURCE_DATE_EPOCH,
   collectBaseline,
+  filterLdDebugBindings,
 } from './env.mjs';
 import { collectFacts } from './readelf.mjs';
 
@@ -277,6 +278,57 @@ function textArtifact(relToOut, spec) {
 function noteCommand(display) {
   currentCommands.push(display);
   console.log(`  $ ${display}`);
+}
+
+/**
+ * Run a real dynamic-loader experiment (search paths, LD_PRELOAD, version checks,
+ * dlopen) from a directory inside public/samples and record the observed exit
+ * code, stdout and stderr in the manifest. All environment values are relative
+ * to the working directory so no host/container absolute path leaks into output.
+ */
+function runExperiment({
+  id,
+  title,
+  description,
+  kind,
+  argv,
+  env = {},
+  params,
+  expectExit,
+  cwd = 'greet',
+}) {
+  const workdir = path.join(OUT_ROOT, cwd);
+  const result = spawnSync(argv[0], argv.slice(1), {
+    cwd: workdir,
+    env: { ...BUILD_ENV, ...env },
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (result.error) throw result.error;
+  if (expectExit !== undefined && result.status !== expectExit) {
+    throw new Error(
+      `experiment ${id}: exit ${result.status}, expected ${expectExit}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`,
+    );
+  }
+  const command = [
+    ...Object.entries(env).map(([key, value]) => `${key}=${quoteArg(value)}`),
+    ...argv.map(quoteArg),
+  ].join(' ');
+  console.log(`  $ (cd public/samples/${cwd} && ${command})   # exit ${result.status}`);
+  return {
+    id,
+    title,
+    description,
+    kind,
+    cwd,
+    argv,
+    env,
+    ...(params ? { params } : {}),
+    command,
+    exitCode: result.status,
+    stdout: normalizeText(result.stdout),
+    stderr: normalizeText(result.stderr),
+  };
 }
 
 const S = (sampleId, file) => `public/samples/src/${sampleId}/${file}`;
@@ -723,11 +775,264 @@ function buildGreet() {
     ]);
   }
 
+  // RTPATH/RUNPATH contrast: --disable-new-dtags emits DT_RPATH, which is searched
+  // before LD_LIBRARY_PATH; DT_RUNPATH is searched after it.
+  run('gcc', [
+    ...common,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    ...runpath,
+    '-Wl,--disable-new-dtags',
+    S('greet', 'greet.c'),
+    ...linked,
+    '-o',
+    O('greet', 'greet_rpath'),
+  ]);
+  // RUNPATH points to a directory without the library: loader error unless
+  // LD_LIBRARY_PATH or a system path supplies libgreet.so.1.
+  run('gcc', [
+    ...common,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    '-Wl,-rpath,$ORIGIN/nowhere',
+    S('greet', 'greet.c'),
+    ...linked,
+    '-o',
+    O('greet', 'greet_badrunpath'),
+  ]);
+
+  // A library without DT_SONAME: consumers record the link-time file name.
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    `-Wl,--version-script=${S('greet', 'greet.map')}`,
+    '-Wl,-z,relro,-z,lazy',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet_nosoname.c'),
+    '-o',
+    O('greet', 'libgreet_nosoname.so'),
+  ]);
+  run('gcc', [
+    ...common,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    ...runpath,
+    S('greet', 'greet.c'),
+    '-Lpublic/samples/greet',
+    '-l:libgreet_nosoname.so',
+    '-o',
+    O('greet', 'greet_nosoname'),
+  ]);
+
+  // LD_PRELOAD interposer with the same GREET_1.0 version node.
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libgreet_preload.so',
+    `-Wl,--version-script=${S('greet', 'greet.map')}`,
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet_preload.c'),
+    '-o',
+    O('greet', 'libgreet_preload.so'),
+  ]);
+
+  // Alternative libraries that all call themselves libgreet.so.1 so that
+  // LD_LIBRARY_PATH can select them instead of $ORIGIN/libgreet.so.1.
+  mkdirSync(path.join(OUT_ROOT, 'greet', 'alt_good'), { recursive: true });
+  mkdirSync(path.join(OUT_ROOT, 'greet', 'alt_badver'), { recursive: true });
+  mkdirSync(path.join(OUT_ROOT, 'greet', 'alt_unversioned'), { recursive: true });
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libgreet.so.1',
+    `-Wl,--version-script=${S('greet', 'greet.map')}`,
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet_alt_good.c'),
+    '-o',
+    O('greet', 'alt_good/libgreet.so.1'),
+  ]);
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libgreet.so.1',
+    `-Wl,--version-script=${S('greet', 'greet_v2.map')}`,
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet_alt_badver.c'),
+    '-o',
+    O('greet', 'alt_badver/libgreet.so.1'),
+  ]);
+  run('gcc', [
+    '-g',
+    '-O0',
+    '-fPIC',
+    '-shared',
+    REPRO_FLAG,
+    '-Wl,-soname,libgreet.so.1',
+    '-Wl,-z,relro,-z,now',
+    '-Wl,--build-id=sha1',
+    S('greet', 'libgreet.c'),
+    '-o',
+    O('greet', 'alt_unversioned/libgreet.so.1'),
+  ]);
+
+  // dlopen / dlsym demo: libgreet.so.1 is not in DT_NEEDED, it is opened at runtime.
+  run('gcc', [
+    ...common,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    S('greet', 'greet_dlopen.c'),
+    '-ldl',
+    '-o',
+    O('greet', 'greet_dlopen'),
+  ]);
+
+  // GNU IFUNC demo: the resolver runs at load time via R_X86_64_IRELATIVE.
+  run('gcc', [
+    ...common,
+    ...pie,
+    '-Wl,-z,relro,-z,now',
+    S('greet', 'ifunc_demo.c'),
+    '-o',
+    O('greet', 'ifunc_demo'),
+  ]);
+
   if (!existsSync(devLink)) throw new Error('temporary libgreet.so symlink missing');
   unlinkSync(devLink);
   noteCommand('rm public/samples/greet/libgreet.so');
 
   const runSpec = { args: ['ELF'], expectStdout: 'Hello, ELF! (from libgreet.so.1)\ngreet_version=12\n' };
+  const normalGreet = 'Hello, ELF! (from libgreet.so.1)\ngreet_version=12\n';
+  const altGoodGreet = 'Hello, ELF! (from alt_good/libgreet.so.1)\ngreet_version=777\n';
+  const preemptedGreet = 'Hello, ELF! (preempted by libgreet_preload.so)\ngreet_version=99\n';
+  const nosonameGreet = 'Hello, ELF! (from libgreet_nosoname.so)\ngreet_version=12\n';
+  const dlopenGreet = 'Hello, dlopen! (from libgreet.so.1)\ngreet_version=12 (via dlsym)\n';
+
+  // Real LD_DEBUG=bindings excerpt (PID prefix stripped, repo path normalized).
+  const debugRun = spawnSync('./greet_lazy', ['ELF'], {
+    cwd: path.join(OUT_ROOT, 'greet'),
+    env: { ...BUILD_ENV, LD_DEBUG: 'bindings' },
+    encoding: 'utf8',
+    maxBuffer: MAX_BUFFER,
+  });
+  if (debugRun.error) throw debugRun.error;
+  if (debugRun.status !== 0 || debugRun.stdout !== normalGreet) {
+    throw new Error(`LD_DEBUG=bindings run failed: exit ${debugRun.status}\n${debugRun.stderr}`);
+  }
+  const debugExcerpt = filterLdDebugBindings(debugRun.stderr);
+  if (!debugExcerpt.includes('libgreet.so.1') || !debugExcerpt.includes("normal symbol `greet' [GREET_1.0]")) {
+    throw new Error(`LD_DEBUG=bindings excerpt missing greet bindings:\n${debugExcerpt}`);
+  }
+  writeFileSync(path.join(OUT_ROOT, 'greet', 'ld_debug_bindings.txt'), debugExcerpt);
+  noteCommand(
+    'LD_DEBUG=bindings ./greet_lazy ELF 2> ld_debug_raw.log  # filter greet bindings → public/samples/greet/ld_debug_bindings.txt',
+  );
+
+  const ldPathLabels = {
+    '': '未设置',
+    '.': '.（$ORIGIN 目录）',
+    alt_good: 'alt_good（同名替代库，GREET_1.0，版本 777）',
+    alt_badver: 'alt_badver（同名库，仅提供 GREET_2.0）',
+    alt_unversioned: 'alt_unversioned（同名库，无版本信息）',
+  };
+  const binaryLabels = {
+    greet_lazy: 'greet_lazy（RUNPATH=$ORIGIN）',
+    greet_rpath: 'greet_rpath（RPATH=$ORIGIN，--disable-new-dtags）',
+    greet_badrunpath: 'greet_badrunpath（RUNPATH=$ORIGIN/nowhere）',
+  };
+  const experiments = [];
+
+  // 4 × 2 matrix for RUNPATH/RPATH binaries, plus 2 × 2 for the broken RUNPATH binary.
+  const matrixBinaries = [
+    ['greet_lazy', ['', 'alt_good', 'alt_badver', 'alt_unversioned']],
+    ['greet_rpath', ['', 'alt_good', 'alt_badver', 'alt_unversioned']],
+    ['greet_badrunpath', ['', '.']],
+  ];
+  for (const [binary, ldPaths] of matrixBinaries) {
+    for (const ldPath of ldPaths) {
+      for (const preload of [false, true]) {
+        const env = {};
+        if (preload) env.LD_PRELOAD = './libgreet_preload.so';
+        if (ldPath) env.LD_LIBRARY_PATH = ldPath;
+        const id = `search_${binary}_${ldPath ? ldPath.replaceAll('.', 'dot') : 'default'}_${preload ? 'preload' : 'nopreload'}`;
+        let expectExit = 0;
+        if (binary === 'greet_badrunpath' && ldPath === '') expectExit = 127;
+        if (binary === 'greet_lazy' && ldPath === 'alt_badver') expectExit = 1;
+        const experiment = runExperiment({
+          id,
+          title: `${binaryLabels[binary]} · LD_LIBRARY_PATH ${ldPathLabels[ldPath]} · ${preload ? 'LD_PRELOAD=./libgreet_preload.so' : '无 LD_PRELOAD'}`,
+          description:
+            '真实执行记录：在同一目录下切换二进制、LD_LIBRARY_PATH 与 LD_PRELOAD，观察 ld.so 最终选择哪个库、是否报错。',
+          kind: 'search',
+          argv: ['./' + binary, 'ELF'],
+          env,
+          params: { binary, ldLibraryPath: ldPath, preload: preload ? '1' : '0' },
+          expectExit,
+        });
+        // Sanity-check a few key outcomes against the expected loader behavior.
+        if (binary === 'greet_lazy' && ldPath === 'alt_good' && !preload && experiment.stdout !== altGoodGreet) {
+          throw new Error(`experiment ${id}: RUNPATH should lose to LD_LIBRARY_PATH`);
+        }
+        if (binary === 'greet_rpath' && ldPath === 'alt_good' && !preload && experiment.stdout !== normalGreet) {
+          throw new Error(`experiment ${id}: RPATH should win over LD_LIBRARY_PATH`);
+        }
+        if (preload && expectExit === 0 && experiment.stdout !== preemptedGreet) {
+          throw new Error(`experiment ${id}: expected preempted output, got:\n${experiment.stdout}`);
+        }
+        experiments.push(experiment);
+      }
+    }
+  }
+
+  experiments.push(
+    runExperiment({
+      id: 'nosoname_run',
+      title: '无 SONAME 的库：DT_NEEDED 记录链接时的文件名 libgreet_nosoname.so',
+      description:
+        'libgreet_nosoname.so 没有 DT_SONAME；greet_nosoname 的 DT_NEEDED 因而是链接时传入的文件名 libgreet_nosoname.so，并在 $ORIGIN 中找到同名文件。',
+      kind: 'soname',
+      argv: ['./greet_nosoname', 'ELF'],
+      params: { binary: 'greet_nosoname' },
+      expectExit: 0,
+    }),
+    runExperiment({
+      id: 'dlopen_ok',
+      title: 'dlopen("./libgreet.so.1") + dlsym("greet") 成功',
+      description:
+        'greet_dlopen 的 DT_NEEDED 里没有 libgreet.so.1；它在运行时用 dlopen(RTLD_NOW|RTLD_LOCAL) 打开相邻库，再用 dlsym 取函数指针。',
+      kind: 'dlopen',
+      argv: ['./greet_dlopen', './libgreet.so.1'],
+      params: { binary: 'greet_dlopen' },
+      expectExit: 0,
+    }),
+    runExperiment({
+      id: 'dlopen_missing',
+      title: 'dlopen 不存在的路径：dlerror() 返回真实错误',
+      description: 'dlopen 失败不终止进程，由程序读取 dlerror() 并返回 1；错误文本与本机 glibc ld.so 一致。',
+      kind: 'dlopen',
+      argv: ['./greet_dlopen', './nowhere/libgreet.so.1'],
+      params: { binary: 'greet_dlopen' },
+      expectExit: 1,
+    }),
+  );
+
+  if (!experiments.some((item) => item.stderr.includes("version `GREET_1.0' not found"))) {
+    throw new Error('search experiments did not record the expected version-not-found diagnostic');
+  }
 
   const artifacts = [
     elfArtifact('greet/libgreet.so.1', {
@@ -747,6 +1052,7 @@ function buildGreet() {
       kind: 'elf-executable',
       description: 'PIE + 显式 -Wl,-z,relro,-z,lazy：partial RELRO，保留 .got.plt 可写以演示惰性绑定',
       disassemble: true,
+      extraReadelf: ['versionInfo'],
       run: runSpec,
     }),
     elfArtifact('greet/greet_norelro', {
@@ -761,16 +1067,74 @@ function buildGreet() {
       disassemble: true,
       run: runSpec,
     }),
+    elfArtifact('greet/greet_rpath', {
+      kind: 'elf-executable',
+      description:
+        '用 -Wl,--disable-new-dtags 生成的 DT_RPATH=$ORIGIN 版本：RPATH 在 LD_LIBRARY_PATH 之前搜索，因此不会被同名替代库抢占',
+      run: runSpec,
+    }),
+    elfArtifact('greet/greet_badrunpath', {
+      kind: 'elf-executable',
+      description:
+        'DT_RUNPATH=$ORIGIN/nowhere：相邻目录没有 libgreet.so.1，直接运行会得到真实 ld.so 报错；设置 LD_LIBRARY_PATH=. 后可运行',
+    }),
+    elfArtifact('greet/greet_nosoname', {
+      kind: 'elf-executable',
+      description:
+        '用 -l:libgreet_nosoname.so 链接无 SONAME 的库：DT_NEEDED 记录链接时文件名 libgreet_nosoname.so，而不是 SONAME',
+      run: { args: ['ELF'], expectStdout: nosonameGreet },
+    }),
+    elfArtifact('greet/libgreet_nosoname.so', {
+      kind: 'elf-shared',
+      description: '未设置 -Wl,-soname 的共享库：.dynamic 中没有 DT_SONAME，只有 DT_NEEDED=libc.so.6',
+    }),
+    elfArtifact('greet/libgreet_preload.so', {
+      kind: 'elf-shared',
+      description: 'LD_PRELOAD 抢占库：SONAME=libgreet_preload.so，同样用 greet.map 导出 GREET_1.0，但 greet_version 返回 99',
+      extraReadelf: ['versionInfo'],
+    }),
+    elfArtifact('greet/alt_good/libgreet.so.1', {
+      kind: 'elf-shared',
+      description: '同名替代库（同 SONAME=libgreet.so.1、GREET_1.0）：输出 alt_good 标签、版本 777，用于观察 LD_LIBRARY_PATH 抢在 RUNPATH 之前',
+      extraReadelf: ['versionInfo'],
+    }),
+    elfArtifact('greet/alt_badver/libgreet.so.1', {
+      kind: 'elf-shared',
+      description: '同名但版本不匹配的库：SONAME=libgreet.so.1，但版本脚本 greet_v2.map 只导出 GREET_2.0；greet_lazy 加载它时报 version `GREET_1.0\' not found',
+      extraReadelf: ['versionInfo'],
+    }),
+    elfArtifact('greet/alt_unversioned/libgreet.so.1', {
+      kind: 'elf-shared',
+      description: '同名但不带版本信息的库（未使用版本脚本）：加载时 ld.so 给出 no version information available 警告后仍可运行',
+    }),
+    elfArtifact('greet/greet_dlopen', {
+      kind: 'elf-executable',
+      description: 'dlopen/dlsym 示例：DT_NEEDED 只有 libc.so.6；运行时 dlopen("./libgreet.so.1") 并 dlsym("greet")',
+      run: { args: [], expectStdout: dlopenGreet },
+    }),
+    elfArtifact('greet/ifunc_demo', {
+      kind: 'elf-executable',
+      description: 'GNU IFUNC 示例：current_version 是 STT_GNU_IFUNC，装载时解析器执行并通过 R_X86_64_IRELATIVE 写入已解析地址',
+      run: { args: [], expectStdout: 'ifunc_version=42\n' },
+    }),
+    textArtifact('greet/ld_debug_bindings.txt', {
+      description:
+        '真实 LD_DEBUG=bindings ./greet_lazy ELF 输出的节选（去掉 PID 前缀、仓库路径规范化为 <repo>），用于对照惰性绑定与装载时绑定',
+    }),
   ];
 
   return {
     sources,
     artifacts,
+    experiments,
     notes: [
       'libgreet.so.1 在链接时通过 -Wl,-soname,libgreet.so.1 写入 DT_SONAME；greet 系列记录 DT_NEEDED=libgreet.so.1。',
       'libgreet.so 开发符号链接只在链接时临时存在，构建后删除；运行时通过 DT_RUNPATH=$ORIGIN 找到相邻的 libgreet.so.1。',
       'Ubuntu 24.04 的 GCC 默认生成 PIE + BIND_NOW/full RELRO；lazy 变体必须显式覆盖为 -Wl,-z,lazy。',
       'greet.map 是符号版本脚本（GREET_1.0），不是链接控制脚本，不改变段布局。',
+      '实验矩阵真实执行 greet_lazy（RUNPATH）、greet_rpath（RPATH）与 greet_badrunpath（错误 RUNPATH），切换 LD_LIBRARY_PATH 与 LD_PRELOAD 并记录退出码、stdout、stderr；所有库名与路径都相对 public/samples/greet。',
+      'alt_badver/libgreet.so.1 只导出 GREET_2.0；greet_lazy 需要 GREET_1.0，因此读取该库版本定义时立刻失败（exit 1），不会进入 main。',
+      'greet_dlopen 的 dlopen/dlsym 指针值每次运行都不同，manifest 只记录真实输出，不记录地址。',
     ],
   };
 }
@@ -890,6 +1254,7 @@ function main() {
       build: { commands: currentCommands },
       artifacts: built.artifacts,
       ...(built.scenarios && built.scenarios.length > 0 ? { scenarios: built.scenarios } : {}),
+      ...(built.experiments && built.experiments.length > 0 ? { experiments: built.experiments } : {}),
       notes: built.notes,
     });
   }
@@ -901,7 +1266,7 @@ function main() {
   const manifest = {
     schemaVersion: 1,
     project: 'elf-anim',
-    phase: 'M2',
+    phase: 'M4',
     baseline: collectBaseline(),
     samples,
   };

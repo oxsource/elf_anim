@@ -1,0 +1,7 @@
+binding file <repo>/public/samples/greet/libgreet.so.1 [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `__cxa_finalize' [GLIBC_2.2.5]
+binding file <repo>/public/samples/greet/libgreet.so.1 [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `printf' [GLIBC_2.2.5]
+binding file ./greet_lazy [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `__libc_start_main' [GLIBC_2.34]
+binding file ./greet_lazy [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `__cxa_finalize' [GLIBC_2.2.5]
+binding file ./greet_lazy [0] to <repo>/public/samples/greet/libgreet.so.1 [0]: normal symbol `greet' [GREET_1.0]
+binding file ./greet_lazy [0] to <repo>/public/samples/greet/libgreet.so.1 [0]: normal symbol `greet_version' [GREET_1.0]
+binding file ./greet_lazy [0] to /lib/x86_64-linux-gnu/libc.so.6 [0]: normal symbol `printf' [GLIBC_2.2.5]

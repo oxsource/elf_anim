@@ -51,11 +51,12 @@ describe('chapter catalog', () => {
     expect(pipelineStages.at(-1)).toBe('运行 / 退出');
   });
 
-  it('tracks finished interactive chapters through M3', () => {
-    expect([...readyChapterIds]).toEqual(['00', '01', '02', '03', '04', '05', '06']);
+  it('tracks finished interactive chapters through M4', () => {
+    expect([...readyChapterIds]).toEqual(['00', '01', '02', '03', '04', '05', '06', '07']);
     expect(isChapterReady('03')).toBe(true);
     expect(isChapterReady('05')).toBe(true);
     expect(isChapterReady('06')).toBe(true);
-    expect(isChapterReady('07')).toBe(false);
+    expect(isChapterReady('07')).toBe(true);
+    expect(isChapterReady('08')).toBe(false);
   });
 });
