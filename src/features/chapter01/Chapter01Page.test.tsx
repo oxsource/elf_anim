@@ -128,9 +128,7 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     // Raw readelf -h output from the manifest is shown verbatim.
     expect(screen.getByText(/Entry point address:\s+0x1060/)).toBeInTheDocument();
     expect(screen.getByText(/Start of section headers:\s+14792/)).toBeInTheDocument();
-
-    // Visiting a chapter records progress in localStorage.
-    expect(JSON.parse(window.localStorage.getItem('elf-anim:progress:v1') ?? '[]')).toContain('01');
+    expect(window.localStorage.getItem('elf-anim:progress:v1')).toBeNull();
   });
 
   it('switches to the ET_REL hello.o artifact and resets header state', async () => {

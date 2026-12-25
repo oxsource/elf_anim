@@ -70,7 +70,7 @@ describe('App shell', () => {
     expect(screen.getByTestId('cheatsheet')).toBeInTheDocument();
     // Internal plan codenames and development-progress status never reach the UI.
     expect(document.body.textContent).not.toMatch(
-      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线/,
+      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线|探索进度|已探索章节|Your route|课程地图与本地进度/,
     );
   });
 
@@ -78,7 +78,7 @@ describe('App shell', () => {
     renderAt('/');
     await screen.findByTestId('hero-real-bytes');
     expect(document.body.textContent).not.toMatch(
-      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线/,
+      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线|探索进度|已探索章节|Your route|课程地图与本地进度/,
     );
   });
 

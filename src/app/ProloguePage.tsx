@@ -3,20 +3,13 @@ import clsx from 'clsx';
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
-  Circle,
-  Compass,
   Database,
   Download,
   Eye,
   FileText,
   FolderTree,
-  Route,
 } from 'lucide-react';
 import { ChapterHeader } from './ChapterHeader';
-import { chapters } from './chapters';
-import { chapterIcons } from './chapterIcons';
-import { useVisitedChapters } from './progress';
 import { RealBadge } from '../components/Feedback';
 import {
   SAMPLE_PACKAGE,
@@ -188,7 +181,6 @@ const LENS_ROWS = [
 ] as const;
 
 export function ProloguePage() {
-  const visited = useVisitedChapters('00');
   const manifestState = useSamplesManifest();
 
   return (
@@ -208,23 +200,6 @@ export function ProloguePage() {
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
               点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
-            </p>
-          </div>
-          <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
-            <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-wider text-muted">
-              <span>已探索章节</span>
-              <span className="text-code">
-                {visited.length} / {chapters.length}
-              </span>
-            </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-code to-rodata transition-all"
-                style={{ width: `${(visited.length / chapters.length) * 100}%` }}
-              />
-            </div>
-            <p className="mt-2 text-[10.5px] leading-4 text-muted">
-              进度保存在本机 <span className="font-mono">localStorage</span>，不会上传。
             </p>
           </div>
         </div>
@@ -353,119 +328,6 @@ export function ProloguePage() {
       </section>
 
       <DownloadsSection />
-
-      <section className="panel mt-5 p-5 sm:p-6" aria-labelledby="progress-title">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="eyebrow">Your route</p>
-            <h2 id="progress-title" className="mt-1.5 text-lg font-semibold text-paper">
-              课程地图与本地进度
-            </h2>
-            <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入序章与第 1–10 章。
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/ch/01"
-              className="inline-flex items-center gap-2 rounded-xl bg-code px-3.5 py-2 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#6ad4f5]"
-            >
-              从第 1 章开始
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/02"
-              className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-surface/80 px-3.5 py-2 text-[12.5px] font-medium text-paper transition-colors hover:border-code/40"
-            >
-              直接看第 2 章
-              <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/05"
-              className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-surface/80 px-3.5 py-2 text-[12.5px] font-medium text-paper transition-colors hover:border-code/40"
-            >
-              第 5 章布局沙盘
-              <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/06"
-              className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-surface/80 px-3.5 py-2 text-[12.5px] font-medium text-paper transition-colors hover:border-code/40"
-            >
-              第 6 章内存剧场
-              <Route className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/07"
-              className="inline-flex items-center gap-2 rounded-xl border border-dyn/40 bg-dyn/10 px-3.5 py-2 text-[12.5px] font-medium text-dyn transition-colors hover:bg-dyn/15"
-            >
-              第 7 章动态链接
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/08"
-              className="inline-flex items-center gap-2 rounded-xl border border-bss/40 bg-bss/10 px-3.5 py-2 text-[12.5px] font-medium text-bss transition-colors hover:bg-bss/15"
-            >
-              第 8 章运行时接力
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/09"
-              className="inline-flex items-center gap-2 rounded-xl border border-data/40 bg-data/10 px-3.5 py-2 text-[12.5px] font-medium text-data transition-colors hover:bg-data/15"
-            >
-              第 9 章安全与调试
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-            <Link
-              to="/ch/10"
-              className="inline-flex items-center gap-2 rounded-xl border border-code/40 bg-code/10 px-3.5 py-2 text-[12.5px] font-medium text-code transition-colors hover:bg-code/15"
-            >
-              第 10 章综合实验室
-              <Route className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-          {chapters.map((chapter) => {
-            const Icon = chapterIcons[chapter.id] ?? Compass;
-            const isVisited = visited.includes(chapter.id);
-            const topic = chapter.topic?.trim() ?? '';
-            return (
-              <Link
-                key={chapter.id}
-                to={`/ch/${chapter.id}`}
-                className={clsx(
-                  'group flex items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors',
-                  isVisited
-                    ? 'border-rodata/25 bg-rodata/5 hover:border-rodata/45'
-                    : 'border-line/80 bg-ink/45 hover:border-code/35 hover:bg-surface-2/60',
-                )}
-              >
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-ink/60 text-code">
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] text-muted">{chapter.id}</span>
-                    <span className="truncate text-[12.5px] font-medium text-paper group-hover:text-code">
-                      {chapter.shortTitle}
-                    </span>
-                  </span>
-                  {topic && (
-                    <span className="mt-0.5 block truncate font-mono text-[9.5px] text-muted">
-                      {topic}
-                    </span>
-                  )}
-                </span>
-                {isVisited ? (
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-rodata" aria-label="已探索" />
-                ) : (
-                  <Circle className="h-4 w-4 shrink-0 text-line-strong" aria-label="未探索" />
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </section>
     </article>
   );
 }

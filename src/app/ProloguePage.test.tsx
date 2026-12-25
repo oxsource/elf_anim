@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('Prologue · one map, multiple lenses', () => {
-  it('shows the journey, lens matrix, real sample families and stores progress locally', async () => {
+  it('shows the journey, lens matrix, sample families and downloads without progress tracking', async () => {
     const { container } = renderAt('/ch/00');
     expect(
       screen.getByRole('heading', { level: 1, name: /一张地图，多重视角/ }),
@@ -78,12 +78,9 @@ describe('Prologue · one map, multiple lenses', () => {
     expect(screen.getByText('greet 与 SONAME 链')).toBeInTheDocument();
     expect(screen.getAllByText(/6 家族/).length).toBeGreaterThan(0);
 
-    // Visiting the prologue records progress in localStorage (and shows it).
-    await waitFor(() => {
-      expect(JSON.parse(window.localStorage.getItem('elf-anim:progress:v1') ?? '[]')).toContain(
-        '00',
-      );
-    });
-    expect(screen.getAllByText('1 / 11').length).toBeGreaterThan(0);
+    // No "Your route" section, no visited-chapter progress, and no localStorage writes.
+    expect(screen.queryByRole('heading', { name: /课程地图与本地进度/ })).toBeNull();
+    expect(container.textContent).not.toMatch(/Your route|探索进度|已探索章节|课程地图与本地进度/);
+    expect(window.localStorage.getItem('elf-anim:progress:v1')).toBeNull();
   });
 });
