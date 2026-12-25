@@ -47,7 +47,7 @@ const LENS_READERS: Record<LensMode, { reader: string; tables: string; why: stri
   dynamic: {
     reader: '动态链接器 ld.so',
     tables: 'PT_DYNAMIC → .dynamic / .dynsym / .dynstr / .rela.dyn / .rela.plt',
-    why: '动态链接器通过 DT_STRTAB、DT_SYMTAB、DT_RELA、DT_JMPREL 等表项找到运行时需要的字符串、符号与重定位表。M1 只展示真实表项与关联，不模拟解析流程。',
+    why: '动态链接器通过 DT_STRTAB、DT_SYMTAB、DT_RELA、DT_JMPREL 等表项找到运行时需要的字符串、符号与重定位表。这里只展示真实表项与关联，不模拟解析流程。',
   },
 };
 

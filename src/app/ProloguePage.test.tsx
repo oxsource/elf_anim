@@ -41,11 +41,13 @@ describe('Prologue · one map, multiple lenses', () => {
       screen.getByRole('heading', { name: /六组真实示例：每一章都从真实字节出发/ }),
     ).toBeInTheDocument();
 
-    // M1 stations are marked interactive; all 11 chapters are reachable links.
-    expect(screen.getAllByText('现在可交互').length).toBeGreaterThanOrEqual(2);
+    // All 11 chapters are reachable; no development-progress badges remain.
     for (const id of ['00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10']) {
       expect(container.querySelector(`a[href="/ch/${id}"]`)).not.toBeNull();
     }
+    expect(container.textContent).not.toMatch(
+      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|下一里程碑|里程碑|全部上线|已上线/,
+    );
 
     // Real sample families come from manifest.json.
     expect(await screen.findByText('Hello, ELF!')).toBeInTheDocument();

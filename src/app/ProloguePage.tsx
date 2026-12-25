@@ -11,7 +11,7 @@ import {
   Route,
 } from 'lucide-react';
 import { ChapterHeader } from './ChapterHeader';
-import { chapters, isChapterReady, milestoneLabels } from './chapters';
+import { chapters } from './chapters';
 import { chapterIcons } from './chapterIcons';
 import { useVisitedChapters } from './progress';
 import { RealBadge } from '../components/Feedback';
@@ -29,7 +29,6 @@ const JOURNEY_STAGES = [
     link: '/ch/03',
     tone: 'text-code',
     border: 'border-code/30',
-    ready: true,
   },
   {
     id: 'compile',
@@ -41,7 +40,6 @@ const JOURNEY_STAGES = [
     link: '/ch/03',
     tone: 'text-code',
     border: 'border-code/30',
-    ready: true,
   },
   {
     id: 'object',
@@ -53,7 +51,6 @@ const JOURNEY_STAGES = [
     link: '/ch/02?artifact=hello%2Fhello.o',
     tone: 'text-rodata',
     border: 'border-rodata/35',
-    ready: true,
   },
   {
     id: 'layout',
@@ -65,7 +62,6 @@ const JOURNEY_STAGES = [
     link: '/ch/05',
     tone: 'text-data',
     border: 'border-data/30',
-    ready: true,
   },
   {
     id: 'elf',
@@ -77,7 +73,6 @@ const JOURNEY_STAGES = [
     link: '/ch/01?artifact=hello%2Fhello_pie',
     tone: 'text-code',
     border: 'border-code/45',
-    ready: true,
   },
   {
     id: 'load',
@@ -89,7 +84,6 @@ const JOURNEY_STAGES = [
     link: '/ch/06',
     tone: 'text-data',
     border: 'border-data/30',
-    ready: true,
   },
   {
     id: 'dynamic',
@@ -101,7 +95,6 @@ const JOURNEY_STAGES = [
     link: '/ch/07',
     tone: 'text-dyn',
     border: 'border-dyn/30',
-    ready: true,
   },
   {
     id: 'runtime',
@@ -113,7 +106,6 @@ const JOURNEY_STAGES = [
     link: '/ch/08',
     tone: 'text-bss',
     border: 'border-bss/30',
-    ready: true,
   },
   {
     id: 'security',
@@ -125,7 +117,6 @@ const JOURNEY_STAGES = [
     link: '/ch/09',
     tone: 'text-data',
     border: 'border-data/30',
-    ready: true,
   },
   {
     id: 'capstone',
@@ -137,7 +128,6 @@ const JOURNEY_STAGES = [
     link: '/ch/10',
     tone: 'text-code',
     border: 'border-code/45',
-    ready: true,
   },
 ] as const;
 
@@ -149,8 +139,7 @@ const LENS_ROWS = [
     reads: 'e_ident、原始字节、节头表偏移',
     question: '这是什么文件？每个字段在哪几个字节里？',
     link: '/ch/01',
-    linkLabel: '第 1 章 · 可交互',
-    ready: true,
+    linkLabel: '第 1 章 · ELF 头与字节',
   },
   {
     role: '链接器',
@@ -159,8 +148,7 @@ const LENS_ROWS = [
     reads: '节（section）、.symtab / .strtab、.rela.*、链接控制脚本',
     question: '多个 .o 与 .a 如何合并、决议符号、打重定位补丁？',
     link: '/ch/04',
-    linkLabel: '第 2 章与第 3–5 章已可交互',
-    ready: true,
+    linkLabel: '第 2、4 章 · 符号与静态链接',
   },
   {
     role: '装载器 / 内核',
@@ -169,8 +157,7 @@ const LENS_ROWS = [
     reads: '程序头表：PT_LOAD、PT_INTERP、PT_DYNAMIC、PT_GNU_*',
     question: '哪些文件字节被映射到哪些虚拟地址？权限与 .bss 怎么定？',
     link: '/ch/02',
-    linkLabel: '第 2 章（视角透镜）与第 6 章（内存剧场）已可交互',
-    ready: true,
+    linkLabel: '第 2、6 章 · 视角透镜与内存剧场',
   },
   {
     role: '动态链接器 ld.so',
@@ -179,8 +166,7 @@ const LENS_ROWS = [
     reads: 'PT_DYNAMIC / .dynamic、DT_NEEDED、DT_SONAME、版本表、.rela.plt',
     question: '运行时加载哪个 .so？符号由谁提供？lazy 与 NOW 差在哪？',
     link: '/ch/07',
-    linkLabel: '第 7 章 · 可交互（PLT/GOT、SONAME 与版本）',
-    ready: true,
+    linkLabel: '第 7 章 · PLT/GOT、SONAME 与版本',
   },
   {
     role: '运行时 / 调试 / 安全',
@@ -189,8 +175,7 @@ const LENS_ROWS = [
     reads: 'TLS、栈、调试节、符号表、RELRO / NX / PIE 字段证据',
     question: 'main 前后发生什么？二进制有哪些加固？',
     link: '/ch/09',
-    linkLabel: '第 8–9 章 · 可交互（运行时、TLS 与加固）',
-    ready: true,
+    linkLabel: '第 8–9 章 · 运行时、TLS 与加固',
   },
 ] as const;
 
@@ -214,7 +199,7 @@ export function ProloguePage() {
               一行 C 代码的一生：从源码到退出
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。标着“现在可交互”的站点已接入真实产物（M0–M6：序章与第 1–10 章全部上线）；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
+              点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
             </p>
           </div>
           <div className="min-w-[220px] rounded-xl border border-line/80 bg-ink/60 p-3.5">
@@ -237,44 +222,33 @@ export function ProloguePage() {
         </div>
 
         <ol className="relative mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {JOURNEY_STAGES.map((stage) => {
-            const ready = 'ready' in stage && stage.ready;
-            return (
-              <li key={stage.id}>
-                <Link
-                  to={stage.link}
-                  className={clsx(
-                    'group flex h-full flex-col rounded-2xl border bg-ink/55 p-3.5 transition-all hover:-translate-y-0.5 hover:bg-surface-2/70',
-                    stage.border,
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className={clsx('font-mono text-[10px] font-semibold', stage.tone)}>
-                      {stage.step}
-                    </span>
-                    {ready ? (
-                      <span className="rounded-full border border-rodata/35 bg-rodata/10 px-2 py-0.5 font-mono text-[9px] text-rodata">
-                        现在可交互
-                      </span>
-                    ) : (
-                      <span className="rounded-full border border-line bg-surface/60 px-2 py-0.5 font-mono text-[9px] text-muted">
-                        CH {stage.chapter} · 规划中
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="mt-2.5 text-[14px] font-semibold leading-snug text-paper group-hover:text-code">
-                    {stage.title}
-                  </h3>
-                  <p className={clsx('mt-1 font-mono text-[10.5px]', stage.tone)}>{stage.sub}</p>
-                  <p className="mt-2 text-[12px] leading-5 text-muted">{stage.detail}</p>
-                  <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-medium text-muted group-hover:text-code">
-                    去第 {stage.chapter} 章
-                    <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+          {JOURNEY_STAGES.map((stage) => (
+            <li key={stage.id}>
+              <Link
+                to={stage.link}
+                className={clsx(
+                  'group flex h-full flex-col rounded-2xl border bg-ink/55 p-3.5 transition-all hover:-translate-y-0.5 hover:bg-surface-2/70',
+                  stage.border,
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className={clsx('font-mono text-[10px] font-semibold', stage.tone)}>
+                    {stage.step}
                   </span>
-                </Link>
-              </li>
-            );
-          })}
+                  <span className="font-mono text-[9.5px] tracking-wider text-muted">CH {stage.chapter}</span>
+                </div>
+                <h3 className="mt-2.5 text-[14px] font-semibold leading-snug text-paper group-hover:text-code">
+                  {stage.title}
+                </h3>
+                <p className={clsx('mt-1 font-mono text-[10.5px]', stage.tone)}>{stage.sub}</p>
+                <p className="mt-2 text-[12px] leading-5 text-muted">{stage.detail}</p>
+                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-medium text-muted group-hover:text-code">
+                  去第 {stage.chapter} 章
+                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                </span>
+              </Link>
+            </li>
+          ))}
         </ol>
       </section>
 
@@ -317,12 +291,7 @@ export function ProloguePage() {
                   <td className="px-3.5 py-3">
                     <Link
                       to={row.link}
-                      className={clsx(
-                        'inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-colors',
-                        row.ready
-                          ? 'border-code/35 bg-code/10 text-code hover:bg-code/15'
-                          : 'border-line bg-ink/50 text-muted hover:border-line-strong hover:text-paper',
-                      )}
+                      className="inline-flex items-center gap-1 rounded-lg border border-code/35 bg-code/10 px-2.5 py-1.5 text-[11px] font-medium text-code transition-colors hover:bg-code/15"
                     >
                       {row.linkLabel}
                       <ArrowRight className="h-3 w-3" aria-hidden="true" />
@@ -380,7 +349,7 @@ export function ProloguePage() {
               课程地图与本地进度
             </h2>
             <p className="mt-1.5 text-[13px] leading-6 text-muted">
-              打开任意章节就会记录一次探索；可以从下面直接进入 M0–M6 已全部可交互的序章与第 1–10 章。
+              打开任意章节就会记录一次探索；可以从下面直接进入序章与第 1–10 章。
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -446,7 +415,6 @@ export function ProloguePage() {
           {chapters.map((chapter) => {
             const Icon = chapterIcons[chapter.id] ?? Compass;
             const isVisited = visited.includes(chapter.id);
-            const ready = isChapterReady(chapter.id);
             return (
               <Link
                 key={chapter.id}
@@ -467,14 +435,9 @@ export function ProloguePage() {
                     <span className="truncate text-[12.5px] font-medium text-paper group-hover:text-code">
                       {chapter.shortTitle}
                     </span>
-                    {ready && (
-                      <span className="rounded border border-rodata/30 bg-rodata/10 px-1 py-0.5 font-mono text-[8.5px] text-rodata">
-                        可交互
-                      </span>
-                    )}
                   </span>
                   <span className="mt-0.5 block truncate font-mono text-[9.5px] text-muted">
-                    {milestoneLabels[chapter.milestone]}
+                    {chapter.topic}
                   </span>
                 </span>
                 {isVisited ? (

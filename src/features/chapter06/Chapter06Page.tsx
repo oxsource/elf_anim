@@ -562,7 +562,7 @@ function LoaderLab({ data }: { data: LoaderData }) {
         >
           <span className="min-w-0">
             <span className="block font-mono text-[10px] uppercase tracking-wider text-muted">
-              下一章 · 07（下一里程碑）
+              下一章 · 07
             </span>
             <span className="mt-0.5 block truncate text-[13px] font-medium text-paper">
               动态链接：第一次调用 puts 与 SONAME 链

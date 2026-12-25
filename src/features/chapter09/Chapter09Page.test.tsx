@@ -264,6 +264,6 @@ describe('Chapter 09 · hardening dashboard, strip lab and ELF family gallery', 
     expect(text('safety-ldd')).toContain('readelf -d');
     expect(text('safety-untrusted')).toContain('不执行任何机器码');
     expect(text('chapter09-page')).toContain('第 10 章 · 综合实验室');
-    expect(text('chapter09-page')).not.toContain('M6 规划中');
+    expect(text('chapter09-page')).not.toMatch(/\bM[0-6]\b/);
   });
 });

@@ -1,13 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Compass, ScanLine } from 'lucide-react';
 import { chapterIcons } from './chapterIcons';
-import {
-  chapters,
-  isChapterReady,
-  milestoneLabels,
-  pipelineStages,
-  type ChapterDefinition,
-} from './chapters';
+import { chapters, pipelineStages, type ChapterDefinition } from './chapters';
 import { RealBadge } from '../components/Feedback';
 import { formatProgramFlags } from '../core/elf';
 import { isElfArtifact } from '../data/samples';
@@ -68,7 +62,6 @@ function scrollToChapters() {
 
 function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
   const Icon = chapterIcons[chapter.id] ?? Compass;
-  const ready = isChapterReady(chapter.id);
   return (
     <Link
       to={`/ch/${chapter.id}`}
@@ -81,11 +74,7 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
           </span>
           <div>
             <p className="font-mono text-[11px] tracking-[0.18em] text-muted">CH {chapter.id}</p>
-            <p className={`mt-0.5 text-[11px] font-medium ${ready ? 'text-rodata' : 'text-data'}`}>
-              {ready
-                ? `${chapter.milestone} · 已可交互`
-                : `${milestoneLabels[chapter.milestone]} · 规划中`}
-            </p>
+            <p className="mt-0.5 text-[11px] font-medium text-rodata">{chapter.topic}</p>
           </div>
         </div>
         <span className="mono-chip hidden sm:inline-flex">{chapter.lens ?? '视角'}</span>
@@ -108,7 +97,7 @@ function ChapterCard({ chapter }: { chapter: ChapterDefinition }) {
       </div>
 
       <span className="mt-auto flex items-center gap-1.5 pt-5 text-[12px] font-medium text-code/90">
-        {ready ? '开始探索' : '查看章节'}
+        开始探索
         <ArrowRight
           className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5"
           aria-hidden="true"
@@ -260,6 +249,8 @@ export function HomePage() {
           0,
         )
       : null;
+  const familyCount =
+    manifestState.status === 'ready' ? manifestState.manifest.samples.length : null;
 
   return (
     <div className="mx-auto max-w-6xl">
@@ -297,8 +288,8 @@ export function HomePage() {
 
           <dl className="mt-8 grid max-w-xl grid-cols-3 gap-3">
             {[
-              { value: '11', label: '章节单元' },
-              { value: '11', label: '可交互章节（00–10）' },
+              { value: '11', label: '章节单元（00–10）' },
+              { value: familyCount !== null ? String(familyCount) : '…', label: '真实示例家族' },
               { value: elfCount !== null ? String(elfCount) : '…', label: '真实 ELF 产物' },
             ].map((item) => (
               <div key={item.label} className="rounded-xl border border-line/80 bg-surface/60 px-3 py-3">
@@ -391,7 +382,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            M0–M6 全部上线：序章与第 1–10 章都能用真实产物交互——ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场、PLT/GOT 电话交换台与 SONAME 档案链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线、本地 ELF 自由探索与挑战模式。
+            从序章到第 10 章，11 个单元都由真实产物驱动：ELF 头字节显微镜、文件地图与视角透镜、编译流水线、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场、PLT/GOT 电话交换台与 SONAME 档案链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线、本地 ELF 自由探索与挑战模式。
           </p>
         </div>
 

@@ -48,6 +48,18 @@ describe('App shell', () => {
     expect(screen.getByTestId('free-explorer')).toBeInTheDocument();
     expect(screen.getByTestId('challenge-mode')).toBeInTheDocument();
     expect(screen.getByTestId('cheatsheet')).toBeInTheDocument();
+    // Internal plan codenames and development-progress status never reach the UI.
+    expect(document.body.textContent).not.toMatch(
+      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线/,
+    );
+  });
+
+  it('renders the home page as a finished guide without development-progress labels', async () => {
+    renderAt('/');
+    await screen.findByTestId('hero-real-bytes');
+    expect(document.body.textContent).not.toMatch(
+      /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线/,
+    );
   });
 
   it('redirects unknown routes back to home', async () => {

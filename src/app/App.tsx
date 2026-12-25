@@ -1,7 +1,6 @@
 import { Suspense, lazy, type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from './AppShell';
-import { ChapterPage } from './ChapterPage';
 import { HomePage } from './HomePage';
 import { ProloguePage } from './ProloguePage';
 import { LoadingPanel } from '../components/Feedback';
@@ -126,7 +125,6 @@ export function App() {
             </LazyChapter>
           }
         />
-        <Route path="ch/:chapterId" element={<ChapterPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

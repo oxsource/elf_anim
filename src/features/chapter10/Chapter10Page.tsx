@@ -79,14 +79,11 @@ export function Chapter10Page() {
     <article className="mx-auto max-w-6xl" data-testid="chapter10-page">
       <ChapterHeader
         chapterId="10"
-        note="总时间线全部由前九章的真实产物与运行记录拼成（无新增样本：仍为 6 家族 / 52 产物 / 46 ELF）；PIE 演示基址、内核与 glibc 内部流程、双线程 TLS 等教学模拟 / 参考实现继续逐项标注。自由探索只在本机浏览器解析，不上传任何文件；仅支持 Linux x86-64 ELF64 小端。"
+        note="总时间线全部由前九章的真实产物与运行记录拼成（6 家族 / 52 产物 / 46 ELF）；PIE 演示基址、内核与 glibc 内部流程、双线程 TLS 等教学模拟 / 参考实现继续逐项标注。自由探索只在本机浏览器解析，不上传任何文件；仅支持 Linux x86-64 ELF64 小端。"
       />
 
       <section className="panel mt-8 overflow-hidden p-5 sm:p-6" data-testid="chapter10-intro">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="rounded-full border border-rodata/35 bg-rodata/10 px-2.5 py-1 font-mono text-[10px] text-rodata">
-            M6 · 综合与发布
-          </span>
           <span className="rounded-full border border-code/35 bg-code/10 px-2.5 py-1 font-mono text-[10px] text-code">
             15 站总时间线
           </span>
