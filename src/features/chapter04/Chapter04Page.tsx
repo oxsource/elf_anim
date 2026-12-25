@@ -8,7 +8,6 @@ import {
   CircleDashed,
   FileCode2,
   GitMerge,
-  Info,
   Layers,
   Play,
   RotateCcw,
@@ -18,9 +17,20 @@ import {
 } from 'lucide-react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { DemoBadge, ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
-import type { ElfSymbol, ParsedElf } from '../../core/elf';
+import type { ParsedElf } from '../../core/elf';
 import { toSamplePackagePath } from '../../data/samples';
 import { hexPad, hexRaw } from '../../lib/format';
+import { BoundarySection } from './BoundarySection';
+import { Chapter04Summary } from './Chapter04Summary';
+import { LinkWalkthrough, type LinkWalkthroughSyncTarget } from './LinkWalkthrough';
+import { OverviewSection } from './OverviewSection';
+import {
+  compareLayoutSections,
+  compareLayoutSymbols,
+  findFinalSymbol,
+  findOutputSection,
+  type ArchiveMode,
+} from './linkFacts';
 import {
   bindLabel,
   computeTeachingLayout,
@@ -50,14 +60,6 @@ const fmtSigned = (value: bigint) =>
 const fmtDelta = (value: bigint) =>
   value === 0n ? '0x0' : `${value > 0n ? '+' : '−'}0x${(value > 0n ? value : -value).toString(16)}`;
 
-function findFinalSymbol(elf: ParsedElf, name: string): ElfSymbol | undefined {
-  for (const table of elf.symbolTables) {
-    const found = table.entries.find((symbol) => symbol.displayName === name || symbol.name === name);
-    if (found) return found;
-  }
-  return undefined;
-}
-
 function symbolNames(elf: ParsedElf): Set<string> {
   return new Set(
     elf.symbolTables.flatMap((table) => table.entries.map((symbol) => symbol.displayName)),
@@ -74,7 +76,7 @@ export function Chapter04Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="04"
-        note="用真实 calc 目标文件与 libcalc.a 做静态链接实验：符号、重定位、归档、map、ld 报错与运行退出码都来自容器产物；归档抽取 / 符号决议 / 布局与补丁写入由页内教学模拟器计算，并逐项与真实 ld 结果对照。"
+        note="用真实 calc 目标文件与 libcalc.a 做静态链接实验：符号、重定位、归档、map、ld 报错与退出码都来自真实产物；归档抽取 / 符号决议 / 教学布局与补丁写入由页内确定性算法计算，并逐项与真实 ld 结果对照。"
       />
       <div className="mt-8">
         {state.status === 'loading' && <LoadingPanel message="正在读取 calc 目标文件、归档、map 与真实可执行文件…" />}
@@ -86,6 +88,9 @@ export function Chapter04Page() {
 }
 
 function StaticLinkLab({ data }: { data: CalcLinkData }) {
+  const [archiveMode, setArchiveMode] = useState<ArchiveMode>('ok');
+  const [selectedPatchKey, setSelectedPatchKey] = useState<string | null>(null);
+
   const okSteps = useMemo<LinkInputStep[]>(
     () => [
       { kind: 'object', object: data.objects['start.o'].layoutItem.object },
@@ -115,57 +120,66 @@ function StaticLinkLab({ data }: { data: CalcLinkData }) {
     [patches, data, mapSections],
   );
 
+  const syncFromWalkthrough = (target: LinkWalkthroughSyncTarget) => {
+    if (target.archiveMode) setArchiveMode(target.archiveMode);
+    if (target.patchKey !== undefined) setSelectedPatchKey(target.patchKey);
+  };
+
   return (
     <div className="space-y-5">
-      <section className="panel overflow-hidden p-5 sm:p-6" aria-label="真实与模拟边界">
-        <div className="flex flex-wrap items-center gap-2">
-          <RealBadge>真实产物 · calc 家族</RealBadge>
-          <DemoBadge>教学模拟 · 链接步骤与补丁</DemoBadge>
-          <span className="mono-chip">GNU ld {data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0]}</span>
-        </div>
-        <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
-          下面所有符号绑定、重定位条目、.o 字节、最终 <span className="font-mono text-paper/85">calc</span> 的节与字节、
-          <span className="font-mono text-paper/85">calc.map</span>、真实 ld 报错与程序退出码都直接来自
-          <span className="font-mono text-paper/85">calc/</span>（示例工程根目录下，对应站内 samples/calc/）。归档抽取、强/弱符号决议、教学布局与重定位打补丁由页内确定性算法计算，
-          并逐项与真实 map / 可执行文件 / 退出码对照；教学布局使用的地址是模拟值（0x401000 / 0x402000 / 0x403000 起），不是重新运行 GNU ld 得到的布局。
-        </p>
-      </section>
+      <OverviewSection data={data} layout={layout} patches={patches} realChecks={realChecks} />
 
-      <ArchiveSection data={data} readyLink={okLink} />
+      <LinkWalkthrough
+        data={data}
+        okLink={okLink}
+        layout={layout}
+        patches={patches}
+        realChecks={realChecks}
+        onSync={syncFromWalkthrough}
+      />
+
+      <ArchiveSection
+        data={data}
+        readyLink={okLink}
+        mode={archiveMode}
+        onModeChange={setArchiveMode}
+      />
+
       <SymbolResolutionSection data={data} />
-      <LayoutSection data={data} layout={layout} mapSections={mapSections} />
-      <PatchSection patches={patches} realChecks={realChecks} />
 
-      <section className="rounded-2xl border border-data/25 bg-data/5 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] leading-6 text-muted">
-          <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider text-data">
-            <Info className="h-3.5 w-3.5" aria-hidden="true" />
-            数据与边界
-          </span>
-          <span className="max-w-4xl">
-            这是教学用的“迷你静态链接器”，只覆盖本页用到的规则：命令行顺序、归档按需抽取、强/弱符号、x86-64 的 R_X86_64_64 / PC32 / PLT32 公式。
-            它不实现完整 GNU ld（垃圾回收、节合并规则、符号版本、异常帧等）。真实产物侧的每一格数字均可由 readelf / objdump / ar / map 复验；链接脚本如何决定这些基址与段在第 5 章展开。
-          </span>
-        </div>
-      </section>
+      <LayoutSection data={data} layout={layout} mapSections={mapSections} />
+
+      <PatchSection
+        patches={patches}
+        realChecks={realChecks}
+        layout={layout}
+        calcElf={data.finals.calc.elf}
+        selectedKey={selectedPatchKey}
+        onSelectKey={setSelectedPatchKey}
+      />
+
+      <BoundarySection data={data} layout={layout} patches={patches} realChecks={realChecks} />
+
+      <Chapter04Summary data={data} layout={layout} patches={patches} realChecks={realChecks} />
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ */
-/* 01 · Archive order                                                  */
+/* 03 · Archive extraction & input order                               */
 /* ------------------------------------------------------------------ */
-
-type OrderMode = 'ok' | 'bad_order' | 'whole';
 
 function ArchiveSection({
   data,
   readyLink,
+  mode,
+  onModeChange,
 }: {
   data: CalcLinkData;
   readyLink: ReturnType<typeof simulateArchiveLink>;
+  mode: ArchiveMode;
+  onModeChange: (mode: ArchiveMode) => void;
 }) {
-  const [mode, setMode] = useState<OrderMode>('ok');
 
   const steps = useMemo<LinkInputStep[]>(() => {
     const start: LinkInputStep = { kind: 'object', object: data.objects['start.o'].layoutItem.object };
@@ -237,11 +251,11 @@ function ArchiveSection({
   }, [badOrderScenario, data, mode, mapExtractions, simulation]);
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch04-archive-title">
+    <section className="panel p-5 sm:p-6" aria-label="归档抽取与输入顺序">
       <SectionHeading
-        eyebrow="01 · Inputs & archive extraction"
+        eyebrow="03 · 归档抽取与输入顺序"
         title="输入顺序与 libcalc.a：链接器只看“此刻谁还没定义”"
-        description="选择一种链接顺序，比较页内教学模拟器与真实 ld 的结果。归档只有在命令行上被遇到时才扫描，而且只抽出能解决当前未定义符号的成员。"
+        description="选择一种链接顺序，比较页内教学模拟与真实 ld 的结果。归档只有在命令行上被遇到时才扫描，而且只抽出能解决当前未定义符号的成员。"
         right={
           <span className="mono-chip">
             <Archive className="h-3 w-3" aria-hidden="true" />
@@ -249,7 +263,7 @@ function ArchiveSection({
           </span>
         }
       />
-      <div id="ch04-archive-title" className="mt-4 space-y-4">
+      <div className="mt-4 space-y-4">
         <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="链接顺序情景">
           {(
             [
@@ -263,7 +277,7 @@ function ArchiveSection({
               type="button"
               data-testid={`order-${value}`}
               aria-pressed={mode === value}
-              onClick={() => setMode(value)}
+              onClick={() => onModeChange(value)}
               className={clsx(
                 'rounded-xl border px-3.5 py-2.5 text-left transition-colors',
                 mode === value
@@ -489,7 +503,7 @@ function ArchiveSection({
 }
 
 /* ------------------------------------------------------------------ */
-/* 02 · Strong / weak resolution                                       */
+/* 04 · Strong / weak symbol resolution                               */
 /* ------------------------------------------------------------------ */
 
 type ResolutionScenario = 'weak_only' | 'override' | 'duplicate';
@@ -575,9 +589,9 @@ function SymbolResolutionSection({ data }: { data: CalcLinkData }) {
   }, [simulation.entries]);
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch04-symbols-title">
+    <section className="panel p-5 sm:p-6" aria-label="强 / 弱符号决议">
       <SectionHeading
-        eyebrow="02 · Strong / weak symbols"
+        eyebrow="04 · 强 / 弱符号决议"
         title="符号决议：强定义、弱定义与重复定义"
         description="weak.o 把 calc_pick 定义为 WEAK（返回 11），strong.o 用普通全局符号定义同名函数（返回 22），strong2.o 再给一个强定义（返回 33）。切换情景看教学决议与真实 ld / 可执行文件的对照。"
         right={
@@ -587,7 +601,7 @@ function SymbolResolutionSection({ data }: { data: CalcLinkData }) {
           </span>
         }
       />
-      <div id="ch04-symbols-title" className="mt-4 space-y-4">
+      <div className="mt-4 space-y-4">
         <div className="grid gap-2 sm:grid-cols-3" role="group" aria-label="符号决议情景">
           {RESOLUTION_OPTIONS.map((option) => (
             <button
@@ -779,7 +793,7 @@ function SymbolResolutionSection({ data }: { data: CalcLinkData }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* 03 · Layout comparison                                              */
+/* 05 · Merge input sections & layout                                  */
 /* ------------------------------------------------------------------ */
 
 function LayoutSection({
@@ -792,33 +806,24 @@ function LayoutSection({
   mapSections: MapInputSection[];
 }) {
   const calcElf = data.finals.calc.elf;
-  const realSection = (name: string) =>
-    calcElf.sections.find((section) => section.index !== 0 && section.name === name);
-  const symbolNamesList = Object.keys(layout.symbols);
-
-  const baseDeltas = layout.sections.map((section) => {
-    const real = realSection(section.name);
-    return {
-      name: section.name,
-      teachingBase: section.base,
-      teachingSize: section.size,
-      realBase: real?.addr,
-      realSize: real?.size,
-      delta:
-        real !== undefined
-          ? real.addr - section.base
-          : undefined,
-    };
-  });
-
+  const realSection = (name: string) => findOutputSection(calcElf, name);
+  const baseDeltas = useMemo(() => compareLayoutSections(layout, calcElf), [layout, calcElf]);
+  const symbolRows = useMemo(() => compareLayoutSymbols(layout, calcElf), [layout, calcElf]);
   const dataDelta = baseDeltas.find((entry) => entry.name === '.data')?.delta ?? 0n;
+  const bssDelta = baseDeltas.find((entry) => entry.name === '.bss')?.delta ?? 0n;
+  const dataReal = baseDeltas.find((entry) => entry.name === '.data')?.realAddr;
+  const bssReal = baseDeltas.find((entry) => entry.name === '.bss')?.realAddr;
+  const matchedSymbols = symbolRows.filter((row) => row.delta === 0n).map((row) => row.name);
+  const shiftedSymbols = symbolRows
+    .filter((row) => row.delta !== undefined && row.delta !== 0n)
+    .map((row) => row.name);
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch04-layout-title">
+    <section className="panel p-5 sm:p-6" aria-label="合并输入节与布局">
       <SectionHeading
-        eyebrow="03 · Merge sections & layout"
+        eyebrow="05 · 合并输入节与布局"
         title="合并输入节：教学布局 vs 真实 calc"
-        description="教学模拟器按链接顺序把各 .o 的 .text / .rodata / .data / .bss 依次拼进固定基址；真实的 GNU ld 布局从 calc.map 与 calc 节头读取。两边并列，地址差异一目了然。"
+        description="教学模拟按链接顺序把各 .o 的 .text / .rodata / .data / .bss 依次拼进固定基址；真实的 GNU ld 布局从 calc.map 与 calc 节头读取。两边并列，地址差异一目了然。"
         right={
           <span className="mono-chip">
             <Layers className="h-3 w-3" aria-hidden="true" />
@@ -826,7 +831,7 @@ function LayoutSection({
           </span>
         }
       />
-      <div id="ch04-layout-title" className="mt-4 space-y-4">
+      <div className="mt-4 space-y-4">
         <div className="grid gap-3 lg:grid-cols-2">
           <div className="rounded-xl border border-code/25 bg-code/5 p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -913,39 +918,34 @@ function LayoutSection({
               </tr>
             </thead>
             <tbody>
-              {symbolNamesList.map((name) => {
-                const teaching = layout.symbols[name];
-                const real = findFinalSymbol(calcElf, name);
-                const delta = real ? real.value - teaching.address : undefined;
-                return (
-                  <tr key={name} data-layout-symbol={name} className="border-t border-line/50">
-                    <td className="px-3 py-2 font-mono text-[11.5px] text-paper">{name}</td>
-                    <td className="px-3 py-2 font-mono text-[10.5px] text-muted">
-                      {teaching.objectId} · {teaching.sectionName}
-                    </td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-code">{fmtAddr(teaching.address)}</td>
-                    <td className="px-3 py-2 font-mono text-[11px] text-rodata">
-                      {real ? fmtAddr(real.value) : '—'}
-                    </td>
-                    <td
-                      className={clsx(
-                        'px-3 py-2 font-mono text-[11px]',
-                        delta === 0n ? 'text-muted' : 'text-data',
-                      )}
-                    >
-                      {delta !== undefined ? fmtDelta(delta) : '—'}
-                    </td>
-                  </tr>
-                );
-              })}
+              {symbolRows.map(({ name, teaching, real, delta }) => (
+                <tr key={name} data-layout-symbol={name} className="border-t border-line/50">
+                  <td className="px-3 py-2 font-mono text-[11.5px] text-paper">{name}</td>
+                  <td className="px-3 py-2 font-mono text-[10.5px] text-muted">
+                    {teaching.objectId} · {teaching.sectionName}
+                  </td>
+                  <td className="px-3 py-2 font-mono text-[11px] text-code">{fmtAddr(teaching.address)}</td>
+                  <td className="px-3 py-2 font-mono text-[11px] text-rodata">
+                    {real ? fmtAddr(real.value) : '—'}
+                  </td>
+                  <td
+                    className={clsx(
+                      'px-3 py-2 font-mono text-[11px]',
+                      delta === 0n ? 'text-muted' : 'text-data',
+                    )}
+                  >
+                    {delta !== undefined ? fmtDelta(delta) : '—'}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
 
         <p className="rounded-xl border border-line/70 bg-ink/45 px-3.5 py-2.5 text-[12px] leading-5 text-muted">
-          读法：教学布局里 .text 与 .rodata 的基址和真实 calc 相同，所以 4 个函数与 3 个字符串地址完全一致；
+          读法：教学布局里 .text 与 .rodata 的基址和真实 calc 相同，所以 {matchedSymbols.length} 个 .text / .rodata 符号地址完全一致（{matchedSymbols.join('、')}）；
           {dataDelta !== 0n
-            ? ` 真实 GNU ld 把 .data 放在 ${fmtAddr((layout.sectionByName['.data']?.base ?? 0n) + dataDelta)}（比教学布局 ${fmtDelta(dataDelta)}，.bss 同理），这是真实链接脚本 / 页对齐规则的结果，教学布局刻意没有模拟这一点——因此引用 .data 的两条 RIP 相对重定位字节也会相差 ${fmtDelta(dataDelta)}。`
+            ? ` 真实 GNU ld 把 .data 放在 ${fmtAddr(dataReal ?? 0n)}（比教学布局 ${fmtDelta(dataDelta)}），.bss 在 ${fmtAddr(bssReal ?? 0n)}（${fmtDelta(bssDelta)}），这是真实链接脚本 / 页对齐规则的结果，教学布局刻意没有模拟这一点——因此引用 .data 的两条 RIP 相对重定位字节也会相差 ${fmtDelta(dataDelta)}（${shiftedSymbols.join('、')}）。`
             : ' 两个布局的 .data 基址相同。'}
         </p>
       </div>
@@ -954,7 +954,7 @@ function LayoutSection({
 }
 
 /* ------------------------------------------------------------------ */
-/* 04 · Relocation patch bench                                         */
+/* 06 · Relocation patch bench                                         */
 /* ------------------------------------------------------------------ */
 
 function ByteChips({
@@ -991,15 +991,25 @@ function ByteChips({
 function PatchSection({
   patches,
   realChecks,
+  layout,
+  calcElf,
+  selectedKey,
+  onSelectKey,
 }: {
   patches: PatchResult[];
   realChecks: RealPatchCheck[];
+  layout: TeachingLayout;
+  calcElf: ParsedElf;
+  selectedKey: string | null;
+  onSelectKey: (key: string) => void;
 }) {
-  const [selectedKey, setSelectedKey] = useState<string | null>(patches[0]?.key ?? null);
   const [applied, setApplied] = useState<Set<string>>(new Set());
 
-  const selectedPatch = patches.find((patch) => patch.key === selectedKey) ?? patches[0];
+  const activeKey = selectedKey ?? patches[0]?.key ?? null;
+  const selectedPatch = patches.find((patch) => patch.key === activeKey) ?? patches[0];
   const selectedCheck = realChecks.find((check) => check.patchKey === selectedPatch?.key);
+  const teachingDataBase = layout.sectionByName['.data']?.base ?? 0n;
+  const realDataBase = findOutputSection(calcElf, '.data')?.addr ?? 0n;
 
   const checksByKey = useMemo(
     () => new Map(realChecks.map((check) => [check.patchKey, check])),
@@ -1025,9 +1035,9 @@ function PatchSection({
   const isApplied = applied.has(selectedPatch.key);
 
   return (
-    <section className="panel p-5 sm:p-6" aria-labelledby="ch04-patch-title">
+    <section className="panel p-5 sm:p-6" aria-label="重定位打补丁">
       <SectionHeading
-        eyebrow="04 · Relocation patch bench"
+        eyebrow="06 · 重定位打补丁"
         title="重定位打补丁：把 .o 里的 0 改写成什么？"
         description="选一条重定位，看公式中的 P（补丁位置）、S（符号地址）、A（加数）如何代入；点击“应用这条补丁”观察教学布局写入的小端字节，并与真实 calc 里同一位置的字节核对。"
         right={
@@ -1037,7 +1047,7 @@ function PatchSection({
           </span>
         }
       />
-      <div id="ch04-patch-title" className="mt-4 space-y-4">
+      <div className="mt-4 space-y-4">
         <div
           data-testid="patch-summary"
           className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-rodata/25 bg-rodata/5 px-3.5 py-2.5 text-[12px] leading-5 text-muted"
@@ -1058,7 +1068,7 @@ function PatchSection({
               {teachingMatches} / {realChecks.length}
             </span>
             {teachingDiffs.length > 0 &&
-              `（其余 ${teachingDiffs.length} 条相差 ${fmtDelta(teachingDiffs[0].deltaFromTeaching)}：教学 .data 基址 0x403000，真实 0x403010）`}
+              `（其余 ${teachingDiffs.length} 条相差 ${fmtDelta(teachingDiffs[0].deltaFromTeaching)}：教学 .data 基址 ${fmtAddr(teachingDataBase)}，真实 ${fmtAddr(realDataBase)}）`}
           </span>
         </div>
 
@@ -1074,7 +1084,7 @@ function PatchSection({
                   type="button"
                   data-patch-row={patch.key}
                   aria-pressed={active}
-                  onClick={() => setSelectedKey(patch.key)}
+                  onClick={() => onSelectKey(patch.key)}
                   className={clsx(
                     'flex w-full items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors',
                     active
@@ -1140,7 +1150,7 @@ function PatchSection({
               </span>
             </div>
 
-            <dl className="mt-3 grid grid-cols-2 gap-2 font-mono text-[10.5px] sm:grid-cols-4">
+            <dl className="mt-3 grid grid-cols-2 gap-2 font-mono text-[10.5px] xl:grid-cols-4">
               <div className="rounded-lg border border-line/70 bg-surface/60 px-2.5 py-2">
                 <dt className="text-[9px] uppercase tracking-wider text-muted">P · 位置</dt>
                 <dd className="mt-0.5 text-paper">{fmtAddr(selectedPatch.place)}</dd>
@@ -1269,7 +1279,7 @@ function PatchSection({
                       : `真实字节与公式计算结果不一致（计算 ${selectedCheck.realHex}，文件 ${selectedCheck.actualHex}）。`}
                     {selectedCheck.matchesTeaching
                       ? ' 教学布局字节与真实字节完全一致。'
-                      : ` 教学布局字节与真实字节相差 ${fmtDelta(selectedCheck.deltaFromTeaching)}：因为教学 .data 基址是 0x403000，而真实 .data 是 0x403010。`}
+                      : ` 教学布局字节与真实字节相差 ${fmtDelta(selectedCheck.deltaFromTeaching)}：因为教学 .data 基址是 ${fmtAddr(teachingDataBase)}，而真实 .data 是 ${fmtAddr(realDataBase)}。`}
                   </span>
                 </p>
               </div>
