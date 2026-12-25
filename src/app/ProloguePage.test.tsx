@@ -28,7 +28,7 @@ afterEach(() => {
 });
 
 describe('Prologue · one map, multiple lenses', () => {
-  it('shows the journey, lens matrix, sample families and downloads without progress tracking', async () => {
+  it('shows the roadmap journey, lens matrix, sample families and downloads without progress tracking', async () => {
     const { container } = renderAt('/ch/00');
     expect(
       screen.getByRole('heading', { level: 1, name: /一张地图，多重视角/ }),
@@ -51,6 +51,34 @@ describe('Prologue · one map, multiple lenses', () => {
       .closest('section');
     expect(journeySection).toHaveTextContent('src/pipeline/pipeline.c');
     expect(journeySection).toHaveTextContent('src/hello/hello.c');
+
+    // The journey is a 4-phase roadmap with all ten stations as links.
+    const roadmap = screen.getByTestId('journey-roadmap');
+    expect(roadmap).toBeInTheDocument();
+    expect(screen.getAllByTestId(/^journey-phase-/)).toHaveLength(4);
+    for (const phaseId of ['generate', 'link', 'run', 'observe']) {
+      expect(screen.getByTestId(`journey-phase-${phaseId}`)).toBeInTheDocument();
+    }
+    for (const stopId of [
+      'source',
+      'compile',
+      'object',
+      'layout',
+      'elf',
+      'load',
+      'dynamic',
+      'runtime',
+      'security',
+      'capstone',
+    ]) {
+      const stop = screen.getByTestId(`journey-stop-${stopId}`);
+      expect(stop).toHaveAttribute('href');
+      expect(stop.getAttribute('href')).toMatch(/^\/ch\/\d{2}/);
+    }
+    expect(journeySection).toHaveTextContent('Phase I');
+    expect(journeySection).toHaveTextContent('Phase IV');
+    expect(journeySection).toHaveTextContent('START · C 源码');
+    expect(journeySection).toHaveTextContent('END · 读懂 ELF');
     const downloads = screen.getByTestId('downloads-section');
     expect(downloads).toHaveTextContent('elf-anim-samples/');
     expect(downloads).toHaveTextContent('src/<family>/');
@@ -77,6 +105,32 @@ describe('Prologue · one map, multiple lenses', () => {
     expect(screen.getByText('静态链接的拼图')).toBeInTheDocument();
     expect(screen.getByText('greet 与 SONAME 链')).toBeInTheDocument();
     expect(screen.getAllByText(/6 家族/).length).toBeGreaterThan(0);
+
+    // Every sample family card has the same two link groups: ELF artifacts
+    // (opened in chapter 2) and related chapters derived from manifest.chapters.
+    const expectedRelated: Record<string, string[]> = {
+      hello: ['01', '02', '06', '09'],
+      pipeline: ['03'],
+      calc: ['04'],
+      tiny: ['05', '06', '09'],
+      greet: ['02', '06', '07', '09'],
+      runtime: ['08', '09'],
+    };
+    const cards = screen.getAllByTestId(/^sample-family-/);
+    expect(cards).toHaveLength(6);
+    for (const card of cards) {
+      expect(card.querySelectorAll('a[href^="/ch/02?artifact="]').length).toBeGreaterThan(0);
+    }
+    for (const [familyId, chapterIds] of Object.entries(expectedRelated)) {
+      const related = screen.getByTestId(`sample-related-${familyId}`);
+      expect(related).toHaveTextContent('关联章节');
+      const hrefs = Array.from(related.querySelectorAll('a')).map((link) =>
+        link.getAttribute('href'),
+      );
+      expect(hrefs).toEqual(chapterIds.map((id) => `/ch/${id}`));
+    }
+    // No one-off link on a single family card.
+    expect(container.textContent).not.toContain('用第 1 章字节显微镜看 hello_pie');
 
     // No "Your route" section, no visited-chapter progress, and no localStorage writes.
     expect(screen.queryByRole('heading', { name: /课程地图与本地进度/ })).toBeNull();

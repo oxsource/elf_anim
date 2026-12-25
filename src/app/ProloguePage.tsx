@@ -3,13 +3,16 @@ import clsx from 'clsx';
 import {
   ArrowRight,
   BookOpen,
+  CircleDot,
   Database,
   Download,
   Eye,
   FileText,
+  Flag,
   FolderTree,
 } from 'lucide-react';
 import { ChapterHeader } from './ChapterHeader';
+import { chapters } from './chapters';
 import { RealBadge } from '../components/Feedback';
 import {
   SAMPLE_PACKAGE,
@@ -22,6 +25,7 @@ import { useSamplesManifest } from '../data/useElf';
 const JOURNEY_STAGES = [
   {
     id: 'source',
+    phase: 'generate',
     step: '01',
     title: 'C 源码',
     sub: 'src/pipeline/pipeline.c',
@@ -33,6 +37,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'compile',
+    phase: 'generate',
     step: '02',
     title: '预处理 · 编译 · 汇编',
     sub: 'pipeline.i → .s → .o',
@@ -44,6 +49,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'object',
+    phase: 'generate',
     step: '03',
     title: '可重定位目标文件',
     sub: 'hello/hello.o · ET_REL',
@@ -55,6 +61,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'layout',
+    phase: 'link',
     step: '04',
     title: '链接脚本决定布局',
     sub: 'src/tiny/link_flat.ld',
@@ -66,6 +73,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'elf',
+    phase: 'link',
     step: '05',
     title: 'ELF 成品',
     sub: 'hello/hello_pie · ET_DYN',
@@ -77,6 +85,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'load',
+    phase: 'run',
     step: '06',
     title: '装载：从文件到进程',
     sub: 'execve → mmap',
@@ -88,6 +97,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'dynamic',
+    phase: 'run',
     step: '07',
     title: '动态链接',
     sub: 'PT_DYNAMIC → ld.so',
@@ -99,6 +109,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'runtime',
+    phase: 'run',
     step: '08',
     title: '运行时与退出',
     sub: '_start → main → exit',
@@ -110,6 +121,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'security',
+    phase: 'observe',
     step: '09',
     title: '安全、调试与 ELF 家族',
     sub: '加固证据链 · strip · 家族图鉴',
@@ -121,6 +133,7 @@ const JOURNEY_STAGES = [
   },
   {
     id: 'capstone',
+    phase: 'observe',
     step: '10',
     title: '综合实验室',
     sub: 'Hello 的一生 · 自由探索 · 挑战',
@@ -129,6 +142,49 @@ const JOURNEY_STAGES = [
     link: '/ch/10',
     tone: 'text-code',
     border: 'border-code/45',
+  },
+] as const;
+
+const JOURNEY_PHASES = [
+  {
+    id: 'generate',
+    numeral: 'I',
+    label: '生成',
+    range: '01 → 03',
+    caption: 'C 源码经过预处理、编译与汇编，变成带重定位信息的可重定位目标文件。',
+    accent: 'text-code',
+    waypoint: 'border-code/60 bg-code/10 text-code',
+    rail: 'from-code/60 via-code/25 to-transparent',
+  },
+  {
+    id: 'link',
+    numeral: 'II',
+    label: '链接与成品',
+    range: '04 → 05',
+    caption: '链接脚本安排节与段的地址，链接器把输入合并成最终 ELF 成品。',
+    accent: 'text-rodata',
+    waypoint: 'border-rodata/60 bg-rodata/10 text-rodata',
+    rail: 'from-rodata/60 via-rodata/25 to-transparent',
+  },
+  {
+    id: 'run',
+    numeral: 'III',
+    label: '装载与运行',
+    range: '06 → 08',
+    caption: '内核按 PT_LOAD 映射，ld.so 完成绑定，运行时从 _start 接力到退出。',
+    accent: 'text-data',
+    waypoint: 'border-data/60 bg-data/10 text-data',
+    rail: 'from-data/60 via-data/25 to-transparent',
+  },
+  {
+    id: 'observe',
+    numeral: 'IV',
+    label: '安全与综合',
+    range: '09 → 10',
+    caption: '从加固证据、strip 与 ELF 家族，走到独立读懂任意一个 ELF。',
+    accent: 'text-bss',
+    waypoint: 'border-bss/60 bg-bss/10 text-bss',
+    rail: 'from-bss/60 via-bss/25 to-transparent',
   },
 ] as const;
 
@@ -202,37 +258,114 @@ export function ProloguePage() {
               点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-code/30 bg-code/10 px-2.5 py-1 text-code">
+              <CircleDot className="h-3 w-3" aria-hidden="true" />
+              START · C 源码
+            </span>
+            <ArrowRight className="h-3 w-3 text-line-strong" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-bss/30 bg-bss/10 px-2.5 py-1 text-bss">
+              <Flag className="h-3 w-3" aria-hidden="true" />
+              END · 读懂 ELF
+            </span>
+          </div>
         </div>
 
-        <ol className="relative mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {JOURNEY_STAGES.map((stage) => (
-            <li key={stage.id}>
-              <Link
-                to={stage.link}
-                className={clsx(
-                  'group flex h-full flex-col rounded-2xl border bg-ink/55 p-3.5 transition-all hover:-translate-y-0.5 hover:bg-surface-2/70',
-                  stage.border,
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className={clsx('font-mono text-[10px] font-semibold', stage.tone)}>
-                    {stage.step}
-                  </span>
-                  <span className="font-mono text-[9.5px] tracking-wider text-muted">CH {stage.chapter}</span>
-                </div>
-                <h3 className="mt-2.5 text-[14px] font-semibold leading-snug text-paper group-hover:text-code">
-                  {stage.title}
-                </h3>
-                <p className={clsx('mt-1 font-mono text-[10.5px]', stage.tone)}>{stage.sub}</p>
-                <p className="mt-2 text-[12px] leading-5 text-muted">{stage.detail}</p>
-                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-[11px] font-medium text-muted group-hover:text-code">
-                  去第 {stage.chapter} 章
-                  <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ol>
+        <div className="relative mt-6" data-testid="journey-roadmap">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-3.5 hidden h-px bg-gradient-to-r from-code/70 via-data/45 to-bss/60 min-[1360px]:block"
+          />
+          <ol className="relative grid gap-x-5 gap-y-8 md:grid-cols-2 min-[1360px]:grid-cols-4">
+            {JOURNEY_PHASES.map((phase, phaseIndex) => {
+              const phaseStages = JOURNEY_STAGES.filter((stage) => stage.phase === phase.id);
+              return (
+                <li
+                  key={phase.id}
+                  className="relative self-start"
+                  data-testid={`journey-phase-${phase.id}`}
+                >
+                  {phaseIndex < JOURNEY_PHASES.length - 1 && (
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="absolute -right-4 top-3.5 hidden h-3 w-3 -translate-y-1/2 text-muted/80 min-[1360px]:block"
+                    />
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className={clsx(
+                      'pointer-events-none absolute bottom-0 left-[13px] top-3.5 w-0.5 bg-gradient-to-b',
+                      phase.rail,
+                    )}
+                  />
+                  <div className="relative">
+                    <span
+                      className={clsx(
+                        'relative z-10 flex h-7 w-7 items-center justify-center rounded-full border bg-ink font-mono text-[10px] font-semibold',
+                        phase.waypoint,
+                      )}
+                    >
+                      {phase.numeral}
+                    </span>
+                    <div className="mt-2 pl-10">
+                      <p className="font-mono text-[9.5px] uppercase tracking-[0.16em] text-muted">
+                        Phase {phase.numeral} · {phase.range}
+                      </p>
+                      <h3 className={clsx('text-[13.5px] font-semibold leading-5', phase.accent)}>
+                        {phase.label}
+                      </h3>
+                    </div>
+                  </div>
+                  <p className="relative mt-1.5 pl-10 text-[11.5px] leading-5 text-muted">
+                    {phase.caption}
+                  </p>
+                  <ol className="relative mt-2.5">
+                    {phaseStages.map((stage) => (
+                      <li key={stage.id}>
+                        <Link
+                          to={stage.link}
+                          data-testid={`journey-stop-${stage.id}`}
+                          className="group -mx-2 flex gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-surface-2/55"
+                        >
+                          <span
+                            className={clsx(
+                              'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border bg-ink font-mono text-[9.5px] font-semibold transition-colors group-hover:border-code/60',
+                              stage.tone,
+                              stage.border,
+                            )}
+                          >
+                            {stage.step}
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-[13px] font-semibold leading-5 text-paper transition-colors group-hover:text-code">
+                                {stage.title}
+                              </h4>
+                              <span className="mt-0.5 shrink-0 font-mono text-[9px] tracking-wider text-muted">
+                                CH {stage.chapter}
+                              </span>
+                            </div>
+                            <p className={clsx('mt-0.5 break-all font-mono text-[10px] leading-4', stage.tone)}>
+                              {stage.sub}
+                            </p>
+                            <p className="mt-1 text-[11.5px] leading-5 text-muted">{stage.detail}</p>
+                            <span className="mt-1 inline-flex items-center gap-1 text-[10.5px] font-medium text-muted transition-colors group-hover:text-code">
+                              去第 {stage.chapter} 章
+                              <ArrowRight
+                                className="h-2.5 w-2.5 transition-transform group-hover:translate-x-0.5"
+                                aria-hidden="true"
+                              />
+                            </span>
+                          </div>
+                        </Link>
+                      </li>
+                    ))}
+                  </ol>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </section>
 
       <section className="panel mt-5 p-5 sm:p-6" aria-labelledby="lens-matrix-title">
@@ -299,7 +432,8 @@ export function ProloguePage() {
               <span className="font-mono text-paper/80"> manifest.json</span>；根目录与下载包{' '}
               <span className="font-mono text-paper/80">elf-anim-samples/</span> 一致：源码在{' '}
               <span className="font-mono text-paper/80">src/&lt;family&gt;/</span>，产物在{' '}
-              <span className="font-mono text-paper/80">&lt;family&gt;/</span>。点击任意 ELF 产物可直接在第 2 章文件地图里打开它。
+              <span className="font-mono text-paper/80">&lt;family&gt;/</span>。点击任意 ELF 产物可在第 2 章文件地图里打开它；
+              <span className="font-mono text-paper/80">关联章节</span>直接跳到使用该家族的主要章节。
             </p>
           </div>
           {manifestState.status === 'ready' && (
@@ -470,8 +604,15 @@ function SampleFamilies({ manifest }: { manifest: SamplesManifest }) {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {manifest.samples.map((sample) => {
           const elfArtifacts = sample.artifacts.filter(isElfArtifact);
+          const relatedChapters = chapters.filter(
+            (chapter) => chapter.id !== '00' && sample.chapters.includes(chapter.id),
+          );
           return (
-            <div key={sample.id} className="flex h-full flex-col rounded-2xl border border-line/80 bg-ink/50 p-4">
+            <div
+              key={sample.id}
+              data-testid={`sample-family-${sample.id}`}
+              className="flex h-full flex-col rounded-2xl border border-line/80 bg-ink/50 p-4"
+            >
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-code">{sample.id}</p>
@@ -486,34 +627,46 @@ function SampleFamilies({ manifest }: { manifest: SamplesManifest }) {
               <p className="mt-1.5 font-mono text-[9.5px] text-muted">
                 源码目录 <span className="text-code">src/{sample.id}/</span> · {sample.sources.length} 个文件
               </p>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {elfArtifacts.slice(0, 4).map((artifact) => (
-                  <Link
-                    key={artifact.path}
-                    to={`/ch/02?artifact=${encodeURIComponent(artifact.path)}`}
-                    className="rounded-md border border-line bg-surface/50 px-2 py-1 font-mono text-[9.5px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
-                    title={`在第 2 章打开 ${artifact.path}`}
-                  >
-                    {artifact.id}
-                  </Link>
-                ))}
-                {elfArtifacts.length > 4 && (
-                  <span className="px-1 py-1 font-mono text-[9.5px] text-muted">
-                    +{elfArtifacts.length - 4}
-                  </span>
-                )}
-              </div>
-              {sample.id === 'hello' && (
-                <div className="mt-3 flex items-center gap-3 border-t border-line/50 pt-3">
-                  <Link
-                    to="/ch/01?artifact=hello%2Fhello_pie"
-                    className="inline-flex items-center gap-1 text-[11px] font-medium text-code hover:underline"
-                  >
-                    用第 1 章字节显微镜看 hello_pie
-                    <ArrowRight className="h-3 w-3" aria-hidden="true" />
-                  </Link>
+              <div className="mt-3">
+                <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
+                  ELF 产物 · 点击在第 2 章文件地图打开
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {elfArtifacts.slice(0, 4).map((artifact) => (
+                    <Link
+                      key={artifact.path}
+                      to={`/ch/02?artifact=${encodeURIComponent(artifact.path)}`}
+                      className="rounded-md border border-line bg-surface/50 px-2 py-1 font-mono text-[9.5px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
+                      title={`在第 2 章打开 ${artifact.path}`}
+                    >
+                      {artifact.id}
+                    </Link>
+                  ))}
+                  {elfArtifacts.length > 4 && (
+                    <span className="px-1 py-1 font-mono text-[9.5px] text-muted">
+                      +{elfArtifacts.length - 4}
+                    </span>
+                  )}
                 </div>
-              )}
+              </div>
+              <div className="mt-auto pt-3">
+                <div
+                  className="flex flex-wrap items-center gap-1.5 border-t border-line/50 pt-3"
+                  data-testid={`sample-related-${sample.id}`}
+                >
+                  <span className="mr-0.5 text-[10px] text-muted">关联章节</span>
+                  {relatedChapters.map((chapter) => (
+                    <Link
+                      key={chapter.id}
+                      to={`/ch/${chapter.id}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-line bg-surface/50 px-2 py-1 text-[10.5px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
+                    >
+                      {chapter.id} {chapter.shortTitle}
+                      <ArrowRight className="h-2.5 w-2.5" aria-hidden="true" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
             </div>
           );
         })}
