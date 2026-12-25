@@ -94,13 +94,100 @@ export type HeaderField = {
   bytes: string[];
   /** Decoded human-readable value. */
   value: string;
-  /** Compact value for cards. */
+  /** Compact value for blocks. */
   compact: string;
-  /** Explanation of the field's role. */
+  /** Decoding notes / value explanation. */
   description: string;
+  /** What the field is for. */
+  purpose: string;
+  /** Who reads it and when. */
+  when: string;
 };
 
-type FieldInput = Omit<HeaderField, 'bytes'>;
+type FieldInput = Omit<HeaderField, 'bytes' | 'purpose' | 'when'>;
+
+const FIELD_USAGE: Record<string, { purpose: string; when: string }> = {
+  magic: {
+    purpose: '标识这是 ELF 文件；解析器和内核先用它确认文件格式，不匹配就拒绝加载。',
+    when: '打开或装载文件的第一步：内核 execve、链接器、readelf 与调试器都会先检查这 4 个字节。',
+  },
+  class: {
+    purpose: '说明是 32 位还是 64 位 ELF，决定后续所有表项与地址字段的宽度。',
+    when: '解析 ELF 头的一开始读取；内核装载、链接器读输入文件、调试器解析符号时都依赖它。',
+  },
+  data: {
+    purpose: '说明字段的字节序（小端或大端），告诉读取者如何组合多字节整数。',
+    when: '解析任何多字节字段之前必须先读它；内核装载、链接器与动态链接器都会按它来解码数值。',
+  },
+  'ident-version': {
+    purpose: '标识 ELF 头格式本身的版本；当前标准只定义 1（EV_CURRENT）。',
+    when: '解析器读取 e_ident 时校验；版本不合法会直接报错，不再继续解析后续字段。',
+  },
+  osabi: {
+    purpose: '标识目标操作系统 / ABI（如 System V、GNU/Linux），影响扩展与平台约定的解释。',
+    when: '内核装载、动态链接器选择平台约定、工具链检查目标兼容性时读取。',
+  },
+  abiversion: {
+    purpose: '标识特定 ABI 的次版本，用于区分同一 OSABI 下的不同版本约定。',
+    when: '与 EI_OSABI 一起由装载器和工具链检查；Linux x86-64 样本通常为 0。',
+  },
+  'ident-pad': {
+    purpose: '保留填充区，把 e_ident 补齐到 16 字节；标准要求为 0，读取者应忽略内容。',
+    when: '解析器跳过这 7 个字节，直接进入偏移 16 的 e_type；生成工具必须保证填充。',
+  },
+  type: {
+    purpose: '决定文件类型：可重定位目标（ET_REL）、固定地址可执行（ET_EXEC）、PIE / 共享库（ET_DYN）或 core dump。',
+    when: '链接器判断输入能否链接、内核决定如何装载、动态链接器区分可执行与共享库、readelf / 调试器展示类型时读取。',
+  },
+  machine: {
+    purpose: '说明目标指令集架构（这里 62 = EM_X86_64），决定机器码与重定位规则。',
+    when: '内核装载前检查架构是否匹配；链接器合并目标文件、objdump / 调试器反汇编、动态链接器解析重定位时读取。',
+  },
+  version: {
+    purpose: 'ELF 文件格式版本；当前固定为 1（EV_CURRENT）。',
+    when: '解析器打开文件时校验；与 e_ident[EI_VERSION] 分工：前者是文件版本，后者是 e_ident 头版本。',
+  },
+  entry: {
+    purpose: '进程开始执行时的入口虚拟地址；内核装载完 ELF 后把控制权交给它。.o 尚未分配地址，通常为 0。',
+    when: '内核 execve 建立映射后跳转到此地址；调试器在这里下断点，readelf -h 与链接器也用它确认入口。',
+  },
+  phoff: {
+    purpose: '程序头表在文件中的起始偏移，告诉装载器去哪里找 PT_LOAD、PT_INTERP 等段描述。',
+    when: '内核 execve 与动态链接器装载程序时读取；.o 没有程序头表，值为 0。',
+  },
+  shoff: {
+    purpose: '节头表在文件中的起始偏移，指向所有 section header 组成的数组。',
+    when: '链接器、objdump、readelf 与调试器读取节信息时使用；内核装载进程时通常不读节头表。',
+  },
+  flags: {
+    purpose: '处理器相关的标志位；x86-64 psABI 未定义标志，因此真实样本为 0。',
+    when: '工具链与装载器按目标架构解释；在其他架构（如 ARM、MIPS）上可能表示 ABI 或浮点约定。',
+  },
+  ehsize: {
+    purpose: 'ELF 头本身的大小（ELF64 为 64 字节），用于校验头部长度并确定头部之后的起点。',
+    when: '解析器读取头部时校验；工具在头部之后定位程序头表或节头表偏移时参考它。',
+  },
+  phentsize: {
+    purpose: '程序头表中单个表项的字节数（ELF64 为 56），用于按索引定位某个程序头。',
+    when: '内核与动态链接器遍历程序头表时用它计算第 i 项的偏移；e_phnum × e_phentsize 是整张表大小。',
+  },
+  phnum: {
+    purpose: '程序头表的表项数量，决定装载器需要扫描多少个段描述。',
+    when: '内核 execve 与动态链接器装载时循环读取；为 0 表示没有程序头表（如 .o 文件）。',
+  },
+  shentsize: {
+    purpose: '节头表中单个表项的字节数（ELF64 为 64），用于按索引定位某个节头。',
+    when: '链接器、readelf、objdump 与调试器遍历节头表时使用；与 e_shnum 共同确定整张表大小。',
+  },
+  shnum: {
+    purpose: '节头表的表项数量；为 0 时真实数量可能存放在 section[0].sh_size（扩展编号）。',
+    when: '链接器、调试器与 readelf 遍历所有节时读取；内核装载通常不依赖它。',
+  },
+  shstrndx: {
+    purpose: '节名字符串表（通常是 .shstrtab）所在的节索引，用来把 sh_name 偏移翻译成节名。',
+    when: 'readelf、链接器、调试器显示或查找节名时读取；0xffff 表示真实索引在 section[0].sh_link。',
+  },
+};
 
 function rawSlice(bytes: Uint8Array, offset: number, size: number): string[] {
   return Array.from(bytes.subarray(offset, offset + size), (byte) =>
@@ -379,10 +466,14 @@ function defineHeaderFields(header: ElfHeader): FieldInput[] {
 }
 
 export function computeHeaderFields(header: ElfHeader, bytes: Uint8Array): HeaderField[] {
-  return defineHeaderFields(header).map((field) => ({
-    ...field,
-    bytes: rawSlice(bytes, field.offset, field.size),
-  }));
+  return defineHeaderFields(header).map((field) => {
+    const usage = FIELD_USAGE[field.id];
+    return {
+      ...field,
+      ...usage,
+      bytes: rawSlice(bytes, field.offset, field.size),
+    };
+  });
 }
 
 export function findFieldAtOffset(fields: HeaderField[], offset: number): HeaderField | undefined {

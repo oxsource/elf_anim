@@ -1,11 +1,10 @@
 import type { CSSProperties } from 'react';
-import { ArrowRight, Binary, ChevronLeft, ChevronRight, Info } from 'lucide-react';
+import { ArrowRight, Binary, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import clsx from 'clsx';
 import { formatProgramFlags, type ElfHeader } from '../../core/elf';
 import { bitsOfByte, bytesHex, hexPad, hexRaw } from '../../lib/format';
 import {
-  decodeFieldInteger,
   HEADER_TONE_CLASSES,
   type EntryResolution,
   type HeaderField,
@@ -79,7 +78,7 @@ export function HeaderFieldLayoutMap({
           </div>
         </div>
 
-        <div className="space-y-3 md:space-y-1.5">
+        <div className="space-y-3 md:space-y-2">
           {rowStarts.map((rowStart) => {
             const rowFields = fields.filter(
               (field) =>
@@ -132,7 +131,7 @@ export function HeaderFieldLayoutMap({
                         onClick={() => onSelectField(field.id)}
                         style={blockStyle}
                         className={clsx(
-                          'field-map-block group flex h-16 min-w-0 flex-col justify-between rounded-lg border py-1.5 text-left transition-all',
+                          'field-map-block group flex h-[72px] min-w-0 flex-col justify-between rounded-lg border py-2 text-left transition-all',
                           compact ? 'px-1.5 md:px-1' : 'px-2',
                           active
                             ? MAP_ACTIVE_CLASSES[field.tone]
@@ -181,7 +180,7 @@ export function HeaderFieldLayoutMap({
                           '--field-span': remaining,
                         } as CSSProperties
                       }
-                      className="field-map-placeholder flex h-16 items-center justify-center rounded-lg border border-dashed border-line/70 bg-ink/25 px-2 text-center font-mono text-[9px] leading-4 text-muted"
+                      className="field-map-placeholder flex h-[72px] items-center justify-center rounded-lg border border-dashed border-line/70 bg-ink/25 px-2 text-center font-mono text-[9px] leading-4 text-muted"
                     >
                       头部结束 · 后续文件内容不属于 ELF 头
                     </div>
@@ -236,7 +235,7 @@ export function HeaderFieldInspector({
   };
 
   const toolbar = (
-    <div className="flex flex-wrap items-center gap-2 border-b border-line/60 pb-3">
+    <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line/60 pb-2.5">
       <label
         htmlFor="ch01-inspector-field"
         className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted"
@@ -287,9 +286,9 @@ export function HeaderFieldInspector({
 
   if (!field) {
     return (
-      <div data-testid="header-field-inspector">
+      <div data-testid="header-field-inspector" className="flex h-full flex-col">
         {toolbar}
-        <div className="flex min-h-[200px] flex-col items-center justify-center gap-2 text-center text-[13px] text-muted">
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 text-center text-[13px] text-muted">
           <Binary className="h-5 w-5 text-code" aria-hidden="true" />
           在上方字节排布图里点一个字段，或用上面的选择器切换；也可以直接点十六进制字节。
         </div>
@@ -299,16 +298,42 @@ export function HeaderFieldInspector({
 
   const tone = HEADER_TONE_CLASSES[field.tone];
   const raw = bytes.subarray(field.offset, field.offset + field.size);
-  const isNumeric = field.endian !== 'bytes';
-  const decodedLe = isNumeric ? decodeFieldInteger(raw, true) : undefined;
-  const decodedBe = isNumeric ? decodeFieldInteger(raw, false) : undefined;
-  const decoded = isNumeric ? decodeFieldInteger(raw, header.littleEndian) : undefined;
+  const endianNote =
+    field.endian === 'bytes'
+      ? '按字节解释'
+      : header.littleEndian
+        ? '小端 LSB · 低地址存低位'
+        : '大端 MSB · 高地址存低位';
+
+  const entrySummary =
+    field.id === 'entry'
+      ? (() => {
+          if (!entryResolution.program) return entryResolution.note;
+          const parts = [
+            `PT_LOAD[${entryResolution.program.index}] (${formatProgramFlags(entryResolution.program.flags).trim()})`,
+            `vaddr 0x${entryResolution.program.vaddr.toString(16)}`,
+          ];
+          if (entryResolution.section) {
+            parts.push(
+              `${entryResolution.section.name} @ 0x${entryResolution.section.addr.toString(16)}`,
+            );
+          }
+          if (entryResolution.fileOffset !== undefined) {
+            parts.push(`文件偏移 0x${entryResolution.fileOffset.toString(16)}`);
+          }
+          return parts.join(' · ');
+        })()
+      : null;
 
   return (
-    <div data-testid="header-field-inspector" data-field={field.id}>
+    <div
+      data-testid="header-field-inspector"
+      data-field={field.id}
+      className="flex h-full flex-col"
+    >
       {toolbar}
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="mt-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={clsx('rounded-md border px-2 py-0.5 font-mono text-[11px]', tone.chip)}>
             {field.name}
@@ -320,135 +345,86 @@ export function HeaderFieldInspector({
             </span>
           )}
         </div>
-        <span className="font-mono text-[11px] text-muted">
+        <span className="font-mono text-[10.5px] text-muted">
           offset 0x{hexRaw(field.offset, 4)} · {field.size} 字节
         </span>
       </div>
 
-      <div className="mt-3.5 space-y-3">
-        <div className="rounded-xl border border-line/80 bg-ink/55 p-3">
+      <div className="mt-3 flex h-[176px] shrink-0 flex-col rounded-xl border border-line/80 bg-ink/55 p-2.5">
+        <div className="flex shrink-0 items-center justify-between gap-2">
           <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">
             原始字节与二进制位
           </p>
-          <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
-            {Array.from(raw).map((byte, index) => (
-              <div
-                key={index}
-                className="flex items-center gap-2 rounded-md border border-line/60 bg-surface/60 px-2 py-1 font-mono text-[11px]"
-              >
-                <span className="w-7 shrink-0 text-[10px] text-muted">
-                  +{(field.offset + index).toString(16)}
-                </span>
-                <span className="w-7 shrink-0 text-paper">{hexRaw(byte, 2)}</span>
-                <span className={clsx('tracking-[0.08em]', tone.text)}>
-                  {bitsOfByte(byte).slice(0, 4)} {bitsOfByte(byte).slice(4)}
-                </span>
-              </div>
-            ))}
-          </div>
-          <p className="mt-2.5 font-mono text-[10px] leading-5 text-muted">
-            文件字节顺序（原始）：{bytesHex(raw)}
-          </p>
+          <span className="font-mono text-[9.5px] text-muted/80">{endianNote}</span>
         </div>
-
-        <div className="rounded-xl border border-line/80 bg-ink/55 p-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">解码结果</p>
-          <p data-testid="decoded-value" className="mt-2 break-all font-mono text-[17px] font-semibold leading-7 text-paper">
-            {field.value}
-          </p>
-          {isNumeric && decoded !== undefined && (
-            <dl className="mt-3 space-y-1.5 font-mono text-[11px]">
-              <div className="flex justify-between gap-2">
-                <dt className="text-muted">
-                  按 {header.littleEndian ? '小端 LSB' : '大端 MSB'} 解码
-                </dt>
-                <dd className="text-right text-paper">
-                  {hexPad(decoded, field.endian === 'u64' ? 16 : field.endian === 'u32' ? 8 : 4)}
-                  <span className="text-muted"> = {decoded.toString(10)}</span>
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-muted">反过来的字节序会是</dt>
-                <dd className="text-right text-muted">
-                  {hexPad(
-                    header.littleEndian ? (decodedBe ?? 0n) : (decodedLe ?? 0n),
-                    field.endian === 'u64' ? 16 : field.endian === 'u32' ? 8 : 4,
-                  )}
-                </dd>
-              </div>
-            </dl>
-          )}
-          {field.endian === 'bytes' && (
-            <p className="mt-3 text-[12px] leading-6 text-muted">
-              这是按字节解释的字段，不需要组合整数；每个字节的 8 位直接展示在左侧。
-            </p>
-          )}
-          <p className="mt-3 flex items-start gap-2 text-[12px] leading-6 text-muted">
-            <Info className="mt-1 h-3.5 w-3.5 shrink-0 text-code" aria-hidden="true" />
-            {field.description}
-          </p>
+        <div className="mt-2 grid min-h-0 flex-1 grid-cols-1 content-start gap-1.5 overflow-y-auto pr-0.5 min-[480px]:grid-cols-2">
+          {Array.from(raw).map((byte, index) => (
+            <div
+              key={index}
+              className="flex items-center gap-1.5 rounded-md border border-line/60 bg-surface/60 px-1.5 py-0.5 font-mono text-[10.5px] leading-4"
+            >
+              <span className="w-6 shrink-0 text-[9.5px] text-muted">
+                +{(field.offset + index).toString(16)}
+              </span>
+              <span className="w-5 shrink-0 text-paper">{hexRaw(byte, 2)}</span>
+              <span className={clsx('tracking-[0.06em]', tone.text)}>
+                {bitsOfByte(byte).slice(0, 4)} {bitsOfByte(byte).slice(4)}
+              </span>
+            </div>
+          ))}
         </div>
+        <p className="mt-2 shrink-0 truncate font-mono text-[9.5px] leading-4 text-muted">
+          文件顺序：{bytesHex(raw)}
+        </p>
       </div>
 
-      {field.id === 'entry' && (
-        <div
-          data-testid="entry-hint"
-          className="mt-3.5 rounded-xl border border-rodata/30 bg-rodata/5 p-3.5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[11px] font-semibold text-rodata">
-              下一步：e_entry 是虚拟地址，怎么找到入口代码？
-            </p>
-            <span className="font-mono text-[11px] text-paper">
-              e_entry = {hexPad(header.entry, 16)}
-            </span>
-          </div>
-          <p className="mt-2 text-[12.5px] leading-6 text-paper/90">{entryResolution.note}</p>
-          {(entryResolution.program || entryResolution.section) && (
-            <div className="mt-3 grid gap-2 text-[12px]">
-              {entryResolution.program && (
-                <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                    PT_LOAD[{entryResolution.program.index}]
-                  </p>
-                  <p className="mt-1 font-mono text-[11px] text-paper">
-                    vaddr {hexPad(entryResolution.program.vaddr)} · {formatProgramFlags(entryResolution.program.flags).trim()}
-                  </p>
-                </div>
-              )}
-              <div className="grid gap-2 sm:grid-cols-2">
-                {entryResolution.section && (
-                  <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                      所在节
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-paper">
-                      {entryResolution.section.name} · {hexPad(entryResolution.section.addr)}
-                    </p>
-                  </div>
-                )}
-                {entryResolution.fileOffset !== undefined && (
-                  <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
-                    <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
-                      文件偏移
-                    </p>
-                    <p className="mt-1 font-mono text-[11px] text-paper">
-                      {hexPad(entryResolution.fileOffset)}
-                    </p>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-          <Link
-            to={`/ch/02?artifact=${encodeURIComponent(artifactPath)}&focus=entry`}
-            className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-rodata/30 bg-rodata/10 px-3 py-1.5 text-[12px] font-medium text-rodata transition-colors hover:bg-rodata/15"
-          >
-            在第 2 章文件地图里继续追踪入口
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+      <div className="mt-3 min-h-0 flex-1 overflow-y-auto pr-0.5" data-testid="field-analysis">
+        <div className="rounded-xl border border-line/80 bg-ink/55 p-3">
+          <p className="font-mono text-[10px] uppercase tracking-[0.16em] text-muted">解码结果</p>
+          <p data-testid="decoded-value" className="mt-1 break-all font-mono text-[17px] font-semibold leading-7 text-paper">
+            {field.value}
+          </p>
+          <p className="mt-1.5 text-[11.5px] leading-5 text-muted">{field.description}</p>
         </div>
-      )}
+
+        <div className="mt-2.5 grid gap-2">
+          <div className="rounded-lg border border-code/25 bg-code/5 px-3 py-2">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-code">
+              有什么用
+            </p>
+            <p className="mt-1 text-[12px] leading-5 text-paper/90">{field.purpose}</p>
+          </div>
+          <div className="rounded-lg border border-data/25 bg-data/5 px-3 py-2">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-data">
+              什么时候用
+            </p>
+            <p className="mt-1 text-[12px] leading-5 text-paper/90">{field.when}</p>
+          </div>
+        </div>
+
+        {field.id === 'entry' && entrySummary && (
+          <div
+            data-testid="entry-hint"
+            className="mt-2.5 rounded-lg border border-rodata/25 bg-rodata/5 px-3 py-2"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
+              <p className="font-mono text-[10px] font-semibold tracking-[0.06em] text-rodata">
+                入口定位 · e_entry = {hexPad(header.entry, 16)}
+              </p>
+              <Link
+                to={`/ch/02?artifact=${encodeURIComponent(artifactPath)}&focus=entry`}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-rodata transition-colors hover:underline"
+              >
+                第 2 章继续追踪入口
+                <ArrowRight className="h-3 w-3" aria-hidden="true" />
+              </Link>
+            </div>
+            <p className="mt-1 break-words font-mono text-[10.5px] leading-[1.15rem] text-paper/85">
+              {entrySummary}
+            </p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

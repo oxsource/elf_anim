@@ -258,7 +258,7 @@ function HeaderLab({
             <>
               宽屏按真实偏移排成 8 列字节地图：一行 8 字节，每列 1 字节，块宽等于字段字节数；小屏自动改为按偏移分组的紧凑块列表，不会横向滚动。点击任意字段块，或用同一面板里的
               <span className="font-mono text-paper/80">字段选择器</span>
-              与上 / 下一个按钮，二进制位和解码结果会同步更新，不用来回滚动。
+              与上 / 下一个按钮，解码面板会同步显示字段的用途、使用时机与解码结果，面板高度保持固定、不会来回跳动。
             </>
           }
           right={
@@ -284,7 +284,7 @@ function HeaderLab({
           </div>
           <div className="min-w-0 min-[1360px]:sticky min-[1360px]:top-20">
             <div
-              className="rounded-xl border border-line/70 bg-ink/45 p-4"
+              className="flex h-[708px] flex-col rounded-xl border border-line/70 bg-ink/45 p-4"
               data-testid="bits-decode-panel"
             >
               <HeaderFieldInspector

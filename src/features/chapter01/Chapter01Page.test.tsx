@@ -88,13 +88,21 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
     expect(screen.getByTestId('decoded-value')).toHaveTextContent('ET_DYN');
     expect(screen.getByTestId('decoded-value')).toHaveTextContent('3 =');
-    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0003');
+    // The analysis panel explains purpose and when to use the field, not endian arithmetic.
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('有什么用');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('决定文件类型');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('什么时候用');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('内核决定如何装载');
+    expect(screen.getByTestId('header-field-inspector')).not.toHaveTextContent('反过来的字节序');
+    // Decode panel has a fixed height so switching fields never shifts the page.
+    expect(screen.getByTestId('bits-decode-panel')).toHaveClass('h-[708px]');
 
     // Hover previews another field, then reverts to the pinned selection.
     fireEvent.mouseEnter(el('[data-field-card="machine"]'));
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'machine');
     expect(hexByte(18)).toHaveAttribute('data-active', 'true');
-    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x003e');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('EM_X86_64');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('目标指令集架构');
     fireEvent.mouseLeave(el('[data-field-card="machine"]'));
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
 
@@ -132,7 +140,10 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(hexByte(18)).toHaveAttribute('data-active', 'true');
     expect(el('[data-field-card="machine"]')).toHaveAttribute('data-active', 'true');
     expect(screen.getByTestId('decoded-value')).toHaveTextContent('62 = EM_X86_64');
-    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x003e');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('目标指令集架构');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent(
+      '内核装载前检查架构是否匹配',
+    );
   });
 
   it('runs the little-endian step demo and omits the removed challenge section', async () => {
@@ -183,7 +194,7 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     fireEvent.click(el('[data-field-card="type"]'));
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'type');
     expect(screen.getByTestId('decoded-value')).toHaveTextContent('ET_REL');
-    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0001');
+    expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('决定文件类型');
 
     // e_entry in hello.o still starts at byte offset 24; its value is zero.
     fireEvent.click(hexByte(24));
