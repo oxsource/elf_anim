@@ -265,4 +265,62 @@ describe('Chapter 01 · ELF header byte microscope', () => {
     expect(screen.getByTestId('header-field-inspector')).toHaveAttribute('data-field', 'entry');
     expect(screen.getByTestId('header-field-inspector')).toHaveTextContent('0x0000000000000000');
   });
+
+  it('shows hello.c source mapped to the selected real hello* sections and segments', async () => {
+    renderAt('/ch/01');
+    const map = await screen.findByTestId('hello-source-map', {}, { timeout: 4000 });
+    expect(map).toHaveTextContent('src/hello/hello.c');
+    expect(map).toHaveTextContent('#include <stdio.h>');
+    expect(map).toHaveTextContent('puts("Hello from ELF!");');
+
+    const mainItem = within(map).getByTestId('hello-source-map-item-main');
+    expect(mainItem).toHaveTextContent('.text 0x1060 · 0x107（263 B）');
+    expect(mainItem).toHaveTextContent('main 在 .text @ 0x1149 · 30 B');
+    expect(mainItem).toHaveTextContent('PT_LOAD[3] R-E · 文件偏移 0x1060');
+    expect(within(map).getByTestId('hello-source-map-item-literal')).toHaveTextContent(
+      '.rodata 0x2000 · 0x14（20 B）',
+    );
+    expect(within(map).getByTestId('hello-source-map-item-literal')).toHaveTextContent(
+      'PT_LOAD[4] R-- · 文件偏移 0x2000',
+    );
+    expect(within(map).getByTestId('hello-source-map-item-include')).toHaveTextContent(
+      '.dynsym · puts@GLIBC_2.2.5（未定义）',
+    );
+    expect(within(map).getByTestId('hello-source-map-item-include')).toHaveTextContent(
+      '.rela.plt · R_X86_64_JUMP_SLOT puts @ 0x3fd0',
+    );
+    expect(within(map).getByTestId('hello-source-map-detail')).toHaveTextContent(
+      'e_entry = 0x1060',
+    );
+
+    // Line 5 (the string literal) selects the narrower literal mapping; clicking the main card syncs back.
+    fireEvent.click(el('[data-source-line="5"]'));
+    expect(el('[data-source-line="5"]')).toHaveAttribute('data-source-item', 'literal');
+    expect(within(map).getByTestId('hello-source-map-item-literal')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(mainItem);
+    expect(el('[data-source-line="3"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(el('[data-source-line="5"]')).toHaveAttribute('aria-pressed', 'false');
+
+    // Switching to the ET_REL hello.o updates the same source map to sh_addr = 0 and .rela.text.
+    fireEvent.change(screen.getByLabelText('选择真实样本'), {
+      target: { value: 'hello/hello.o' },
+    });
+    await waitFor(() => {
+      const relMap = screen.getByTestId('hello-source-map');
+      expect(relMap).toHaveTextContent('ET_REL：无程序头 · sh_addr = 0 · 文件偏移 0x40');
+    }, { timeout: 4000 });
+    const relMap = screen.getByTestId('hello-source-map');
+    expect(within(relMap).getByTestId('hello-source-map-item-main')).toHaveTextContent(
+      '.text 0x0 · 0x1e（30 B）',
+    );
+    expect(within(relMap).getByTestId('hello-source-map-item-main')).toHaveTextContent(
+      'main 在 .text @ 0x0 · 30 B',
+    );
+    expect(within(relMap).getByTestId('hello-source-map-item-include')).toHaveTextContent(
+      '.symtab · puts（未定义）',
+    );
+    expect(within(relMap).getByTestId('hello-source-map-item-include')).toHaveTextContent(
+      '.rela.text · R_X86_64_PLT32 puts − 0x4 @ 0x13',
+    );
+  });
 });

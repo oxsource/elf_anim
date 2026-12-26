@@ -4,10 +4,13 @@ import clsx from 'clsx';
 import { Braces, FileSearch, ScanLine, ShieldCheck } from 'lucide-react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
+import { SourceMap } from '../../components/SourceMap';
 import type { ParsedElf } from '../../core/elf';
 import type { SampleArtifact, SampleFamily, SamplesManifest } from '../../data/samples';
 import { useElfArtifact } from '../../data/useElf';
+import { useSampleSource } from '../../data/useSource';
 import { bytesHex, formatFileSize, hexPad } from '../../lib/format';
+import { buildHelloSourceMap } from './helloSourceMap';
 import {
   HeaderFieldInspector,
   HeaderFieldLayoutMap,
@@ -55,7 +58,7 @@ export function Chapter01Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="01"
-        note="用真实 hello 样本的原始字节驱动：浏览器里的解析器逐字节解码，并与 readelf -h 的 golden 输出对照。"
+        note="用真实 hello 样本的原始字节驱动：浏览器里的解析器逐字节解码，并与 GNU readelf -h 的真实输出对照。"
       />
 
       <section className="panel mt-8 p-4 sm:p-5" aria-label="样本选择">
@@ -136,6 +139,11 @@ function HeaderLab({
   const fields = useMemo(() => computeHeaderFields(elf.header, bytes), [elf.header, bytes]);
   const [selectedFieldId, setSelectedFieldId] = useState<string | null>('entry');
   const [hoverFieldId, setHoverFieldId] = useState<string | null>(null);
+  const sourceState = useSampleSource('src/hello/hello.c');
+  const helloSourceFile = useMemo(
+    () => (sourceState.status === 'ready' ? buildHelloSourceMap(elf, sourceState.text) : null),
+    [elf, sourceState],
+  );
 
   const activeFieldId = hoverFieldId ?? selectedFieldId;
   const activeField = fields.find((field) => field.id === activeFieldId) ?? null;
@@ -201,6 +209,16 @@ function HeaderLab({
           ))}
         </dl>
       </section>
+
+      {helloSourceFile && (
+        <SourceMap
+          eyebrow="源码去向 · hello.c"
+          title="案例源码 hello.c：每一行去了哪个节、哪个段"
+          description="切换上方 hello_pie / hello_nopie / hello.o 时，这里的节地址、大小与段关系会随所选真实文件更新。点击彩色源码行或右侧卡片，看代码与字符串分别落在哪里。"
+          files={[helloSourceFile]}
+          testId="hello-source-map"
+        />
+      )}
 
       <section className="panel p-5 sm:p-6" aria-labelledby="microscope-title">
         <SectionHeading
@@ -322,7 +340,7 @@ function HeaderLab({
           title="与 GNU readelf -h 的真实输出对照"
           description={
             <>
-              左侧是构建机在 Ubuntu 24.04 容器里运行 GNU readelf 2.42 的原始输出；右侧是浏览器解析器实时算出的字段表。两者来自同一份真实 ELF，golden 测试会逐字段比对。
+              左侧是构建机在 Ubuntu 24.04 容器里运行 GNU readelf 2.42 的原始输出；右侧是浏览器解析器实时算出的字段表。两者来自同一份真实 ELF，并逐字段比对。
             </>
           }
           right={<RealBadge>readelf -hW</RealBadge>}

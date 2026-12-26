@@ -41,6 +41,8 @@ export type CalcLinkData = {
     calcWhole: ParsedSampleArtifact;
   };
   mapText: string;
+  /** Real calc source files keyed by `src/calc/...` path. */
+  sources: Record<string, string>;
   scenarios: Record<string, SampleScenario>;
   objectIds: string[];
 };
@@ -93,7 +95,7 @@ export function useCalcLinkData(): CalcLinkDataState {
       try {
         const manifest = await loadManifest();
         const sample = getSample(manifest, 'calc');
-        if (!sample) throw new Error('manifest 中没有 calc 样本');
+        if (!sample) throw new Error('没有找到 calc 样本');
         const archiveArtifact = findArtifact(sample, 'libcalc.a');
         if (!archiveArtifact.archive) throw new Error('libcalc.a 缺少归档元数据');
 
@@ -104,6 +106,14 @@ export function useCalcLinkData(): CalcLinkDataState {
           FINAL_IDS.map(async (id) => [id, await parseSampleArtifact(sample, id)] as const),
         );
         const mapText = await loadArtifactText(findArtifact(sample, 'calc.map').path);
+        const sourcePaths = sample.sources
+          .map((source) => source.path)
+          .filter((sourcePath) => sourcePath.endsWith('.c') || sourcePath.endsWith('.S'));
+        const sourceEntries = await Promise.all(
+          sourcePaths.map(async (sourcePath) => [sourcePath, await loadArtifactText(sourcePath)] as const),
+        );
+        const sources: Record<string, string> = {};
+        for (const [sourcePath, text] of sourceEntries) sources[sourcePath] = text;
 
         const objects: Record<string, ParsedSampleArtifact> = {};
         for (const [id, parsed] of objectEntries) objects[id] = parsed;
@@ -144,6 +154,7 @@ export function useCalcLinkData(): CalcLinkDataState {
           archive,
           finals,
           mapText,
+          sources,
           scenarios,
           objectIds: [...OBJECT_IDS],
         };

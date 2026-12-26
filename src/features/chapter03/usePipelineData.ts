@@ -64,7 +64,7 @@ export function usePipelineData(): PipelineDataState {
       try {
         const manifest = await loadManifest();
         const sample = getSample(manifest, 'pipeline');
-        if (!sample) throw new Error('manifest 中没有 pipeline 样本');
+        if (!sample) throw new Error('没有找到 pipeline 样本');
         const source = sample.sources.find((item) => item.path.endsWith('pipeline.c'));
         if (!source) throw new Error('pipeline 样本缺少 pipeline.c 源文件');
 
@@ -105,7 +105,7 @@ export function usePipelineData(): PipelineDataState {
             throw new Error(`解析 ${artifact.path} 失败：${parsed.error.message}`);
           }
           if (!artifact.objdump) {
-            throw new Error(`manifest 中 ${artifact.path} 缺少 objdump 反汇编`);
+            throw new Error(`${artifact.path} 缺少 objdump 反汇编记录`);
           }
           const assembly = parseAssembly(asmText);
           const disasm = parseObjdump(artifact.objdump.disassembly);

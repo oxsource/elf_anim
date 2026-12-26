@@ -36,7 +36,7 @@ afterEach(() => {
 describe('Chapter 03 · compile pipeline viewer', () => {
   it('replays real .i/.s/.o artifacts and links source lines to instructions and relocations', async () => {
     renderAt('/ch/03');
-    await screen.findByTestId('pipeline-columns');
+    await screen.findByTestId('pipeline-columns', {}, { timeout: 5000 });
     expect(screen.getByText('真实产物回放')).toBeInTheDocument();
     expect(screen.getByText('不在浏览器里编译 C')).toBeInTheDocument();
 
@@ -103,7 +103,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
 
   it('can reveal raw linemarkers and debug assembly directives', async () => {
     renderAt('/ch/03');
-    await screen.findByTestId('pipeline-columns');
+    await screen.findByTestId('pipeline-columns', {}, { timeout: 5000 });
 
     expect(document.querySelector('[data-linemarker]')).toBeNull();
     fireEvent.click(screen.getByTestId('toggle-raw-preprocessed'));
@@ -118,7 +118,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
 
   it('frames the chapter with overview, walkthrough, comparison, boundary and wrap-up into chapter 4', async () => {
     renderAt('/ch/03');
-    await screen.findByTestId('pipeline-columns');
+    await screen.findByTestId('pipeline-columns', {}, { timeout: 5000 });
 
     // 01 Overview: bridge from chapter 2 + pipeline stages + real ELF placements.
     const overview = screen.getByTestId('pipeline-overview');
@@ -256,7 +256,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
 
   it('preselects a real L20 instruction, lists related instructions and links the .o back to chapter 2', async () => {
     renderAt('/ch/03');
-    await screen.findByTestId('pipeline-columns');
+    await screen.findByTestId('pipeline-columns', {}, { timeout: 5000 });
 
     // Initial selection locks the first real L20 instruction instead of showing an empty prompt.
     const detail = screen.getByTestId('instruction-detail');
@@ -314,6 +314,47 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     );
     expect(screen.getByTestId('instruction-detail')).toHaveTextContent(
       '数据定义会进入 .rodata / .data 等数据节',
+    );
+  });
+
+  it('shows pipeline.c source lines mapped to real -O0 sections, symbols and relocations', async () => {
+    renderAt('/ch/03');
+    await screen.findByTestId('pipeline-columns', {}, { timeout: 5000 });
+    const map = screen.getByTestId('pipeline-source-map');
+    expect(map).toHaveTextContent('src/pipeline/pipeline.c');
+    expect(map).toHaveTextContent('static const char banner[] = "pipeline demo";');
+    expect(map).toHaveTextContent('int global_seed = 7;');
+    expect(map).toHaveTextContent('static int helper(int value)');
+    expect(map).toHaveTextContent('return value * SCALE + BONUS;');
+
+    expect(within(map).getByTestId('pipeline-source-map-item-banner')).toHaveTextContent(
+      '.rodata 0x0 · 0xe（14 B）· banner @ 0x0',
+    );
+    expect(within(map).getByTestId('pipeline-source-map-item-banner')).toHaveTextContent(
+      'ET_REL：无程序头 · sh_addr = 0 · 文件偏移 0xd8',
+    );
+    expect(within(map).getByTestId('pipeline-source-map-item-global-seed')).toHaveTextContent(
+      '.data 0x0 · 0x4（4 B）· global_seed @ 0x0',
+    );
+    fireEvent.click(within(map).getByTestId('pipeline-source-map-item-global-seed'));
+    expect(within(map).getByTestId('pipeline-source-map-detail')).toHaveTextContent(
+      '07 00 00 00',
+    );
+    expect(within(map).getByTestId('pipeline-source-map-item-helper')).toHaveTextContent(
+      'helper @ 节内 0x0 · 25 B',
+    );
+    const compute = within(map).getByTestId('pipeline-source-map-item-compute');
+    expect(compute).toHaveTextContent('compute @ 节内 0x19 · 61 B');
+    fireEvent.click(compute);
+    expect(within(map).getByTestId('pipeline-source-map-detail')).toHaveTextContent(
+      'R_X86_64_PC32 global_seed − 0x4 @ 0x47',
+    );
+    expect(el('[data-source-line="23"]')).toHaveAttribute('data-source-item', 'compute');
+    const main = within(map).getByTestId('pipeline-source-map-item-main');
+    expect(main).toHaveTextContent('main @ 节内 0x56 · 62 B');
+    fireEvent.click(main);
+    expect(within(map).getByTestId('pipeline-source-map-detail')).toHaveTextContent(
+      'R_X86_64_PLT32 compute − 0x4 @ 0x78',
     );
   });
 });

@@ -2,6 +2,7 @@ import { FocusEvent, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { BookOpen, GitBranch, PanelLeftClose, PanelLeftOpen, TerminalSquare } from 'lucide-react';
 import clsx from 'clsx';
+import { SPEC_DOWNLOADS, formatDownloadSize } from '../data/downloads';
 import { chapters } from './chapters';
 
 function skipToMain() {
@@ -247,6 +248,34 @@ export function AppShell() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>ELF 漫游指南 · v1.0</span>
               <span className="font-mono">System V ELF gABI 4.1 · x86-64 psABI · Linux / glibc</span>
+            </div>
+            <div
+              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-line/50 pt-3"
+              data-testid="footer-spec-downloads"
+            >
+              <span className="text-muted">
+                教程用于帮助理解入门；完整字段与规则以标准规范为准：
+              </span>
+              {SPEC_DOWNLOADS.map((spec) => (
+                <a
+                  key={spec.id}
+                  href={spec.href}
+                  download={spec.fileName}
+                  data-testid={`footer-spec-${spec.id}`}
+                  className="inline-flex items-center gap-1 rounded-md border border-line/80 bg-ink/60 px-2 py-0.5 font-mono text-[10px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
+                >
+                  {spec.title}
+                  <span className="text-muted">· PDF {formatDownloadSize(spec.size)}</span>
+                </a>
+              ))}
+              <a
+                href="https://refspecs.linuxfoundation.org/elf/gabi41.pdf"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[10.5px] text-muted underline-offset-2 hover:text-paper hover:underline"
+              >
+                官方规范链接 ↗
+              </a>
             </div>
           </footer>
         </div>

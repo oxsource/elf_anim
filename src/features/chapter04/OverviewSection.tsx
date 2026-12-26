@@ -2,7 +2,9 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CircleDot, FileCode2, Link2 } from 'lucide-react';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
+import { SourceMap } from '../../components/SourceMap';
 import { hexPad } from '../../lib/format';
+import { buildCalcSourceMaps } from './sourceMap';
 import { buildCalcOutputFacts, compareLayoutSections, compareLayoutSymbols } from './linkFacts';
 import type { PatchResult, RealPatchCheck, TeachingLayout } from './linkerModel';
 import type { CalcLinkData } from './useCalcLinkData';
@@ -44,6 +46,10 @@ export function OverviewSection({
 }) {
   const calc = data.finals.calc;
   const output = useMemo(() => buildCalcOutputFacts(calc.elf), [calc.elf]);
+  const calcSourceFiles = useMemo(
+    () => buildCalcSourceMaps(calc.elf, data.sources),
+    [calc.elf, data.sources],
+  );
   const sectionRows = useMemo(() => compareLayoutSections(layout, calc.elf), [layout, calc.elf]);
   const symbolRows = useMemo(() => compareLayoutSymbols(layout, calc.elf), [layout, calc.elf]);
   const dataRow = sectionRows.find((row) => row.name === '.data');
@@ -226,6 +232,17 @@ export function OverviewSection({
             在第 2 章文件地图看 calc/main.o →
           </Link>
         </p>
+      </div>
+
+      <div className="mt-5">
+        <SourceMap
+          eyebrow="源码去向 · calc/*.c|*.S"
+          title="先看源码：每个文件怎样变成 calc 的节与地址"
+          description="切换 start.S / main.c / add.c / mul.c / log.c 标签：左边是真实源码，右边是它在最终 calc 里的节、段与符号地址。注意 log.c 被归档跳过，没有进入最终 ELF——这也是源码去向的一部分。"
+          files={calcSourceFiles}
+          defaultFileId="main"
+          testId="calc-source-map"
+        />
       </div>
 
       <div className="mt-5">

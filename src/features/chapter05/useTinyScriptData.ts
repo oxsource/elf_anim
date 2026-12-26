@@ -6,6 +6,7 @@ import {
   loadArtifactBytes,
   loadArtifactText,
   loadManifest,
+  loadSourceText,
   type SampleArtifact,
   type SampleFamily,
   type SampleReadelfContexts,
@@ -37,6 +38,8 @@ export type TinyScriptData = {
   input: TinyInputSection[];
   reals: Record<TinyPresetId, TinyRealArtifact>;
   scripts: Record<'flat' | 'lma' | 'merge' | 'overflow', string>;
+  /** Real tiny.S source text, mapped to sections in the overview and walkthrough. */
+  sourceText: string;
   /** Real greet.map, shown only to contrast version scripts with linker control scripts. */
   versionScript?: string;
   overflowScenario?: SampleScenario;
@@ -63,7 +66,7 @@ async function loadRealArtifact(sample: SampleFamily, id: string): Promise<TinyR
     | { programHeaders?: RealProgramHeaderFact[]; sections?: RealSectionFact[] }
     | undefined;
   if (!rawFacts?.programHeaders || !rawFacts.sections || !artifact.readelf) {
-    throw new Error(`${artifact.path} 缺少 readelf golden facts`);
+    throw new Error(`${artifact.path} 缺少 readelf 记录`);
   }
   return {
     artifact,
@@ -83,13 +86,13 @@ export function useTinyScriptData(): TinyScriptDataState {
       try {
         const manifest = await loadManifest();
         const sample = getSample(manifest, 'tiny');
-        if (!sample) throw new Error('manifest 中没有 tiny 样本');
+        if (!sample) throw new Error('没有找到 tiny 样本');
         const objArtifact = findArtifact(sample, 'tiny.o');
         const objBytes = await loadArtifactBytes(objArtifact.path);
         const objParsed = parseElf(objBytes);
         if (!objParsed.ok) throw new Error(`解析 tiny.o 失败：${objParsed.error.message}`);
 
-        const [defaultArtifact, flatArtifact, lmaArtifact, mergeArtifact, scriptFlat, scriptLma, scriptMerge, scriptOverflow, versionScript] =
+        const [defaultArtifact, flatArtifact, lmaArtifact, mergeArtifact, scriptFlat, scriptLma, scriptMerge, scriptOverflow, sourceText, versionScript] =
           await Promise.all([
             loadRealArtifact(sample, 'tiny_default'),
             loadRealArtifact(sample, 'tiny_flat'),
@@ -99,6 +102,7 @@ export function useTinyScriptData(): TinyScriptDataState {
             loadArtifactText('src/tiny/link_lma.ld'),
             loadArtifactText('src/tiny/link_merge.ld'),
             loadArtifactText('src/tiny/link_overflow.ld'),
+            loadSourceText('src/tiny/tiny.S'),
             loadArtifactText('src/greet/greet.map').catch(() => undefined),
           ]);
 
@@ -129,6 +133,7 @@ export function useTinyScriptData(): TinyScriptDataState {
             merge: scriptMerge,
             overflow: scriptOverflow,
           },
+          sourceText,
           ...(versionScript ? { versionScript } : {}),
           overflowScenario,
           commands,

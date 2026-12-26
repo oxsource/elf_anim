@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Crosshair, Database, Layers, Waypoints } from 'lucide-react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
+import { SourceMap } from '../../components/SourceMap';
 import type { ParsedElf } from '../../core/elf';
 import { formatProgramFlags } from '../../core/elf';
 import {
@@ -13,6 +14,7 @@ import {
   type SamplesManifest,
 } from '../../data/samples';
 import { useElfArtifact, useSamplesManifest } from '../../data/useElf';
+import { useSampleSource } from '../../data/useSource';
 import { formatFileSize, hexPad } from '../../lib/format';
 import { BssLab } from './BssLab';
 import { Chapter02Summary } from './Chapter02Summary';
@@ -22,6 +24,7 @@ import { LinkViewWalkthrough } from './LinkViewWalkthrough';
 import { LoadViewWalkthrough } from './LoadViewWalkthrough';
 import { OverviewSection } from './OverviewSection';
 import { SymbolRelocationPanel, type SymbolRef } from './SymbolRelocationPanel';
+import { buildChapter02SourceMap, chapter02SourcePath } from './sourceMap';
 import {
   programDisplayName,
   resolveSelection,
@@ -165,6 +168,15 @@ function Chapter02Lab({
   onSwitchArtifact: (path: string) => void;
 }) {
   const fileSize = bytes.length;
+  const sourcePath = chapter02SourcePath(artifact.path);
+  const sourceState = useSampleSource(sourcePath);
+  const sourceFile = useMemo(
+    () =>
+      sourceState.status === 'ready'
+        ? buildChapter02SourceMap(artifact.path, elf, sourceState.text)
+        : null,
+    [artifact.path, elf, sourceState],
+  );
   const entryTracking = focus === 'entry';
   const entrySection = useMemo(() => {
     if (!entryTracking || elf.header.entry === 0n) return undefined;
@@ -311,7 +323,7 @@ function Chapter02Lab({
         </div>
         <p className="mt-3 max-w-4xl text-[13.5px] leading-6 text-muted">
           {artifact.description}。所有数字都由浏览器端 <span className="font-mono text-paper/80">parseElf()</span>{' '}
-          从下面这 {artifact.size} 字节真实文件里实时解析；golden 测试把节、段、符号、重定位、动态项、注释与版本表逐项对照 readelf。
+          从下面这 {artifact.size} 字节真实文件里实时解析，并把节、段、符号、重定位、动态项、注释与版本表逐项与 readelf 对照。
         </p>
         <dl className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((item) => (
@@ -365,6 +377,16 @@ function Chapter02Lab({
           </div>
         )}
       </section>
+
+      {sourceFile && (
+        <SourceMap
+          eyebrow="源码去向"
+          title="案例源码 → 节 → 段：源码里的东西去了哪里"
+          description="显示与当前样本对应的真实源码；点击彩色源码行或右侧卡片，对照该段内容被汇编 / 链接到哪个节、落在哪个地址与段。切换上方样本时，这里的地址与段关系同步更新。"
+          files={[sourceFile]}
+          testId="ch02-source-map"
+        />
+      )}
 
       <OverviewSection elf={elf} artifactName={artifact.id} />
 

@@ -511,4 +511,53 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     expect(within(load).getByTestId('load-walkthrough-step')).toHaveTextContent('0x40');
     expect(within(load).getByTestId('load-walkthrough-step')).toHaveTextContent('13');
   });
+
+  it('shows real source → section → segment mappings for the selected artifact', async () => {
+    renderAt('/ch/02');
+    await screen.findByTestId('file-map', {}, { timeout: 5000 });
+    const map = await screen.findByTestId('ch02-source-map', {}, { timeout: 4000 });
+    expect(map).toHaveTextContent('src/hello/hello.c');
+    expect(map).toHaveTextContent('puts("Hello from ELF!");');
+    expect(within(map).getByTestId('ch02-source-map-item-main')).toHaveTextContent(
+      '.text 0x1060 · 0x107（263 B）',
+    );
+    expect(within(map).getByTestId('ch02-source-map-item-literal')).toHaveTextContent(
+      '.rodata 0x2000 · 0x14（20 B）',
+    );
+
+    // Switching to tiny_flat loads tiny.S and its real section addresses.
+    fireEvent.change(screen.getByLabelText(/选择真实 ELF 样本/), {
+      target: { value: 'tiny/tiny_flat' },
+    });
+    await waitFor(() => {
+      const tinyMap = screen.queryByTestId('ch02-source-map');
+      expect(tinyMap).toBeTruthy();
+      expect(tinyMap).toHaveTextContent('src/tiny/tiny.S');
+    }, { timeout: 5000 });
+    const tinyMap = screen.getByTestId('ch02-source-map');
+    expect(tinyMap).toHaveTextContent('.ascii "hello from tiny\\n"');
+    expect(within(tinyMap).getByTestId('ch02-source-map-item-message')).toHaveTextContent(
+      '.rodata 0x401000 · 0x10（16 B）',
+    );
+    expect(within(tinyMap).getByTestId('ch02-source-map-item-magic')).toHaveTextContent(
+      '.data 0x402000 · 0x8（8 B）',
+    );
+    expect(within(tinyMap).getByTestId('ch02-source-map-item-scratch')).toHaveTextContent(
+      '.bss 0x402010 · 0x40（64 B，NOBITS）',
+    );
+    expect(within(tinyMap).getByTestId('ch02-source-map-item-start')).toHaveTextContent(
+      '.text 0x400000 · 0x2a（42 B）',
+    );
+
+    // calc/main.o shows its real ET_REL source mapping.
+    fireEvent.change(screen.getByLabelText(/选择真实 ELF 样本/), {
+      target: { value: 'calc/main.o' },
+    });
+    await waitFor(() => {
+      expect(screen.queryByTestId('ch02-source-map')).toHaveTextContent('src/calc/main.c');
+    }, { timeout: 5000 });
+    const calcMap = screen.getByTestId('ch02-source-map');
+    expect(calcMap).toHaveTextContent('int main(void)');
+    expect(calcMap).toHaveTextContent('ET_REL：无程序头 · sh_addr = 0');
+  });
 });

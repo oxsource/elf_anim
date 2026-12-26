@@ -2,8 +2,10 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CircleDot, FileCode2, Link2 } from 'lucide-react';
 import { SectionHeading } from '../../components/Feedback';
+import { SourceMap } from '../../components/SourceMap';
 import { hexRaw } from '../../lib/format';
 import { buildPlacementFacts, findPlacedSymbol } from './pipelinePlacement';
+import { buildPipelineSourceMap } from './sourceMap';
 import type { PipelineData } from './usePipelineData';
 
 type Tone = 'code' | 'rodata' | 'data' | 'bss' | 'dyn' | 'symbols' | 'debug';
@@ -49,6 +51,10 @@ export function OverviewSection({ data }: { data: PipelineData }) {
   const main = findPlacedSymbol(facts, 'main');
   const primaryRela = facts.textRelocations[0];
   const gccVersion = data.manifest.baseline.tools.gcc?.split(' ').slice(-1)[0] ?? '13';
+  const sourceFile = useMemo(
+    () => buildPipelineSourceMap(data.sourceText, data.sourcePath, facts),
+    [data.sourceText, data.sourcePath, facts],
+  );
 
   const stages = [
     {
@@ -295,6 +301,16 @@ export function OverviewSection({ data }: { data: PipelineData }) {
           </span>
           <span className="text-paper/85">代码与数据已经在节里，但装载地址、PT_LOAD 与入口要等链接器（第 4 章）。</span>
         </div>
+      </div>
+
+      <div className="mt-5">
+        <SourceMap
+          eyebrow="源码去向 · pipeline.c"
+          title="先看源码：pipeline.c 的函数与数据落在 -O0 对象的哪个节"
+          description="左边是真实 src/pipeline/pipeline.c；点击彩色源码行或右侧卡片，对照 -O0 目标文件里的节、符号（节内偏移）与重定位（-O2 的差异在 04 对照）。"
+          files={[sourceFile]}
+          testId="pipeline-source-map"
+        />
       </div>
 
       <div className="mt-5">

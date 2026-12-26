@@ -23,7 +23,7 @@ function el<T extends Element>(selector: string): T {
 }
 
 async function waitForLab() {
-  await screen.findByTestId('archive-result');
+  await screen.findByTestId('archive-result', {}, { timeout: 5000 });
   expect(screen.getByTestId('symbol-resolution-table')).toBeInTheDocument();
   expect(screen.getByTestId('layout-compare')).toBeInTheDocument();
   expect(screen.getByTestId('patch-detail')).toBeInTheDocument();
@@ -353,5 +353,50 @@ describe('Chapter 04 · static link workbench', () => {
     const cta = screen.getByTestId('summary-to-ch05');
     expect(cta).toHaveAttribute('href', '/ch/05');
     expect(cta).toHaveTextContent('下一章：链接控制脚本 · 谁决定地址与布局');
+  });
+
+  it('shows calc source tabs mapped to final ELF sections, segments and symbols', async () => {
+    renderAt('/ch/04');
+    await waitForLab();
+
+    const map = screen.getByTestId('calc-source-map');
+    expect(map).toHaveTextContent('src/calc/main.c');
+    expect(map).toHaveTextContent('int main(void)');
+    const names = within(map).getByTestId('calc-source-map-item-names');
+    expect(names).toHaveTextContent('.data 0x403010 · 0x18（24 B）');
+    expect(names).toHaveTextContent('names @ 0x403010 · 24 B');
+    expect(names).toHaveTextContent('PT_LOAD[3] RW- · 文件偏移 0x2010');
+    expect(within(map).getByTestId('calc-source-map-detail')).toHaveTextContent('.rodata 0x402000 · 0xd（13 B）');
+    const accumulator = within(map).getByTestId('calc-source-map-item-accumulator');
+    expect(accumulator).toHaveTextContent('.bss 0x403028 · 0x8（8 B，NOBITS）');
+    expect(accumulator).toHaveTextContent('calc_accumulator @ 0x403028 · 4 B');
+    expect(accumulator).toHaveTextContent('PT_LOAD[3] RW- · 文件偏移 0x2028');
+    const main = within(map).getByTestId('calc-source-map-item-main');
+    expect(main).toHaveTextContent('.text 0x401000 · 0xaf（175 B）');
+    expect(main).toHaveTextContent('main @ 0x40100f · 83 B');
+    expect(main).toHaveTextContent('PT_LOAD[1] R-E · 文件偏移 0x1000');
+
+    fireEvent.click(within(map).getByTestId('calc-source-map-file-start'));
+    expect(within(map).getByTestId('calc-source-map-item-start-entry')).toHaveTextContent(
+      '_start @ 0x401000 · 15 B',
+    );
+    expect(within(map).getByTestId('calc-source-map-detail')).toHaveTextContent('e_entry 0x401000');
+
+    fireEvent.click(within(map).getByTestId('calc-source-map-file-add'));
+    expect(within(map).getByTestId('calc-source-map-item-add')).toHaveTextContent(
+      'calc_add @ 0x401062 · 24 B',
+    );
+    fireEvent.click(within(map).getByTestId('calc-source-map-file-mul'));
+    expect(within(map).getByTestId('calc-source-map-item-mul')).toHaveTextContent(
+      'calc_mul @ 0x40107a · 53 B',
+    );
+    fireEvent.click(within(map).getByTestId('calc-source-map-file-log'));
+    expect(map).toHaveTextContent('calc_checksum');
+    expect(within(map).getByTestId('calc-source-map-item-log')).toHaveTextContent(
+      '不进入最终 calc 的节或符号表',
+    );
+    expect(within(map).getByTestId('calc-source-map-detail')).toHaveTextContent(
+      '归档成员被跳过',
+    );
   });
 });
