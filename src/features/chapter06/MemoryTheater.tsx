@@ -1,6 +1,7 @@
 import { Component, Suspense, lazy, useEffect, useState, type ReactNode } from 'react';
 import clsx from 'clsx';
 import { Box, MonitorPlay } from 'lucide-react';
+import type { LoaderAnnotation } from './loaderAnnotations';
 import type { LoaderSnapshot } from './loaderModel';
 import { MemoryTheater2D } from './MemoryTheater2D';
 import { usePrefersReducedMotion } from './usePrefersReducedMotion';
@@ -57,15 +58,14 @@ export type MemoryTheaterProps = {
   snapshot: LoaderSnapshot;
   selectedMappingId: string | null;
   onSelectMapping: (id: string) => void;
-  /** Play packet animation only while the timeline is playing (render-on-demand otherwise). */
-  animate: boolean;
+  annotations: LoaderAnnotation[];
 };
 
 export function MemoryTheater({
   snapshot,
   selectedMappingId,
   onSelectMapping,
-  animate,
+  annotations,
 }: MemoryTheaterProps) {
   const [mode, setMode] = useState<TheaterMode>('2d');
   const [webglChecked, setWebglChecked] = useState(false);
@@ -97,8 +97,8 @@ export function MemoryTheater({
     : reducedMotion
       ? '系统开启了“减少动效”：保持 2D SVG 视图并禁用 3D 场景。2D 与 3D 共享同一份 snapshot，所有地址与数值完全一致。'
       : webglAvailable
-        ? '2D SVG 是默认视图；点击“3D 内存剧场”才会懒加载 Three.js 独立 chunk。3D 支持鼠标左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移与复位视角；所有数值来自同一份 snapshot，可随时切回 2D。'
-        : '当前环境没有可用的 WebGL：自动使用 2D SVG 视图，分段映射、页表走查与地址数值与 3D 完全等价。';
+        ? '2D SVG 是默认视图，所有装载步骤同时以连线和编号标注在一张图上；点击“3D 内存剧场”才会懒加载 Three.js 独立 chunk，3D 同样同时展示全部连线与编号，并支持鼠标左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移与复位视角。'
+        : '当前环境没有可用的 WebGL：自动使用 2D SVG 视图，分段映射、页表 / TLB 与地址数值与 3D 完全等价。';
 
   return (
     <div className="space-y-3">
@@ -162,7 +162,7 @@ export function MemoryTheater({
       <p className="text-[11.5px] leading-5 text-muted" data-testid="theater-mode-note">
         {note}
         {webglAvailable && !reducedMotion && mode === '3d'
-          ? ' 左键拖动旋转 · 滚轮缩放 · 右键 / Shift 拖动平移；播放时间线时总线数据包才会动画，暂停后按需渲染。'
+          ? ' 全部步骤已同时标注；左键拖动旋转 · 滚轮缩放 · 右键 / Shift 拖动平移；2D 与 3D 共享同一份 snapshot。'
           : ''}
       </p>
 
@@ -172,6 +172,7 @@ export function MemoryTheater({
             snapshot={snapshot}
             selectedMappingId={selectedMappingId}
             onSelectMapping={onSelectMapping}
+            annotations={annotations}
           />
         ) : (
           <TheaterErrorBoundary
@@ -189,7 +190,7 @@ export function MemoryTheater({
                 snapshot={snapshot}
                 selectedMappingId={selectedMappingId}
                 onSelectMapping={onSelectMapping}
-                animate={animate && !reducedMotion}
+                annotations={annotations}
                 onFail={handle3DFail}
               />
             </Suspense>

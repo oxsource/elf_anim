@@ -111,13 +111,12 @@
 
 ### 第 6 章（装载）
 
-- 小节顺序：`01 · Overview → 02 · Loading timeline & memory theater → 03 · Source to ELF → 04 · Page table & TLB → 05 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再单设逐行走查、程序头表、视角透镜、PIE / ASLR、初始栈与 auxv、数据与边界小节。
-- 全章只加载 2 个真实 ELF：`tiny_flat` 主路径与 `hello_pie` 动态对照（不再加载 `tiny_merge` / `hello_nopie` / `greet`，不保留五样本切换）；`useLoaderData` 同时读取真实 `src/tiny/tiny.S`。
-- `01 Overview` 承接第 5 章 `tiny_flat` 的 3 个 `PT_LOAD` 与 `link_flat.ld`，用 execve 五步卡（校验 → `load_bias` → 逐 `PT_LOAD` 建 VMA → `PT_INTERP` / 初始栈与 auxv → 首取指缺页与 TLB）、读 / 写卡、`tiny_flat` 真实程序头落点表与 `hello_pie` 动态对照（4 个 `PT_LOAD` + `PT_INTERP`、`e_entry 0x1060`、`f3 0f 1e fa`）建立全貌；提供 `/ch/05` 与 `/ch/02` 深链。
-- `02 · Loading timeline & memory theater` 是 `LoaderFlow`：固定 `tiny_flat` / `hello_pie` 样本切换 + ASLR / 种子；11 / 14 步时间线（`validate → bias → map-load → map-interp → stack → registers → fetch-fault → walk → tlb-fill → tlb-hit`）支持上一步 / 下一步 / 播放 / 重置、步骤点与键盘 `←/→/Home/End`；步骤卡逐断点固定高度；下方为默认 2D SVG 内存剧场，3D Three.js 由用户主动切换后懒加载（无 WebGL / reduced-motion / 失败时回退 2D）。3D 场景必须支持鼠标自由视角：左键拖动旋转、滚轮缩放、右键或 Shift + 左键拖动平移、方向键旋转与 `复位视角` 按钮，且相机变化时 DOM 投影标签同步更新。保留 `/proc/<pid>/maps` 风格视图、寄存器 / 快照卡，以及可展开的真实程序头表与初始栈 / auxv（`AT_*` 来源逐项标注）。
-- `03 · Source to ELF` 复用共享 `SourceMap`：映射真实 `src/tiny/tiny.S` 的 `.note.GNU-stack`（被 `/DISCARD/` 丢弃）、`.rodata`、`.data`、`.bss`、`.text` 到 `tiny_flat` 节、`PT_LOAD`、文件偏移与运行时 VA；点击源码行 / 卡片双向同步，`loaderSourceMap.ts` 从真实 ELF 推导。
-- `04 · Page table & TLB` 保留 `PageTableLab`：从时间线末帧继续，支持目标页、访问类型、TLB 命中 / 未命中、按需缺页（P=0）与保护错误（P=1），以及真实 VMA 权限与页表 / 帧 / TLB 表格。
-- `05 · Wrap-up` 用三张链路卡（校验与偏置 / 映射与初始栈 / 首取指与页表）收束；真实 / 教学模拟 / 参考实现边界、真实运行结果、`readelf` / `objdump` 复验命令、构建命令与 `/ch/07` CTA 放在小结内（不再单设 `Data & boundaries` 小节）。
+- 小节顺序：`01 · Overview → 02 · Loading timeline & memory theater → 03 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不单设 `Source to ELF`、`Page table & TLB`、逐行走查、程序头表、视角透镜、PIE / ASLR、初始栈与 auxv、数据与边界小节。
+- 全章只加载 1 个真实 ELF：`tiny_flat`（静态 ET_EXEC，3 个 `PT_LOAD`）；`useLoaderData` 不再加载 `hello_pie` / `tiny_merge` / `hello_nopie` / `greet`，也不再读取 `src/tiny/tiny.S`；`LoaderData` 直接提供 `manifest + spec`。
+- `01 Overview` 保持精简，标题为 `先看全貌：内核只看程序头`，先承接第 5 章 `tiny_flat` 的 3 个 `PT_LOAD` 与 `link_flat.ld`，再给出一张全局概念图（`overview-global-flow`：`磁盘 ELF 文件 → 内存结构 → CPU 执行`，两条调用读取箭头分别标注 `execve 读程序头` 与 `CPU 取指`，使用真实 `e_phoff` / `PT_LOAD` / VMA 范围 / `e_entry` 与入口指令；桌面在 1440 / 1280 三列横排，1024px 以下纵向堆叠）。随后 execve 五步卡只保留短说明与 ELF 字段，读 / 写各一句摘要，`tiny_flat` 用三张真实 `PT_LOAD` 落点卡（offset / vaddr / filesz / memsz / 权限 / 运行时 VMA）代替宽表；不再出现 `hello_pie` 动态对照；提供 `/ch/05`、`/ch/02` 深链。
+- `02 · Loading timeline & memory theater` 是 `LoaderFlow`：固定 `tiny_flat`，不再显示样本切换按钮；只保留紧凑 ASLR 工具条（ASLR 开关、换一组基址、种子 chip 与一条短提示；提示按 `ET_EXEC` 说明 `load_bias` 固定为 0、初始栈与 vDSO 随种子变化）。不再分步执行、播放或显示步骤卡，而是把 11 个步骤（`validate → bias → map-load → stack → registers → fetch-fault → walk → tlb-fill → tlb-hit`）**同时呈现在一张图上**：`loaderAnnotations.ts` 从真实时间线派生编号、短标签与色调，2D / 3D 图内标注相同编号，图下以一条静态路线图例列出全部步骤；连线表示 ELF 程序头 → VMA → 页表 / 物理帧 → CPU，最终状态的全部映射、页表、帧、TLB 与寄存器同时可见。默认 2D SVG 四列总览按容器宽度自适应缩放，不使用横向滚动条或最小宽度；3D Three.js 由用户主动切换后懒加载（无 WebGL / reduced-motion / 失败时回退 2D），同样同时展示全部连线、最终状态与编号标注。3D 场景必须支持鼠标自由视角：左键拖动旋转、滚轮缩放、右键或 Shift + 左键拖动平移、方向键旋转与 `复位视角` 按钮，且相机变化时 DOM 投影标签同步更新。下方只保留 `/proc/<pid>/maps` 风格视图与寄存器 / 快照卡；不再保留程序头表展开（`ProgramHeadersDetails`）与初始栈 / auxv 展开（`StackAuxvDetails`）面板。
+- 已移除 `03 · Source to ELF`（`SourceMap` / `loaderSourceMap`）与 `04 · Page table & TLB`（`PageTableLab`）小节及对应文件；`Chapter06Summary` eyebrow 顺延为 `03 · Wrap-up`，三张简要链路卡只保留标题与 2 条真实 `tiny_flat` 事实，边界压成 3 条短要点，复验命令 / 运行输出 / 构建命令只针对 `tiny_flat`，CTA 指向 `/ch/07`。
+- 相邻章节引用第 6 章时只描述 `tiny_flat` 的装载与 2D/3D 内存剧场；动态链接与 `ld.so` 交接归第 7 章说明。
 
 ### 通用交互与响应式
 

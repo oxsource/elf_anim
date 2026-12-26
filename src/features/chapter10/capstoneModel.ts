@@ -833,8 +833,8 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     layerNote: 'PT_LOAD 字段、入口与 .interp 来自真实 hello_pie；PIE 基址 0x555555554000、栈与 vDSO 地址是固定演示值（教学模拟），真实运行时由 ASLR 决定。',
     summary:
       '内核读程序头：把 4 个 PT_LOAD 映射到 load_bias + RVA，权限依次 r--、r-x、r--、rw-；入口写成 0x555555555060 = 基址 + e_entry 0x1060。PT_LOAD[5] 的 memsz 比 filesz 多 8 字节（0x260 > 0x258），正好把 .bss 清零。因为存在 PT_INTERP，内核先跳到 ld-linux-x86-64.so.2，而不是直接执行 _start。',
-    realBasis: `hello_pie 真实 PT_LOAD（offset/vaddr/filesz/memsz/flags）、PT_INTERP ${interp ?? '/lib64/ld-linux-x86-64.so.2'}、e_entry 0x1060；基址 0x${CAPSTONE_PIE_BASE.toString(16)} 为第 6 章 loaderModel 的固定演示基址`,
-    chapterPrompt: '第 6 章内存剧场可以切 2D/3D、逐级走查 4 级页表、触发缺页与 TLB，并对比 PIE 4 个 ASLR 情景。',
+    realBasis: `hello_pie 真实 PT_LOAD（offset/vaddr/filesz/memsz/flags）、PT_INTERP ${interp ?? '/lib64/ld-linux-x86-64.so.2'}、e_entry 0x1060；基址 0x${CAPSTONE_PIE_BASE.toString(16)} 为页内 loaderModel 的固定演示基址`,
+    chapterPrompt: '第 6 章内存剧场用 tiny_flat 一次看全 11 步装载与 2D/3D 内存布局，并保留 ASLR / 种子控制。',
     file: {
       heading: '文件面板 · 程序头（内核读这张表）',
       subtitle: '程序头表 @ 文件偏移 0x40 · 13 项',

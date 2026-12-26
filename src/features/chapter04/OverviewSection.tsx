@@ -176,8 +176,8 @@ export function OverviewSection({ data }: { data: CalcLinkData }) {
               <span className="text-paper/90">·</span>{' '}
               <span className="font-mono text-paper/85">e_entry</span> 与程序头（如{' '}
               <span className="font-mono text-paper/85">PT_LOAD</span>
-              ）；基址、段与权限由链接脚本决定（第 5 章），装载由内核 /{' '}
-              <span className="font-mono text-paper/85">ld.so</span> 接手（第 6 章）。
+              ）；基址、段与权限由链接脚本决定（第 5 章），装载由内核接手（第 6 章），动态程序的{' '}
+              <span className="font-mono text-paper/85">ld.so</span> 在第 7 章展开。
             </li>
           </ul>
         </article>

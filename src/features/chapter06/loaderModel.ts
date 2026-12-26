@@ -2260,7 +2260,7 @@ export function buildLoaderTimeline(
       nextOffset,
     )} = ${hexPad(hitAccess.physAddr ?? 0n, 12)}。这次 CPU 根本不访问页表。真实下一条指令：${instrText(
       entry.nextInstr,
-    )}。如需看未命中或权限错误，请用下方“页表走查与 TLB 实验室”访问其它页。`,
+    )}。`,
     snapshot: {
       phase: 'run',
       mappedIds: [...mappedIds],

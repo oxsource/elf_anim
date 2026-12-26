@@ -83,15 +83,10 @@ export const chapters: ChapterDefinition[] = [
     id: '06',
     shortTitle: '装载',
     title: '装载：从文件到进程',
-    question: '内核如何把段映射进地址空间？',
+    question: '内核如何把 PT_LOAD 映射进地址空间并交给 CPU？',
     summary:
-      '先看 tiny_flat 的 3 个 PT_LOAD 与 tiny.S 源码落点，再进入 2D / 3D 内存剧场：跟 execve 映射段、建立栈与 auxv，跟随第一次取指走查页表与 TLB；切换 hello_pie 对照 PIE / ASLR 与 ld.so 交接。',
-    highlights: [
-      'tiny_flat 装载时间线',
-      '3D 剧场自由视角',
-      '源码 → PT_LOAD',
-      '页表 / TLB 与 PIE 对照',
-    ],
+      '围绕 tiny_flat 讲清 execve：内核只看程序头，把 3 个 PT_LOAD 映射成 VMA、准备初始栈与寄存器，再从 e_entry 完成第一次取指；在 2D / 3D 内存剧场里一次看全 11 个装载步骤。',
+    highlights: ['tiny_flat 装载单图', '3D 剧场自由视角', 'PT_LOAD → VMA', '首取指与 TLB'],
     topic: '装载与内存剧场',
     lens: '装载器 / 运行时',
   },

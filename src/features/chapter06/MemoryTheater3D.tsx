@@ -11,13 +11,18 @@ import {
   resetOrbitView,
   type OrbitView,
 } from './cameraModel';
+import {
+  ANNOTATION_TONE_CLASS,
+  type LoaderAnnotation,
+  type LoaderAnnotationKind,
+} from './loaderAnnotations';
 import { TABLE_LEVELS, type LoaderMapping, type LoaderSnapshot } from './loaderModel';
 
 export type MemoryTheater3DProps = {
   snapshot: LoaderSnapshot;
   selectedMappingId: string | null;
   onSelectMapping: (id: string) => void;
-  animate: boolean;
+  annotations: LoaderAnnotation[];
   onFail: (reason: string) => void;
 };
 
@@ -42,6 +47,7 @@ const PHYS_X = 10.2;
 const TITLE_Y = 4.15;
 const ROW_STEP = 1.0;
 const rowY = (index: number) => 2.7 - index * ROW_STEP;
+const COLUMN_GAP_MID = (left: number, right: number) => (left + right) / 2;
 
 function hexColor(value: string): number {
   return Number.parseInt(value.replace('#', ''), 16);
@@ -71,10 +77,84 @@ type LabelSpec = {
   anchor: [number, number, number];
   tone: string;
   title?: boolean;
+  step?: number;
+  tooltip?: string;
 };
 
-function buildLabels(snapshot: LoaderSnapshot, selectedMappingId: string | null): LabelSpec[] {
-  const { layout, mappedIds, activeMappingIds } = snapshot;
+function cpuRowOf(snapshot: LoaderSnapshot): number {
+  return Math.max(snapshot.pageState.frames.length, 2) + 0.25;
+}
+
+function entryFrameOrder(snapshot: LoaderSnapshot): number {
+  const { walk, pageState } = snapshot;
+  const frameIndex =
+    walk?.frameIndex ??
+    pageState.tlb[pageState.tlb.length - 1]?.frameIndex ??
+    pageState.frames[pageState.frames.length - 1]?.index;
+  return pageState.frames.findIndex((frame) => frame.index === frameIndex);
+}
+
+function annotationAnchor3D(
+  snapshot: LoaderSnapshot,
+  kind: LoaderAnnotationKind,
+  loadIndex?: number,
+): [number, number, number] {
+  const { layout, mappedIds } = snapshot;
+  const mapped = new Set(mappedIds);
+  const visibleMappings = layout.mappings.filter((mapping) => mapped.has(mapping.id));
+  const cpuRow = cpuRowOf(snapshot);
+  const frameOrder = Math.max(entryFrameOrder(snapshot), 0);
+
+  switch (kind) {
+    case 'validate':
+      return [FILE_X + 1.2, rowY(0) + 0.36, 0.55];
+    case 'bias':
+      return [COLUMN_GAP_MID(FILE_X, VA_X), rowY(0) + 0.45, 0.7];
+    case 'map-load': {
+      const loadOrder = layout.loads.findIndex((load) => load.index === loadIndex);
+      const load = layout.loads[loadOrder];
+      const vaIndex = load
+        ? visibleMappings.findIndex((mapping) => mapping.id === load.mappingId)
+        : -1;
+      return [
+        COLUMN_GAP_MID(FILE_X, VA_X),
+        (rowY(Math.max(loadOrder, 0) + 1) + rowY(Math.max(vaIndex, 0))) / 2,
+        0.8,
+      ];
+    }
+    case 'map-interp': {
+      const vaIndex = visibleMappings.findIndex((mapping) => mapping.id === 'interp');
+      return [
+        COLUMN_GAP_MID(FILE_X, VA_X),
+        (rowY(layout.loads.length + 1) + rowY(Math.max(vaIndex, 0))) / 2,
+        0.8,
+      ];
+    }
+    case 'stack': {
+      const vaIndex = visibleMappings.findIndex((mapping) => mapping.kind === 'stack');
+      return [VA_X - 1.28, rowY(Math.max(vaIndex, 0)) + 0.3, 0.72];
+    }
+    case 'registers':
+      return [PHYS_X - 1.28, rowY(cpuRow) + 0.62, 0.72];
+    case 'handoff':
+      return [PHYS_X + 1.28, rowY(cpuRow) + 0.62, 0.72];
+    case 'fetch-fault':
+      return [COLUMN_GAP_MID(VA_X, MMU_X), rowY(0) + 0.35, 0.72];
+    case 'walk':
+      return [COLUMN_GAP_MID(MMU_X, PHYS_X), rowY(frameOrder) + 0.35, 0.72];
+    case 'tlb-fill':
+      return [MMU_X - 1.28, rowY(4) + 0.35, 0.72];
+    case 'tlb-hit':
+      return [PHYS_X + 1.28, rowY(cpuRow) - 0.12, 0.72];
+  }
+}
+
+function buildLabels(
+  snapshot: LoaderSnapshot,
+  selectedMappingId: string | null,
+  annotations: LoaderAnnotation[],
+): LabelSpec[] {
+  const { layout, mappedIds, activeMappingIds, pageState, walk } = snapshot;
   const mapped = new Set(mappedIds);
   const active = new Set(activeMappingIds);
   const labels: LabelSpec[] = [
@@ -158,7 +238,6 @@ function buildLabels(snapshot: LoaderSnapshot, selectedMappingId: string | null)
     });
   }
 
-  const { walk, pageState, trace } = snapshot;
   TABLE_LEVELS.forEach((level, index) => {
     const step = walk?.steps[index];
     let sub = '尚无走查';
@@ -181,32 +260,31 @@ function buildLabels(snapshot: LoaderSnapshot, selectedMappingId: string | null)
   labels.push({
     id: 'mmu-tlb',
     text: 'TLB',
-    sub: pageState.tlb.length ? `${pageState.tlb.length} 项 · VPN→帧` : '空',
+    sub: pageState.tlb.length
+      ? `${pageState.tlb.length} 项 · VPN ${hexPad(pageState.tlb[0].pageVa >> 12n)} → 帧 #${pageState.tlb[0].frameIndex}`
+      : '空',
     anchor: [MMU_X, rowY(4), 0.55],
     tone: pageState.tlb.length ? COLORS.rodata : COLORS.muted,
   });
 
+  const frameOrder = entryFrameOrder(snapshot);
   pageState.frames.forEach((frame, index) => {
-    const frameIndex =
-      trace && trace.kind !== 'tlb-miss'
-        ? trace.kind === 'fault-handled'
-          ? trace.frame.index
-          : trace.frameIndex
-        : undefined;
     labels.push({
       id: `frame-${frame.index}`,
       text: `帧 #${frame.index} ${hexPad(frame.physBase, 12)}`,
       sub: frame.label,
       anchor: [PHYS_X, rowY(index), 0.55],
       tone:
-        frameIndex === frame.index
+        frameOrder === index
           ? COLORS.paper
           : frame.source === 'stack'
             ? COLORS.bss
-            : COLORS.code,
+            : frame.source === 'file'
+              ? COLORS.code
+              : COLORS.rodata,
     });
   });
-  const cpuRow = Math.max(pageState.frames.length, 2) + 0.25;
+  const cpuRow = cpuRowOf(snapshot);
   labels.push({
     id: 'cpu',
     text: snapshot.registers.ready
@@ -214,9 +292,20 @@ function buildLabels(snapshot: LoaderSnapshot, selectedMappingId: string | null)
       : 'CPU（等待寄存器）',
     sub: snapshot.registers.ready
       ? `rsp=${hexPad(snapshot.registers.rsp, 12)} · 缺页 ${snapshot.faults}`
-      : '先完成前面的阶段',
+      : '等待前面的阶段',
     anchor: [PHYS_X, rowY(cpuRow), 0.55],
     tone: COLORS.data,
+  });
+
+  annotations.forEach((annotation) => {
+    labels.push({
+      id: `step-${annotation.index}`,
+      text: String(annotation.index),
+      anchor: annotationAnchor3D(snapshot, annotation.kind, annotation.loadIndex),
+      tone: ANNOTATION_TONE_CLASS[annotation.tone].dot,
+      step: annotation.index,
+      tooltip: `${annotation.index}. ${annotation.label}`,
+    });
   });
 
   return labels;
@@ -229,35 +318,31 @@ type Engine = {
   content: THREE.Group;
   boxGeometry: THREE.BoxGeometry;
   cpuGeometry: THREE.BoxGeometry;
-  packetGeometry: THREE.SphereGeometry;
   sharedDisposables: Array<{ dispose: () => void }>;
   buildDisposables: Array<{ dispose: () => void }>;
   vaMeshes: THREE.Mesh[];
-  curve: THREE.CatmullRomCurve3 | null;
-  packet: THREE.Mesh | null;
-  animate: boolean;
   visible: boolean;
-  raf: number;
   raycaster: THREE.Raycaster;
   view: OrbitView;
   fitDistance: number;
   applyCamera: () => void;
   renderNow: () => void;
   resetView: () => void;
-  kick: () => void;
   resize: () => void;
 };
 
+type Point3 = [number, number, number];
+
 /**
  * Lazy-loaded Three.js scene. The renderer and WebGL context are created once on mount;
- * each snapshot rebuild only swaps lightweight meshes, so stepping the timeline never
- * leaks contexts. Rendering is on-demand except while a bus packet is animating.
+ * the scene always shows the final loaded state, all connection lines and every numbered
+ * step annotation at once. The camera supports free mouse orbit / pan / zoom.
  */
 export default function MemoryTheater3D({
   snapshot,
   selectedMappingId,
   onSelectMapping,
-  animate,
+  annotations,
   onFail,
 }: MemoryTheater3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -269,7 +354,7 @@ export default function MemoryTheater3D({
   onFailRef.current = onFail;
   onSelectRef.current = onSelectMapping;
 
-  const labels = buildLabels(snapshot, selectedMappingId);
+  const labels = buildLabels(snapshot, selectedMappingId, annotations);
   labelsRef.current = labels;
 
   const projectLabels = () => {
@@ -323,7 +408,7 @@ export default function MemoryTheater3D({
     domElement.tabIndex = 0;
     domElement.setAttribute(
       'aria-label',
-      'Three.js 内存剧场（3D 场景；左键拖动旋转，滚轮缩放，右键或 Shift 拖动平移；详细数值见 2D 视图与表格）',
+      'Three.js 内存剧场（3D 场景，已同时标注全部装载步骤；左键拖动旋转，滚轮缩放，右键或 Shift 拖动平移；详细数值见 2D 视图与表格）',
     );
     host.appendChild(domElement);
 
@@ -340,8 +425,7 @@ export default function MemoryTheater3D({
     const boxGeometry = new THREE.BoxGeometry(2.7, 0.7, 0.9);
     const plateGeometry = new THREE.BoxGeometry(3.05, 0.08, 1.6);
     const cpuGeometry = new THREE.BoxGeometry(2.9, 1.05, 1.2);
-    const packetGeometry = new THREE.SphereGeometry(0.14, 16, 12);
-    sharedDisposables.push(boxGeometry, plateGeometry, cpuGeometry, packetGeometry);
+    sharedDisposables.push(boxGeometry, plateGeometry, cpuGeometry);
 
     // Column base plates are static.
     [FILE_X, VA_X, MMU_X, PHYS_X].forEach((x) => {
@@ -377,22 +461,16 @@ export default function MemoryTheater3D({
       content,
       boxGeometry,
       cpuGeometry,
-      packetGeometry,
       sharedDisposables,
       buildDisposables: [],
       vaMeshes: [],
-      curve: null,
-      packet: null,
-      animate: false,
       visible: !document.hidden,
-      raf: 0,
       raycaster: new THREE.Raycaster(),
       view: resetOrbitView(),
       fitDistance: fitDistanceForAspect(initialAspect),
       applyCamera: () => {},
       renderNow: () => {},
       resetView: () => {},
-      kick: () => {},
       resize: () => {},
     };
     engineRef.current = engine;
@@ -412,7 +490,6 @@ export default function MemoryTheater3D({
       engine.view = resetOrbitView();
       engine.applyCamera();
       engine.renderNow();
-      engine.kick();
     };
     engine.applyCamera();
 
@@ -429,25 +506,7 @@ export default function MemoryTheater3D({
     };
     engine.resize = resize;
 
-    const loop = (now: number) => {
-      engine.raf = 0;
-      if (!engine.visible) return;
-      if (engine.packet && engine.curve) {
-        const t = engine.animate ? (now % 2600) / 2600 : 0.72;
-        engine.packet.position.copy(engine.curve.getPoint(t));
-      }
-      engine.renderNow();
-      // Keep rendering only while a packet is animating; otherwise render on demand.
-      if (engine.animate && engine.curve) {
-        engine.raf = requestAnimationFrame(loop);
-      }
-    };
-    engine.kick = () => {
-      if (!engine.raf && engine.visible) engine.raf = requestAnimationFrame(loop);
-    };
-
     resize();
-    engine.kick();
 
     let resizeObserver: ResizeObserver | null = null;
     if (typeof ResizeObserver !== 'undefined') {
@@ -459,7 +518,7 @@ export default function MemoryTheater3D({
 
     const handleVisibility = () => {
       engine.visible = !document.hidden;
-      if (engine.visible) engine.kick();
+      if (engine.visible) engine.renderNow();
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
@@ -470,7 +529,7 @@ export default function MemoryTheater3D({
     domElement.addEventListener('webglcontextlost', handleContextLost);
 
     // Pointer controls: left-drag orbits, right/shift-drag pans, wheel zooms.
-    // A clean left click still raycasts a VA mapping box to focus it in the lens / maps table.
+    // A clean left click still raycasts a VA mapping box to focus it in the maps table.
     const pointer = new THREE.Vector2();
     let activePointer: number | null = null;
     let dragMode: 'rotate' | 'pan' | null = null;
@@ -519,7 +578,6 @@ export default function MemoryTheater3D({
           : applyOrbitPan(engine.view, dx, dy, engine.fitDistance);
       engine.applyCamera();
       engine.renderNow();
-      engine.kick();
     };
 
     const endPointer = (event: PointerEvent) => {
@@ -561,7 +619,6 @@ export default function MemoryTheater3D({
       engine.view = applyOrbitZoom(engine.view, delta);
       engine.applyCamera();
       engine.renderNow();
-      engine.kick();
     };
 
     const handleContextMenu = (event: MouseEvent) => {
@@ -592,7 +649,6 @@ export default function MemoryTheater3D({
       event.preventDefault();
       engine.applyCamera();
       engine.renderNow();
-      engine.kick();
     };
 
     domElement.addEventListener('pointerdown', handlePointerDown, { passive: false });
@@ -604,7 +660,6 @@ export default function MemoryTheater3D({
     domElement.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      if (engine.raf) cancelAnimationFrame(engine.raf);
       resizeObserver?.disconnect();
       window.removeEventListener('resize', handleWindowResize);
       document.removeEventListener('visibilitychange', handleVisibility);
@@ -624,7 +679,7 @@ export default function MemoryTheater3D({
     };
   }, []);
 
-  // Rebuild only the lightweight content group whenever the snapshot or selection changes.
+  // Rebuild the content group whenever the sample, ASLR view or selection changes.
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -632,13 +687,11 @@ export default function MemoryTheater3D({
     engine.buildDisposables = [];
     engine.content.clear();
     engine.vaMeshes = [];
-    engine.curve = null;
-    engine.packet = null;
 
-    const { layout, mappedIds, activeMappingIds, pageState, walk, trace } = snapshot;
+    const { layout, mappedIds, activeMappingIds, pageState, walk } = snapshot;
     const mapped = new Set(mappedIds);
     const active = new Set(activeMappingIds);
-    const { content, boxGeometry, cpuGeometry, packetGeometry } = engine;
+    const { content, boxGeometry, cpuGeometry } = engine;
 
     const createMaterial = (tone: string, highlighted: boolean, opacity = 1) => {
       const material = new THREE.MeshStandardMaterial({
@@ -656,18 +709,31 @@ export default function MemoryTheater3D({
     const addBox = (x: number, y: number, tone: string, highlighted: boolean, opacity = 1) => {
       const mesh = new THREE.Mesh(boxGeometry, createMaterial(tone, highlighted, opacity));
       mesh.position.set(x, y, 0);
-      if (highlighted) mesh.scale.set(1.08, 1.1, 1.08);
+      if (highlighted) mesh.scale.set(1.06, 1.08, 1.06);
       content.add(mesh);
       return mesh;
+    };
+    const addLine = (points: Point3[], tone: string, radius = 0.032, opacity = 0.66) => {
+      const curve = new THREE.CatmullRomCurve3(
+        points.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      );
+      const geometry = new THREE.TubeGeometry(curve, 28, radius, 5, false);
+      const material = new THREE.MeshBasicMaterial({
+        color: hexColor(tone),
+        transparent: true,
+        opacity,
+      });
+      engine.buildDisposables.push(geometry, material);
+      content.add(new THREE.Mesh(geometry, material));
     };
 
     // File blocks
     addBox(FILE_X, rowY(0), COLORS.muted, snapshot.fileFocus === 'header');
     layout.loads.forEach((load, index) => {
       const highlighted =
-        active.has(load.mappingId) ||
+        selectedMappingId === load.mappingId ||
         snapshot.fileFocus === load.index ||
-        selectedMappingId === load.mappingId;
+        active.has(load.mappingId);
       addBox(FILE_X, rowY(index + 1), loadTone(load.flags), highlighted);
     });
     if (layout.interp) {
@@ -682,7 +748,7 @@ export default function MemoryTheater3D({
     // VA mappings (clickable)
     const visibleMappings = layout.mappings.filter((mapping) => mapped.has(mapping.id));
     visibleMappings.forEach((mapping, index) => {
-      const highlighted = active.has(mapping.id) || selectedMappingId === mapping.id;
+      const highlighted = selectedMappingId === mapping.id || active.has(mapping.id);
       const mesh = addBox(
         VA_X,
         rowY(index),
@@ -697,13 +763,8 @@ export default function MemoryTheater3D({
     // Page table boxes + TLB
     TABLE_LEVELS.forEach((_, index) => {
       const step = walk?.steps[index];
-      let tone: string = COLORS.muted;
-      let highlighted = false;
-      if (step && !step.skipped) {
-        tone = step.entry ? COLORS.code : COLORS.danger;
-        highlighted = Boolean(step.entry) && Boolean(trace);
-      }
-      addBox(MMU_X, rowY(index), tone, highlighted);
+      const present = Boolean(step && !step.skipped && step.entry);
+      addBox(MMU_X, rowY(index), present ? COLORS.code : COLORS.muted, present);
     });
     addBox(
       MMU_X,
@@ -713,12 +774,7 @@ export default function MemoryTheater3D({
     );
 
     // Physical frames
-    const traceFrameIndex =
-      trace && trace.kind !== 'tlb-miss'
-        ? trace.kind === 'fault-handled'
-          ? trace.frame.index
-          : trace.frameIndex
-        : undefined;
+    const frameOrder = entryFrameOrder(snapshot);
     pageState.frames.forEach((frame, index) => {
       const tone =
         frame.source === 'stack'
@@ -726,11 +782,11 @@ export default function MemoryTheater3D({
           : frame.source === 'file'
             ? COLORS.code
             : COLORS.rodata;
-      addBox(PHYS_X, rowY(index), tone, traceFrameIndex === frame.index);
+      addBox(PHYS_X, rowY(index), tone, frameOrder === index);
     });
 
     // CPU box
-    const cpuRow = Math.max(pageState.frames.length, 2) + 0.25;
+    const cpuRow = cpuRowOf(snapshot);
     const cpuMesh = new THREE.Mesh(
       cpuGeometry,
       createMaterial(COLORS.data, snapshot.registers.ready),
@@ -738,58 +794,86 @@ export default function MemoryTheater3D({
     cpuMesh.position.set(PHYS_X, rowY(cpuRow), 0);
     content.add(cpuMesh);
 
-    // Bus packet along a path derived from the current trace.
-    const vaIndex = visibleMappings.findIndex(
-      (mapping) => active.has(mapping.id) || mapping.id === selectedMappingId,
-    );
-    const vaAnchor = new THREE.Vector3(VA_X, rowY(Math.max(vaIndex, 0)), 0.65);
-    const ptAnchor = new THREE.Vector3(MMU_X, rowY(3), 0.65);
-    const cpuAnchor = new THREE.Vector3(PHYS_X, rowY(cpuRow), 0.65);
-    if (trace) {
-      if (trace.kind === 'tlb-miss') {
-        engine.curve = new THREE.CatmullRomCurve3([
-          vaAnchor,
-          new THREE.Vector3(MMU_X, rowY(0), 0.65),
-        ]);
-      } else if (trace.kind === 'tlb-hit') {
-        engine.curve = new THREE.CatmullRomCurve3([
-          vaAnchor,
-          new THREE.Vector3(0, 0.6, 2.2),
-          cpuAnchor,
-        ]);
-      } else {
-        const frameIndex = trace.kind === 'fault-handled' ? trace.frame.index : trace.frameIndex;
-        const frameAnchor = new THREE.Vector3(PHYS_X, rowY(frameIndex), 0.65);
-        engine.curve = new THREE.CatmullRomCurve3([vaAnchor, ptAnchor, frameAnchor, cpuAnchor]);
+    // All mapping connections shown at once: file PT_LOAD → VA mapping.
+    layout.loads.forEach((load, index) => {
+      const vaIndex = visibleMappings.findIndex((mapping) => mapping.id === load.mappingId);
+      if (vaIndex < 0) return;
+      addLine(
+        [
+          [FILE_X + 1.35, rowY(index + 1), 0.2],
+          [COLUMN_GAP_MID(FILE_X, VA_X), (rowY(index + 1) + rowY(vaIndex)) / 2, 0.85],
+          [VA_X - 1.35, rowY(vaIndex), 0.2],
+        ],
+        loadTone(load.flags),
+        0.032,
+        0.62,
+      );
+    });
+    if (layout.interp) {
+      const vaIndex = visibleMappings.findIndex((mapping) => mapping.id === 'interp');
+      if (vaIndex >= 0) {
+        const fileRow = layout.loads.length + 1;
+        addLine(
+          [
+            [FILE_X + 1.35, rowY(fileRow), 0.2],
+            [COLUMN_GAP_MID(FILE_X, VA_X), (rowY(fileRow) + rowY(vaIndex)) / 2, 0.85],
+            [VA_X - 1.35, rowY(vaIndex), 0.2],
+          ],
+          COLORS.dyn,
+          0.032,
+          0.62,
+        );
       }
     }
-    if (engine.curve) {
-      const packetMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffffff,
-        emissive: new THREE.Color(
-          hexColor(trace?.kind === 'tlb-miss' ? COLORS.danger : COLORS.code),
-        ),
-        emissiveIntensity: 1.6,
-        roughness: 0.2,
-      });
-      engine.buildDisposables.push(packetMaterial);
-      const packet = new THREE.Mesh(packetGeometry, packetMaterial);
-      packet.position.copy(engine.curve.getPoint(0.72));
-      content.add(packet);
-      engine.packet = packet;
+
+    // First fetch path: entry VA → page table / TLB → frame → CPU.
+    const entryVaIndex = visibleMappings.findIndex(
+      (mapping) => mapping.id === layout.entry.mappingId,
+    );
+    if (entryVaIndex >= 0) {
+      addLine(
+        [
+          [VA_X + 1.35, rowY(entryVaIndex), 0.2],
+          [COLUMN_GAP_MID(VA_X, MMU_X), (rowY(entryVaIndex) + rowY(0)) / 2, 1.1],
+          [MMU_X - 1.35, rowY(0), 0.2],
+        ],
+        COLORS.code,
+        0.042,
+        0.8,
+      );
+    }
+    if (frameOrder >= 0) {
+      addLine(
+        [
+          [MMU_X + 1.35, rowY(4), 0.2],
+          [COLUMN_GAP_MID(MMU_X, PHYS_X), (rowY(4) + rowY(frameOrder)) / 2, 1.15],
+          [PHYS_X - 1.35, rowY(frameOrder), 0.2],
+        ],
+        COLORS.rodata,
+        0.042,
+        0.8,
+      );
+      addLine(
+        [
+          [PHYS_X + 1.15, rowY(frameOrder), 0.2],
+          [PHYS_X + 1.85, (rowY(frameOrder) + rowY(cpuRow)) / 2, 0.85],
+          [PHYS_X + 1.15, rowY(cpuRow) + 0.22, 0.2],
+        ],
+        COLORS.data,
+        0.034,
+        0.74,
+      );
     }
 
-    engine.animate = animate;
     engine.renderNow();
-    engine.kick();
-  }, [snapshot, selectedMappingId, animate]);
+  }, [snapshot, selectedMappingId, annotations]);
 
   // Reposition DOM labels after labels change or a new camera exists.
   useEffect(() => {
     projectLabelsRef.current();
     const id = requestAnimationFrame(() => projectLabelsRef.current());
     return () => cancelAnimationFrame(id);
-  }, [snapshot, selectedMappingId]);
+  }, [snapshot, selectedMappingId, annotations]);
 
   return (
     <div
@@ -805,24 +889,40 @@ export default function MemoryTheater3D({
               if (element) labelRefs.current.set(label.id, element);
               else labelRefs.current.delete(label.id);
             }}
-            className={`absolute left-0 top-0 whitespace-nowrap rounded-md border bg-ink/80 px-1.5 py-0.5 text-center backdrop-blur-sm ${
-              label.title ? 'border-line-strong px-2 py-1' : 'border-line/70'
-            }`}
-            style={{ borderLeftColor: label.tone, borderLeftWidth: 3, opacity: 0 }}
-            data-3d-label={label.id}
+            title={label.tooltip}
+            className={
+              label.step !== undefined
+                ? 'absolute left-0 top-0 flex h-[18px] w-[18px] items-center justify-center rounded-full border-2 bg-ink/90 text-center font-mono text-[9px] font-bold leading-none backdrop-blur-sm'
+                : `absolute left-0 top-0 whitespace-nowrap rounded-md border bg-ink/80 px-1.5 py-0.5 text-center backdrop-blur-sm ${
+                    label.title ? 'border-line-strong px-2 py-1' : 'border-line/70'
+                  }`
+            }
+            style={
+              label.step !== undefined
+                ? { borderColor: label.tone, color: label.tone, opacity: 0 }
+                : { borderLeftColor: label.tone, borderLeftWidth: 3, opacity: 0 }
+            }
+            data-3d-label={label.step !== undefined ? `step-${label.step}` : label.id}
+            data-3d-step={label.step}
           >
-            <span
-              className={`block font-mono font-semibold leading-4 ${
-                label.title ? 'text-[11px]' : 'text-[10px]'
-              }`}
-              style={{ color: label.tone }}
-            >
-              {label.text}
-            </span>
-            {label.sub && (
-              <span className="block max-w-[210px] truncate font-mono text-[9px] leading-3.5 text-muted">
-                {label.sub}
-              </span>
+            {label.step !== undefined ? (
+              <span>{label.text}</span>
+            ) : (
+              <>
+                <span
+                  className={`block font-mono font-semibold leading-4 ${
+                    label.title ? 'text-[11px]' : 'text-[10px]'
+                  }`}
+                  style={{ color: label.tone }}
+                >
+                  {label.text}
+                </span>
+                {label.sub && (
+                  <span className="block max-w-[210px] truncate font-mono text-[9px] leading-3.5 text-muted">
+                    {label.sub}
+                  </span>
+                )}
+              </>
             )}
           </div>
         ))}
@@ -830,9 +930,9 @@ export default function MemoryTheater3D({
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-2 p-3">
         <p
           data-testid="theater-3d-hint"
-          className="max-w-[min(100%,390px)] rounded-lg border border-line/70 bg-ink/85 px-2.5 py-1.5 font-mono text-[9.5px] leading-4 text-muted backdrop-blur-sm"
+          className="max-w-[min(100%,430px)] rounded-lg border border-line/70 bg-ink/85 px-2.5 py-1.5 font-mono text-[9.5px] leading-4 text-muted backdrop-blur-sm"
         >
-          左键拖动旋转 · 滚轮缩放 · 右键 / Shift 拖动平移 · 方向键也可旋转
+          全部步骤已同时标注 · 左键拖动旋转 · 滚轮缩放 · 右键 / Shift 拖动平移 · 方向键也可旋转
         </p>
         <button
           type="button"

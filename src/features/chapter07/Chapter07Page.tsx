@@ -41,7 +41,7 @@ function DynLab({ data }: { data: DynData }) {
           <span className="mono-chip">glibc {data.libcVersion}</span>
         </div>
         <p className="mt-3 max-w-4xl text-[13px] leading-6 text-muted">
-          本章展开第 6 章折叠掉的那一段：内核把动态程序交给解释器 <span className="font-mono text-paper/85">ld-linux-x86-64.so.2</span> 之后，ld.so 按{' '}
+          本章展开内核把动态程序交给解释器 <span className="font-mono text-paper/85">ld-linux-x86-64.so.2</span> 之后的那一段：ld.so 按{' '}
           <span className="font-mono text-dyn">DT_NEEDED</span> 装载 <span className="font-mono text-paper/85">libgreet.so.1</span> 与{' '}
           <span className="font-mono text-paper/85">libc.so.6</span>，检查版本、完成重定位与 RELRO 保护，然后把控制权交给程序入口。本页直接解析 greet 家族的{' '}
           {elfCount} 个真实 ELF：PLT 指令字节、GOT 文件初值、RELRO 程序头、动态标签、VERNEED/VERDEF 与符号都被逐项核对；23 条 ld.so 实验（搜索路径、RPATH/RUNPATH、LD_PRELOAD、版本不匹配、dlopen）来自容器内真实执行。
@@ -53,9 +53,11 @@ function DynLab({ data }: { data: DynData }) {
         </p>
         <div className="mt-4 rounded-xl border border-code/30 bg-code/5 px-3.5 py-3 text-[12px] leading-6 text-paper/85">
           <span className="font-mono text-code">与第 6 章的衔接：</span>
-          第 6 章的装载时间线里，动态样本在 <span className="font-mono">PT_INTERP</span> 之后先跳到“示意解释器入口”，再 handoff 到主程序{' '}
-          <span className="font-mono">e_entry</span>，中间 ld.so 的工作被折叠了。本章把它展开为：装载依赖（SONAME 链）→ 版本检查（VERNEED/VERDEF）→ 重定位与 RELRO → {' '}
-          <span className="font-mono">e_entry</span>。页表、物理帧与 ASLR 随机基址仍回第 6 章实验室查看。
+          第 6 章用静态 <span className="font-mono">tiny_flat</span> 看内核怎样把{' '}
+          <span className="font-mono">PT_LOAD</span> 变成 VMA，并从{' '}
+          <span className="font-mono">e_entry</span> 完成第一次取指。动态程序多了{' '}
+          <span className="font-mono">PT_INTERP</span>：内核先跳到解释器入口，中间的工作在本章展开为：装载依赖（SONAME 链）→ 版本检查（VERNEED/VERDEF）→ 重定位与 RELRO → 主程序{' '}
+          <span className="font-mono">e_entry</span>。页表、物理帧与 ASLR 随机基址可在第 6 章内存剧场查看。
         </div>
         <div className="mt-4 flex flex-wrap gap-2">
           <Link

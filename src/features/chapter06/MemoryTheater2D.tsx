@@ -1,16 +1,16 @@
 import { hexPad } from '../../lib/format';
 import {
-  INTERP_SIM_ENTRY_OFFSET,
-  PAGE_SIZE,
-  PT_INTERP,
-  type LoaderMapping,
-  type LoaderSnapshot,
-} from './loaderModel';
+  ANNOTATION_TONE_CLASS,
+  type LoaderAnnotation,
+  type LoaderAnnotationTone,
+} from './loaderAnnotations';
+import { PAGE_SIZE, type LoaderMapping, type LoaderSnapshot } from './loaderModel';
 
 type Props = {
   snapshot: LoaderSnapshot;
   selectedMappingId: string | null;
   onSelectMapping: (id: string) => void;
+  annotations: LoaderAnnotation[];
 };
 
 const C = {
@@ -30,16 +30,30 @@ const C = {
 };
 
 const MONO = '"SFMono-Regular", Menlo, Monaco, Consolas, monospace';
-
 const SVG_W = 1160;
-const SVG_H = 648;
+const SVG_H = 660;
 
 const COL = {
-  file: { x: 14, w: 254 },
-  va: { x: 288, w: 292 },
-  mmu: { x: 600, w: 268 },
-  phys: { x: 888, w: 258 },
+  file: { x: 10, w: 250 },
+  va: { x: 278, w: 294 },
+  mmu: { x: 590, w: 280 },
+  phys: { x: 888, w: 262 },
 };
+
+const PANEL_TOP = 52;
+const PANEL_BOTTOM = 648;
+const GUTTER = 10;
+const BLOCK_LEFT = 24;
+
+function blockX(col: { x: number }): number {
+  return col.x + BLOCK_LEFT;
+}
+function blockW(col: { w: number }): number {
+  return col.w - BLOCK_LEFT - GUTTER;
+}
+function badgeX(col: { x: number }): number {
+  return col.x + BLOCK_LEFT / 2 + 1;
+}
 
 function mappingTone(mapping: LoaderMapping): string {
   if (mapping.kind === 'interp') return C.dyn;
@@ -62,632 +76,879 @@ function ptePerms(flags: { writable: boolean; nx: boolean }): string {
   return `R${flags.writable ? 'W' : '-'}${flags.nx ? '-' : 'X'}`;
 }
 
-function traceLabel(snapshot: LoaderSnapshot): { text: string; tone: string } {
-  const trace = snapshot.trace;
-  if (!trace) return { text: '尚无访存事件', tone: C.muted };
-  switch (trace.kind) {
-    case 'tlb-miss':
-      return { text: '① TLB 未命中 → 走查缺页', tone: C.danger };
-    case 'fault-handled':
-      return { text: `PTE 已建立 → 帧 #${trace.frame.index}`, tone: C.rodata };
-    case 'tlb-fill':
-      return { text: `TLB 回填 → 帧 #${trace.frameIndex}`, tone: C.code };
-    case 'tlb-hit':
-      return { text: 'TLB 命中，不访问页表', tone: C.rodata };
-  }
+function toneDot(tone: LoaderAnnotationTone): string {
+  return ANNOTATION_TONE_CLASS[tone].dot;
 }
 
-export function MemoryTheater2D({ snapshot, selectedMappingId, onSelectMapping }: Props) {
-  const { layout, mappedIds, activeMappingIds, pageState, walk, trace, registers } = snapshot;
+function Badge({ x, y, annotation }: { x: number; y: number; annotation: LoaderAnnotation }) {
+  const tone = toneDot(annotation.tone);
+  return (
+    <g data-2d-step={annotation.index} data-step-kind={annotation.kind}>
+      <title>
+        {annotation.index}. {annotation.label}
+      </title>
+      <circle cx={x} cy={y} r="8.5" fill={C.ink} stroke={tone} strokeWidth="1.6" />
+      <text
+        x={x}
+        y={y + 3.2}
+        textAnchor="middle"
+        fill={tone}
+        fontSize="9"
+        fontWeight="700"
+        fontFamily={MONO}
+      >
+        {annotation.index}
+      </text>
+    </g>
+  );
+}
+
+export function MemoryTheater2D({
+  snapshot,
+  selectedMappingId,
+  onSelectMapping,
+  annotations,
+}: Props) {
+  const { layout, mappedIds, pageState, walk, registers } = snapshot;
   const mapped = new Set(mappedIds);
-  const active = new Set(activeMappingIds);
   const visibleMappings = layout.mappings.filter((mapping) => mapped.has(mapping.id));
+  const interpHeader = layout.programHeaders.find((header) => header.type === 3);
 
-  const interpHeader = layout.programHeaders.find((header) => header.type === PT_INTERP);
-  const headerEnd = layout.realPhoff + BigInt(layout.realPhnum * layout.realPhentsize);
-
-  // ---- Column A: real file blocks ------------------------------------------------
-  const fileHeaderY = 78;
-  const fileLoadStartY = 118;
-  const fileLoadStep = 46;
+  // ---- Geometry -----------------------------------------------------------
+  const fileHeaderY = 74;
+  const fileHeaderH = 34;
+  const fileStartY = 118;
+  const fileStep = 44;
+  const fileRowH = 36;
   const fileLoadY = new Map<number, number>();
   layout.loads.forEach((load, index) => {
-    fileLoadY.set(load.index, fileLoadStartY + index * fileLoadStep);
+    fileLoadY.set(load.index, fileStartY + index * fileStep);
   });
-  const interpRowY = fileLoadStartY + layout.loads.length * fileLoadStep;
+  const interpY = fileStartY + layout.loads.length * fileStep;
 
-  // ---- Column B: mapped VMAs -----------------------------------------------------
-  const vaStartY = 78;
-  const vaRowH = 44;
-  const vaStep = 50;
+  const vaTop = 84;
+  const vaStep = 42;
+  const vaRowH = 36;
   const vaRowY = new Map<string, number>();
   visibleMappings.forEach((mapping, index) => {
-    vaRowY.set(mapping.id, vaStartY + index * vaStep);
+    vaRowY.set(mapping.id, vaTop + index * vaStep);
   });
 
-  // ---- Column D: physical frames + CPU -------------------------------------------
-  const frameStartY = 78;
-  const frameStep = 44;
-  const frameRowH = 40;
+  const mmuCr3Y = 74;
+  const mmuCr3H = 30;
+  const levelStartY = 116;
+  const levelStep = 42;
+  const levelH = 36;
+  const tlbLabelY = 292;
+  const tlbStartY = 304;
+  const tlbRowH = 28;
+  const tlbStep = 32;
+
+  const frameStartY = 86;
+  const frameStep = 40;
+  const frameRowH = 34;
   const frameY = new Map<number, number>();
   pageState.frames.forEach((frame, index) => {
     frameY.set(frame.index, frameStartY + index * frameStep);
   });
-  const framesEndY =
-    pageState.frames.length > 0 ? frameStartY + pageState.frames.length * frameStep : 100;
-  const cpuY = Math.max(framesEndY + 14, 332);
+  const framesEndY = frameStartY + pageState.frames.length * frameStep;
+  const cpuY = Math.max(framesEndY + 12, 236);
+  const cpuH = 194;
 
-  const traceFrameIndex =
-    trace && trace.kind !== 'tlb-miss'
-      ? trace.kind === 'fault-handled'
-        ? trace.frame.index
-        : trace.frameIndex
-      : undefined;
+  const entryMappingIndex = visibleMappings.findIndex(
+    (mapping) => mapping.id === layout.entry.mappingId,
+  );
+  const entryMappingY =
+    entryMappingIndex >= 0 ? (vaRowY.get(visibleMappings[entryMappingIndex].id) ?? vaTop) : vaTop;
+  const entryFrameIndex =
+    snapshot.walk?.frameIndex ??
+    pageState.tlb[pageState.tlb.length - 1]?.frameIndex ??
+    pageState.frames[pageState.frames.length - 1]?.index;
+  const entryFrameY =
+    entryFrameIndex !== undefined ? (frameY.get(entryFrameIndex) ?? frameStartY) : frameStartY;
 
-  // Connectors
-  const highlightFileLoad =
-    typeof snapshot.fileFocus === 'number'
-      ? snapshot.fileFocus
-      : layout.loads.find((load) => active.has(load.mappingId) || load.mappingId === selectedMappingId)
-          ?.index;
-  const highlightFileY =
-    highlightFileLoad !== undefined
-      ? fileLoadY.get(highlightFileLoad)
-      : snapshot.fileFocus === 'interp' || active.has('interp')
-        ? interpRowY
-        : undefined;
-  const highlightVaId =
-    visibleMappings.find((mapping) => active.has(mapping.id))?.id ??
-    (selectedMappingId && vaRowY.has(selectedMappingId) ? selectedMappingId : undefined);
-  const highlightVaY = highlightVaId ? vaRowY.get(highlightVaId) : undefined;
+  const toolbarPath = (
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    tone: string,
+    options: { width?: number; opacity?: number; dashed?: boolean } = {},
+  ) => {
+    const midX = (x1 + x2) / 2;
+    return (
+      <path
+        d={`M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`}
+        fill="none"
+        stroke={tone}
+        strokeWidth={options.width ?? 1.4}
+        strokeOpacity={options.opacity ?? 0.62}
+        strokeDasharray={options.dashed ? '5 4' : undefined}
+        markerEnd={`url(#arrow-${tone.slice(1)})`}
+      />
+    );
+  };
 
-  const walkSteps = walk?.steps;
-  const hasWalk = Boolean(walkSteps);
-  const vaToMmuY = highlightVaY !== undefined ? highlightVaY + vaRowH / 2 : vaStartY + 40;
-  const mmuPml4Y = 146;
-  const hitFrameY =
-    traceFrameIndex !== undefined ? frameY.get(traceFrameIndex) : undefined;
-
-  const traceInfo = traceLabel(snapshot);
-  const currentInstr =
-    snapshot.trace?.kind === 'tlb-hit' ? layout.entry.nextInstr : layout.entry.firstInstr;
+  // ---- Step badges mapped onto the diagrams -------------------------------
+  const badgeSlots: Array<{ annotation: LoaderAnnotation; x: number; y: number }> = [];
+  let cpuBadgeSlot = 0;
+  for (const annotation of annotations) {
+    let x = badgeX(COL.file);
+    let y = fileHeaderY + fileHeaderH / 2;
+    switch (annotation.kind) {
+      case 'validate':
+        x = badgeX(COL.file);
+        y = fileHeaderY + fileHeaderH / 2;
+        break;
+      case 'bias':
+        x = badgeX(COL.va);
+        y = 71;
+        break;
+      case 'map-load': {
+        x = badgeX(COL.file);
+        y = (fileLoadY.get(annotation.loadIndex ?? 0) ?? fileStartY) + fileRowH / 2;
+        break;
+      }
+      case 'map-interp':
+        x = badgeX(COL.file);
+        y = interpY + fileRowH / 2;
+        break;
+      case 'stack': {
+        const index = visibleMappings.findIndex((mapping) => mapping.kind === 'stack');
+        x = badgeX(COL.va);
+        y = (index >= 0 ? (vaRowY.get(visibleMappings[index].id) ?? vaTop) : vaTop) + vaRowH / 2;
+        break;
+      }
+      case 'fetch-fault':
+        x = badgeX(COL.mmu);
+        y = levelStartY + levelH / 2;
+        break;
+      case 'walk':
+        x = badgeX(COL.phys);
+        y = entryFrameY + frameRowH / 2;
+        break;
+      case 'tlb-fill':
+        x = badgeX(COL.mmu);
+        y = tlbStartY + tlbRowH / 2;
+        break;
+      case 'registers':
+      case 'handoff':
+      case 'tlb-hit':
+        x = badgeX(COL.phys);
+        y = cpuY + 22 + cpuBadgeSlot * 28;
+        cpuBadgeSlot += 1;
+        break;
+      default:
+        break;
+    }
+    badgeSlots.push({ annotation, x, y });
+  }
 
   const summary = [
-    `装载视图：${layout.path}`,
-    `loader bias ${hexPad(layout.loadBias, 12)}`,
+    `装载总览：${layout.path}`,
+    `load_bias ${hexPad(layout.loadBias, 12)}`,
     `已映射 ${visibleMappings.length} 个 VMA`,
-    `页表 ${walk?.present ? '走查命中' : walk?.failedAt ? `在 ${walk.failedAt} 缺失` : '尚未走查'}`,
-    `TLB ${pageState.tlb.length} 项`,
-    `物理帧 ${pageState.frames.length} 个`,
-    traceInfo.text,
+    `入口 ${layout.entry.symbol} @ ${hexPad(layout.entry.va, 12)}`,
+    `物理帧 ${pageState.frames.length} 个 · TLB ${pageState.tlb.length} 项 · 缺页 ${snapshot.faults} 次`,
+    `同时标注 ${annotations.length} 个步骤`,
   ].join('；');
 
+  const arrowTones = ['45c6f0', '67d99a', 'f2b45c', 'a48cf7', 'e66fd0', 'ff7a6b'];
+
   return (
-    <div data-testid="theater-2d">
-      <p className="mb-2 text-[11px] leading-5 text-muted xl:hidden">
-        剧场较宽：可在下方框内左右滑动查看四个阶段；全部数值在下方 maps、寄存器与页表实验室中同步。
-      </p>
-      <div className="overflow-x-auto">
+    <div data-testid="theater-2d" className="min-w-0">
+      <div className="overflow-hidden rounded-2xl border border-line/80 bg-ink">
         <svg
           viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="block h-auto w-full min-w-[1000px]"
+          className="block h-auto w-full"
           role="img"
           aria-label={summary}
         >
-        <title>{summary}</title>
-        <defs>
-          <pattern id="theater-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-            <path d="M 24 0 L 0 0 0 24" fill="none" stroke={C.line} strokeOpacity="0.22" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect x="0" y="0" width={SVG_W} height={SVG_H} rx="16" fill={C.ink} />
-        <rect x="0" y="0" width={SVG_W} height={SVG_H} rx="16" fill="url(#theater-grid)" />
-
-        {/* Column headers */}
-        {[
-          { x: COL.file.x, title: 'ELF 文件与段', sub: '真实字节 · program header', tone: C.code },
-          { x: COL.va.x, title: '虚拟地址空间', sub: '已映射的 VMA（按地址排序，非等比）', tone: C.rodata },
-          { x: COL.mmu.x, title: 'MMU · 4 级页表 / TLB', sub: '教学模拟 · CR3 → PML4', tone: C.dyn },
-          { x: COL.phys.x, title: '物理帧与 CPU', sub: '教学模拟 · 物理内存 / 寄存器', tone: C.data },
-        ].map((column) => (
-          <g key={column.title}>
-            <text x={column.x} y="30" fill={column.tone} fontSize="13" fontWeight="700">
-              {column.title}
-            </text>
-            <text x={column.x} y="47" fill={C.muted} fontSize="10.5">
-              {column.sub}
-            </text>
-          </g>
-        ))}
-        {[276, 588, 876].map((x) => (
-          <text key={x} x={x} y="34" fill={C.lineStrong} fontSize="16" textAnchor="middle">
-            →
-          </text>
-        ))}
-
-        {/* Column panels */}
-        <rect x={COL.file.x} y="62" width={COL.file.w} height="570" rx="12" fill={C.surface} fillOpacity="0.72" stroke={C.line} />
-        <rect x={COL.va.x} y="62" width={COL.va.w} height="570" rx="12" fill={C.surface} fillOpacity="0.72" stroke={C.line} />
-        <rect x={COL.mmu.x} y="62" width={COL.mmu.w} height="570" rx="12" fill={C.surface} fillOpacity="0.72" stroke={C.line} />
-        <rect x={COL.phys.x} y="62" width={COL.phys.w} height="570" rx="12" fill={C.surface} fillOpacity="0.72" stroke={C.line} />
-
-        {/* ---------- Column A: file blocks ---------- */}
-        <g>
-          <rect
-            x={COL.file.x + 10}
-            y={fileHeaderY}
-            width={COL.file.w - 20}
-            height={32}
-            rx="8"
-            fill={snapshot.fileFocus === 'header' ? `${C.code}22` : C.surface2}
-            stroke={snapshot.fileFocus === 'header' ? C.code : C.lineStrong}
-            strokeWidth={snapshot.fileFocus === 'header' ? 1.8 : 1}
-          />
-          <text x={COL.file.x + 20} y={fileHeaderY + 14} fill={C.paper} fontSize="11.5" fontWeight="600">
-            ELF 头 + 程序头表
-          </text>
-          <text x={COL.file.x + 20} y={fileHeaderY + 27} fill={C.muted} fontSize="9.5" fontFamily={MONO}>
-            {hexPad(layout.realPhoff)}–{hexPad(headerEnd)} · 真实文件
-          </text>
-
-          {layout.loads.map((load) => {
-            const y = fileLoadY.get(load.index)!;
-            const tone = loadTone(load.flags);
-            const highlighted = highlightFileLoad === load.index;
-            return (
-              <g key={load.index}>
-                <rect
-                  x={COL.file.x + 10}
-                  y={y}
-                  width={COL.file.w - 20}
-                  height="40"
-                  rx="8"
-                  fill={`${tone}14`}
-                  stroke={highlighted ? tone : C.line}
-                  strokeWidth={highlighted ? 1.8 : 1}
-                />
-                <rect x={COL.file.x + 10} y={y + 7} width="3" height="26" rx="1.5" fill={tone} />
-                <text x={COL.file.x + 22} y={y + 16} fill={C.paper} fontSize="11.5" fontWeight="600">
-                  LOAD[{load.index}]
-                  <tspan fill={tone} fontFamily={MONO}>
-                    {' '}
-                    {load.perms}
-                  </tspan>
-                </text>
-                <text x={COL.file.x + 22} y={y + 31} fill={C.muted} fontSize="9.5" fontFamily={MONO}>
-                  off {hexPad(load.offset)} · filesz {hexPad(load.filesz)}
-                </text>
-                {highlighted && (
-                  <circle cx={COL.file.x + COL.file.w - 22} cy={y + 12} r="3" fill={tone} />
-                )}
-              </g>
-            );
-          })}
-
-          {interpHeader && (
-            <g>
-              <rect
-                x={COL.file.x + 10}
-                y={interpRowY}
-                width={COL.file.w - 20}
-                height="40"
-                rx="8"
-                fill={`${C.dyn}14`}
-                stroke={snapshot.fileFocus === 'interp' || active.has('interp') ? C.dyn : C.line}
-                strokeWidth={snapshot.fileFocus === 'interp' || active.has('interp') ? 1.8 : 1}
-              />
-              <rect x={COL.file.x + 10} y={interpRowY + 7} width="3" height="26" rx="1.5" fill={C.dyn} />
-              <text x={COL.file.x + 22} y={interpRowY + 16} fill={C.paper} fontSize="11.5" fontWeight="600">
-                PT_INTERP
-              </text>
-              <text x={COL.file.x + 22} y={interpRowY + 31} fill={C.muted} fontSize="9.5" fontFamily={MONO}>
-                {interpHeader.valueText ?? '未找到'}
-              </text>
-            </g>
-          )}
-
-          <text x={COL.file.x + 14} y="618" fill={C.muted} fontSize="9.5">
-            文件本体只读；内核按程序头把段“搬”进右侧地址空间。
-          </text>
-        </g>
-
-        {/* ---------- Column B: virtual address space ---------- */}
-        <g>
-          {visibleMappings.length === 0 && (
-            <g>
-              <rect
-                x={COL.va.x + 10}
-                y="84"
-                width={COL.va.w - 20}
-                height="62"
-                rx="10"
+          <title>{summary}</title>
+          <defs>
+            <pattern id="theater-grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path
+                d="M 24 0 L 0 0 0 24"
                 fill="none"
-                stroke={C.lineStrong}
-                strokeDasharray="5 5"
+                stroke={C.line}
+                strokeOpacity="0.2"
+                strokeWidth="1"
               />
-              <text x={COL.va.x + COL.va.w / 2} y="110" fill={C.muted} fontSize="11.5" textAnchor="middle">
-                尚未建立任何 VMA
-              </text>
-              <text x={COL.va.x + COL.va.w / 2} y="128" fill={C.muted} fontSize="10" textAnchor="middle">
-                继续下一步：内核按 PT_LOAD 逐个 mmap
-              </text>
-            </g>
-          )}
-
-          {visibleMappings.map((mapping) => {
-            const y = vaRowY.get(mapping.id)!;
-            const tone = mappingTone(mapping);
-            const isActive = active.has(mapping.id);
-            const isSelected = selectedMappingId === mapping.id;
-            const stroke = isActive ? tone : isSelected ? C.paper : C.line;
-            return (
-              <g
-                key={mapping.id}
-                data-2d-mapping={mapping.id}
-                role="button"
-                tabIndex={0}
-                aria-label={`选中映射 ${mapping.shortLabel} ${hexPad(mapping.start, 12)} 到 ${hexPad(mapping.end, 12)} ${mapping.perms}`}
-                style={{ cursor: 'pointer' }}
-                onClick={() => onSelectMapping(mapping.id)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    onSelectMapping(mapping.id);
-                  }
-                }}
+            </pattern>
+            {arrowTones.map((tone) => (
+              <marker
+                key={tone}
+                id={`arrow-${tone}`}
+                markerWidth="7"
+                markerHeight="7"
+                refX="5.5"
+                refY="3.5"
+                orient="auto"
+                markerUnits="strokeWidth"
               >
-                <title>{`${mapping.label} · ${mapping.perms} · ${hexPad(mapping.start, 12)}–${hexPad(mapping.end, 12)}`}</title>
-                {(isActive || isSelected) && (
-                  <rect
-                    x={COL.va.x + 8}
-                    y={y - 3}
-                    width={COL.va.w - 16}
-                    height={vaRowH + 6}
-                    rx="10"
-                    fill={`${tone}22`}
-                  />
-                )}
-                <rect
-                  x={COL.va.x + 12}
-                  y={y}
-                  width={COL.va.w - 24}
-                  height={vaRowH}
-                  rx="9"
-                  fill={`${tone}16`}
-                  stroke={stroke}
-                  strokeWidth={isActive || isSelected ? 1.8 : 1}
-                />
-                <rect x={COL.va.x + 12} y={y + 8} width="3" height={vaRowH - 16} rx="1.5" fill={tone} />
-                <text x={COL.va.x + 24} y={y + 17} fill={C.paper} fontSize="11.5" fontWeight="600">
-                  {mapping.shortLabel}
-                  <tspan fill={C.muted} fontWeight="400" fontSize="10">
-                    {' '}
-                    · {mapping.kind === 'load' ? `LOAD[${mapping.segmentIndex}]` : mapping.label}
-                  </tspan>
-                </text>
-                <text x={COL.va.x + COL.va.w - 24} y={y + 17} fill={tone} fontSize="11" fontWeight="700" textAnchor="end" fontFamily={MONO}>
-                  {mapping.perms}
-                </text>
-                <text x={COL.va.x + 24} y={y + 34} fill={C.paper} fillOpacity="0.78" fontSize="9.8" fontFamily={MONO}>
-                  {hexPad(mapping.start, 12)}–{hexPad(mapping.end, 12)}
-                  <tspan fill={C.muted}>
-                    {' '}
-                    · {Number((mapping.end - mapping.start) / PAGE_SIZE)} 页
-                  </tspan>
-                </text>
-              </g>
-            );
-          })}
+                <path d="M 0 1 L 6 3.5 L 0 6 Z" fill={`#${tone}`} />
+              </marker>
+            ))}
+          </defs>
 
-          {visibleMappings.length > 0 && (
-            <text x={COL.va.x + 14} y="618" fill={C.muted} fontSize="9.5">
-              {snapshot.aslr ? `ASLR 开 · 种子 #${snapshot.seed}` : 'ASLR 关闭 · 固定教学基址'}
-              {' · '}
-              {layout.isEtDyn ? 'ET_DYN 有 load_bias' : 'ET_EXEC：load_bias = 0'}
-            </text>
-          )}
-        </g>
+          <rect x="0" y="0" width={SVG_W} height={SVG_H} rx="16" fill={C.ink} />
+          <rect x="0" y="0" width={SVG_W} height={SVG_H} rx="16" fill="url(#theater-grid)" />
 
-        {/* ---------- Column C: MMU / page table / TLB ---------- */}
-        <g>
-          <rect
-            x={COL.mmu.x + 10}
-            y="76"
-            width={COL.mmu.w - 20}
-            height="34"
-            rx="8"
-            fill={C.surface2}
-            stroke={C.lineStrong}
-          />
-          <text x={COL.mmu.x + 20} y="90" fill={C.paper} fontSize="11" fontWeight="600">
-            CR3 <tspan fontFamily={MONO} fill={C.dyn}>{hexPad(pageState.root.physBase)}</tspan>
-          </text>
-          <text x={COL.mmu.x + 20} y="103" fill={C.muted} fontSize="9.5">
-            页表根物理地址（教学）· 当前根表 {pageState.root.entries.length} 个 PML4 项
-          </text>
-
-          {(['PML4', 'PDPT', 'PD', 'PT'] as const).map((level, index) => {
-            const y = 120 + index * 44;
-            const step = walkSteps?.[index];
-            const entry = step?.entry;
-            const failed = step?.failedHere;
-            const skipped = step?.skipped || !step;
-            const present = Boolean(entry) && !skipped;
-            const tone = failed ? C.danger : present ? C.code : C.muted;
-            let valueText = '—';
-            if (!step) valueText = '尚无走查';
-            else if (step.skipped) valueText = '跳过（上层缺失）';
-            else if (!entry) valueText = '✗ 表项不存在（P=0）';
-            else if (entry.kind === 'branch') valueText = `→ 表 ${hexPad(entry.child.physBase)}`;
-            else valueText = `→ 帧 #${entry.frameIndex} · ${hexPad(entry.physBase)}`;
-
-            return (
-              <g key={level} data-2d-walk={level}>
-                <rect
-                  x={COL.mmu.x + 10}
-                  y={y}
-                  width={COL.mmu.w - 20}
-                  height="38"
-                  rx="8"
-                  fill={failed ? `${C.danger}18` : present ? `${tone}10` : C.surface2}
-                  stroke={failed ? C.danger : present ? C.lineStrong : C.line}
-                  strokeWidth={failed ? 1.6 : 1}
-                />
-                <text x={COL.mmu.x + 20} y={y + 15} fill={tone} fontSize="11" fontWeight="700">
-                  {level}
-                  {step && !step.skipped ? (
-                    <tspan fill={C.muted} fontWeight="400" fontSize="9.5" fontFamily={MONO}>
-                      {' '}
-                      [{step.entryIndex}] bits {step.bits}
-                    </tspan>
-                  ) : null}
-                </text>
-                <text x={COL.mmu.x + 20} y={y + 30} fill={present || failed ? C.paper : C.muted} fontSize="9.8" fontFamily={MONO}>
-                  {step && !step.skipped
-                    ? `${valueText} · 表 ${hexPad(step.tablePhysBase)}`
-                    : valueText}
-                </text>
-              </g>
-            );
-          })}
-
-          <rect
-            x={COL.mmu.x + 10}
-            y="300"
-            width={COL.mmu.w - 20}
-            height="34"
-            rx="8"
-            fill={snapshot.trace ? `${traceInfo.tone}16` : C.surface2}
-            stroke={snapshot.trace ? `${traceInfo.tone}88` : C.line}
-          />
-          <text x={COL.mmu.x + 20} y="315" fill={traceInfo.tone} fontSize="10.5" fontWeight="600">
-            {traceInfo.text}
-          </text>
-          <text x={COL.mmu.x + 20} y="328" fill={C.muted} fontSize="9.3" fontFamily={MONO}>
-            {walk
-              ? walk.present
-                ? `VPN ${hexPad(walk.vpn)} → 帧 #${walk.frameIndex}`
-                : `VPN ${hexPad(walk.vpn)} · 缺在 ${walk.failedAt ?? 'PT'}`
-              : `VPN ${hexPad(layout.entry.va >> 12n)} · 尚未走查`}
-          </text>
-
-          <text x={COL.mmu.x + 14} y="354" fill={C.paper} fontSize="11" fontWeight="600">
-            TLB
-            <tspan fill={C.muted} fontWeight="400" fontSize="9.5">
-              {' '}
-              · 统一 8 项（教学简化）
-            </tspan>
-          </text>
-          {pageState.tlb.length === 0 ? (
-            <g>
-              <rect
-                x={COL.mmu.x + 10}
-                y="362"
-                width={COL.mmu.w - 20}
-                height="44"
-                rx="8"
-                fill="none"
-                stroke={C.lineStrong}
-                strokeDasharray="4 4"
-              />
-              <text x={COL.mmu.x + 20} y="380" fill={C.muted} fontSize="10">
-                TLB 为空
+          {/* Column headers */}
+          {[
+            {
+              x: COL.file.x,
+              title: 'ELF 文件与段',
+              sub: '真实 ELF 头 / 程序头 / 字节',
+              tone: C.code,
+            },
+            {
+              x: COL.va.x,
+              title: '虚拟地址空间',
+              sub: 'execve 建立的 VMA（按地址排序）',
+              tone: C.rodata,
+            },
+            {
+              x: COL.mmu.x,
+              title: 'MMU · 4 级页表 / TLB',
+              sub: '教学模拟 · CR3 → PML4',
+              tone: C.dyn,
+            },
+            {
+              x: COL.phys.x,
+              title: '物理帧与 CPU',
+              sub: '教学模拟 · 物理内存 / 寄存器',
+              tone: C.data,
+            },
+          ].map((column) => (
+            <g key={column.title}>
+              <text x={column.x + 4} y="23" fill={column.tone} fontSize="12.5" fontWeight="700">
+                {column.title}
               </text>
-              <text x={COL.mmu.x + 20} y="395" fill={C.muted} fontSize="9.3">
-                execve 切换地址空间后 TLB 被清空
+              <text x={column.x + 4} y="39" fill={C.muted} fontSize="9.2">
+                {column.sub}
               </text>
             </g>
-          ) : (
-            pageState.tlb.slice(-4).map((entry, index) => {
-              const y = 362 + index * 34;
-              const isTouched =
-                snapshot.trace?.pageVa !== undefined && snapshot.trace.pageVa === entry.pageVa;
+          ))}
+
+          {/* Column panels */}
+          {[COL.file, COL.va, COL.mmu, COL.phys].map((column) => (
+            <rect
+              key={column.x}
+              x={column.x}
+              y={PANEL_TOP}
+              width={column.w}
+              height={PANEL_BOTTOM - PANEL_TOP}
+              rx="12"
+              fill={C.surface}
+              fillOpacity="0.78"
+              stroke={C.line}
+            />
+          ))}
+
+          {/* ---------- Connector lines (drawn under blocks) ---------- */}
+          {layout.loads.map((load) => {
+            const fileY = fileLoadY.get(load.index);
+            const mapping = layout.mappings.find((candidate) => candidate.id === load.mappingId);
+            const vaY = mapping ? vaRowY.get(mapping.id) : undefined;
+            if (fileY === undefined || vaY === undefined) return null;
+            return (
+              <g key={`conn-load-${load.index}`}>
+                {toolbarPath(
+                  blockX(COL.file) + blockW(COL.file),
+                  fileY + fileRowH / 2,
+                  blockX(COL.va),
+                  vaY + vaRowH / 2,
+                  `#${loadTone(load.flags).slice(1)}`,
+                  { width: 1.5, opacity: 0.7 },
+                )}
+              </g>
+            );
+          })}
+          {interpHeader &&
+            (() => {
+              const mapping = layout.mappings.find((candidate) => candidate.id === 'interp');
+              const vaY = mapping ? vaRowY.get(mapping.id) : undefined;
+              if (vaY === undefined) return null;
+              return toolbarPath(
+                blockX(COL.file) + blockW(COL.file),
+                interpY + fileRowH / 2,
+                blockX(COL.va),
+                vaY + vaRowH / 2,
+                C.dyn,
+                { width: 1.4, opacity: 0.65 },
+              );
+            })()}
+
+          {/* VA entry → page table */}
+          {toolbarPath(
+            blockX(COL.va) + blockW(COL.va),
+            entryMappingY + vaRowH / 2,
+            blockX(COL.mmu),
+            levelStartY + levelH / 2,
+            C.code,
+            { width: 1.7, opacity: 0.8, dashed: true },
+          )}
+
+          {/* TLB / page table → frame */}
+          {toolbarPath(
+            blockX(COL.mmu) + blockW(COL.mmu),
+            tlbStartY + tlbRowH / 2,
+            blockX(COL.phys),
+            entryFrameY + frameRowH / 2,
+            C.rodata,
+            { width: 1.7, opacity: 0.8 },
+          )}
+
+          {/* Frame → CPU */}
+          {toolbarPath(
+            blockX(COL.phys) + blockW(COL.phys) - 2,
+            entryFrameY + frameRowH / 2,
+            blockX(COL.phys) + blockW(COL.phys) - 2,
+            cpuY + 15,
+            C.data,
+            { width: 1.5, opacity: 0.72 },
+          )}
+
+          {/* ---------- Column A: real ELF file blocks ---------- */}
+          <g>
+            <rect
+              x={blockX(COL.file)}
+              y={fileHeaderY}
+              width={blockW(COL.file)}
+              height={fileHeaderH}
+              rx="8"
+              fill={C.surface2}
+              stroke={C.lineStrong}
+            />
+            <text
+              x={blockX(COL.file) + 10}
+              y={fileHeaderY + 14}
+              fill={C.paper}
+              fontSize="10.8"
+              fontWeight="600"
+            >
+              ELF 头 + 程序头表
+            </text>
+            <text
+              x={blockX(COL.file) + 10}
+              y={fileHeaderY + 27}
+              fill={C.muted}
+              fontSize="8.4"
+              fontFamily={MONO}
+            >
+              {hexPad(layout.realPhoff)} · {layout.realPhnum} × {layout.realPhentsize} B · 真实
+            </text>
+
+            {layout.loads.map((load) => {
+              const y = fileLoadY.get(load.index)!;
+              const tone = loadTone(load.flags);
               return (
-                <g key={entry.pageVa.toString()}>
+                <g key={load.index} data-2d-file-load={load.index}>
                   <rect
-                    x={COL.mmu.x + 10}
+                    x={blockX(COL.file)}
                     y={y}
-                    width={COL.mmu.w - 20}
-                    height="28"
-                    rx="7"
-                    fill={isTouched ? `${C.code}18` : C.surface2}
-                    stroke={isTouched ? C.code : C.line}
+                    width={blockW(COL.file)}
+                    height={fileRowH}
+                    rx="8"
+                    fill={`${tone}14`}
+                    stroke={C.line}
                   />
-                  <text x={COL.mmu.x + 18} y={y + 18} fill={C.paper} fontSize="9.8" fontFamily={MONO}>
-                    VPN {hexPad(entry.pageVa >> 12n)}
-                    <tspan fill={C.code}> → 帧 #{entry.frameIndex}</tspan>
+                  <rect
+                    x={blockX(COL.file)}
+                    y={y + 6}
+                    width="3"
+                    height={fileRowH - 12}
+                    rx="1.5"
+                    fill={tone}
+                  />
+                  <text
+                    x={blockX(COL.file) + 10}
+                    y={y + 14}
+                    fill={C.paper}
+                    fontSize="10.5"
+                    fontWeight="600"
+                  >
+                    LOAD[{load.index}]
+                    <tspan fill={tone} fontFamily={MONO}>
+                      {' '}
+                      {load.perms}
+                    </tspan>
+                    <tspan fill={C.muted} fontSize="8.6" fontFamily={MONO}>
+                      {' '}
+                      · va {hexPad(load.vaddr)}
+                    </tspan>
                   </text>
-                  <text x={COL.mmu.x + COL.mmu.w - 18} y={y + 18} fill={C.muted} fontSize="9.5" textAnchor="end" fontFamily={MONO}>
-                    {ptePerms(entry.flags)} · 用 {entry.uses} 次
+                  <text
+                    x={blockX(COL.file) + 10}
+                    y={y + 28}
+                    fill={C.muted}
+                    fontSize="8.2"
+                    fontFamily={MONO}
+                  >
+                    off {hexPad(load.offset)} · filesz {hexPad(load.filesz)} / memsz{' '}
+                    {hexPad(load.memsz)}
                   </text>
                 </g>
               );
-            })
-          )}
-          {pageState.tlb.length > 4 && (
-            <text x={COL.mmu.x + 14} y="506" fill={C.muted} fontSize="9.5">
-              … 共 {pageState.tlb.length} 项（时间线阶段最多 1 项）
-            </text>
-          )}
-          <text x={COL.mmu.x + 14} y="618" fill={C.muted} fontSize="9.5">
-            页表项、物理帧号、TLB 命中与缺页处理均为教学模拟。
-          </text>
-        </g>
+            })}
 
-        {/* ---------- Column D: physical frames & CPU ---------- */}
-        <g>
-          <text x={COL.phys.x + 12} y="74" fill={C.muted} fontSize="9.8">
-            已分配物理帧（{pageState.frames.length}）· 帧号从 0 开始
-          </text>
-          {pageState.frames.length === 0 && (
-            <g>
-              <rect
-                x={COL.phys.x + 10}
-                y="82"
-                width={COL.phys.w - 20}
-                height="46"
-                rx="8"
-                fill="none"
-                stroke={C.lineStrong}
-                strokeDasharray="4 4"
-              />
-              <text x={COL.phys.x + 20} y="102" fill={C.muted} fontSize="10">
-                尚未分配物理帧
-              </text>
-              <text x={COL.phys.x + 20} y="118" fill={C.muted} fontSize="9.3">
-                缺页处理或内核写入栈页后才会出现帧
-              </text>
-            </g>
-          )}
-          {pageState.frames.map((frame) => {
-            const y = frameY.get(frame.index)!;
-            const highlighted = traceFrameIndex === frame.index;
-            const tone =
-              frame.source === 'stack' ? C.bss : frame.source === 'file' ? C.code : C.rodata;
-            return (
-              <g key={frame.index} data-2d-frame={frame.index}>
+            {interpHeader && (
+              <g data-2d-file-interp="true">
                 <rect
-                  x={COL.phys.x + 10}
-                  y={y}
-                  width={COL.phys.w - 20}
-                  height={frameRowH}
+                  x={blockX(COL.file)}
+                  y={interpY}
+                  width={blockW(COL.file)}
+                  height={fileRowH}
                   rx="8"
-                  fill={highlighted ? `${tone}24` : `${tone}10`}
-                  stroke={highlighted ? tone : C.line}
-                  strokeWidth={highlighted ? 1.8 : 1}
+                  fill={`${C.dyn}14`}
+                  stroke={C.line}
                 />
-                <text x={COL.phys.x + 20} y={y + 16} fill={C.paper} fontSize="11" fontWeight="600">
-                  帧 #{frame.index}
-                  <tspan fill={C.muted} fontWeight="400" fontSize="9.8" fontFamily={MONO}>
-                    {' '}
-                    {hexPad(frame.physBase, 12)}
-                  </tspan>
+                <rect
+                  x={blockX(COL.file)}
+                  y={interpY + 6}
+                  width="3"
+                  height={fileRowH - 12}
+                  rx="1.5"
+                  fill={C.dyn}
+                />
+                <text
+                  x={blockX(COL.file) + 10}
+                  y={interpY + 14}
+                  fill={C.paper}
+                  fontSize="10.5"
+                  fontWeight="600"
+                >
+                  PT_INTERP
                 </text>
-                <text x={COL.phys.x + 20} y={y + 31} fill={C.muted} fontSize="9.4">
-                  {frame.label.length > 26 ? `${frame.label.slice(0, 25)}…` : frame.label}
-                </text>
-                <text x={COL.phys.x + COL.phys.w - 20} y={y + 17} fill={tone} fontSize="9.8" textAnchor="end" fontFamily={MONO}>
-                  {ptePerms(frame.flags)}
+                <text
+                  x={blockX(COL.file) + 10}
+                  y={interpY + 28}
+                  fill={C.dyn}
+                  fontSize="7.8"
+                  fontFamily={MONO}
+                >
+                  {interpHeader.valueText ?? '/lib64/ld-linux-x86-64.so.2'}
                 </text>
               </g>
-            );
-          })}
+            )}
 
-          <rect
-            x={COL.phys.x + 10}
-            y={cpuY}
-            width={COL.phys.w - 20}
-            height="196"
-            rx="10"
-            fill={C.surface2}
-            stroke={registers.ready ? C.data : C.line}
-            strokeWidth={registers.ready ? 1.3 : 1}
-          />
-          <text x={COL.phys.x + 20} y={cpuY + 19} fill={C.data} fontSize="11.5" fontWeight="700">
-            CPU 寄存器
-          </text>
-          {!registers.ready ? (
-            <text x={COL.phys.x + 20} y={cpuY + 42} fill={C.muted} fontSize="10">
-              尚未设置寄存器（还在校验 / 映射 / 建栈阶段）
+            <text x={blockX(COL.file)} y="620" fill={C.muted} fontSize="9">
+              文件本体只读；内核按程序头把段映射进右侧地址空间。
             </text>
-          ) : (
-            <g fontFamily={MONO}>
-              {[
-                { label: 'rip', value: registers.rip, note: registers.ripLabel },
-                { label: 'rsp', value: registers.rsp, note: '指向 argc（16 字节对齐）' },
-                { label: 'rdx', value: registers.rdx, note: registers.rdxLabel },
-              ].map((row, index) => (
-                <g key={row.label}>
-                  <text x={COL.phys.x + 20} y={cpuY + 40 + index * 30} fill={C.muted} fontSize="10.5">
-                    {row.label}
+            <text x={blockX(COL.file)} y="635" fill={C.muted} fontSize="8.2" fontFamily={MONO}>
+              非 SHF_ALLOC 节不进入内存
+            </text>
+          </g>
+
+          {/* ---------- Column B: virtual address space ---------- */}
+          <g>
+            <text x={blockX(COL.va) + 2} y="72" fill={C.muted} fontSize="9" fontFamily={MONO}>
+              load_bias = {hexPad(layout.loadBias, 12)} · {layout.elfTypeName}
+            </text>
+            {visibleMappings.length === 0 && (
+              <g>
+                <rect
+                  x={blockX(COL.va)}
+                  y={vaTop}
+                  width={blockW(COL.va)}
+                  height="54"
+                  rx="9"
+                  fill="none"
+                  stroke={C.lineStrong}
+                  strokeDasharray="5 5"
+                />
+                <text x={blockX(COL.va) + 12} y={vaTop + 22} fill={C.muted} fontSize="10">
+                  尚未建立 VMA
+                </text>
+              </g>
+            )}
+            {visibleMappings.map((mapping) => {
+              const y = vaRowY.get(mapping.id)!;
+              const tone = mappingTone(mapping);
+              const selected = selectedMappingId === mapping.id;
+              return (
+                <g
+                  key={mapping.id}
+                  data-2d-mapping={mapping.id}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`选中映射 ${mapping.shortLabel} ${hexPad(mapping.start, 12)} 到 ${hexPad(mapping.end, 12)} ${mapping.perms}`}
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => onSelectMapping(mapping.id)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onSelectMapping(mapping.id);
+                    }
+                  }}
+                >
+                  <title>{`${mapping.label} · ${mapping.perms} · ${hexPad(mapping.start, 12)}–${hexPad(mapping.end, 12)}`}</title>
+                  <rect
+                    x={blockX(COL.va)}
+                    y={y}
+                    width={blockW(COL.va)}
+                    height={vaRowH}
+                    rx="8"
+                    fill={selected ? `${tone}25` : `${tone}14`}
+                    stroke={selected ? tone : C.line}
+                    strokeWidth={selected ? 1.7 : 1}
+                  />
+                  <rect
+                    x={blockX(COL.va)}
+                    y={y + 6}
+                    width="3"
+                    height={vaRowH - 12}
+                    rx="1.5"
+                    fill={tone}
+                  />
+                  <text
+                    x={blockX(COL.va) + 10}
+                    y={y + 14}
+                    fill={C.paper}
+                    fontSize="10.2"
+                    fontWeight="600"
+                  >
+                    {mapping.shortLabel}
+                    <tspan fill={C.muted} fontWeight="400" fontSize="8.5">
+                      {' '}
+                      · {mapping.kind === 'load' ? 'PT_LOAD' : mapping.kind}
+                    </tspan>
+                    <tspan
+                      x={blockX(COL.va) + blockW(COL.va) - 8}
+                      y={y + 14}
+                      textAnchor="end"
+                      fill={tone}
+                      fontSize="9.8"
+                      fontFamily={MONO}
+                    >
+                      {mapping.perms}
+                    </tspan>
                   </text>
-                  <text x={COL.phys.x + 48} y={cpuY + 40 + index * 30} fill={C.paper} fontSize="11" fontWeight="600">
-                    {hexPad(row.value, 12)}
-                  </text>
-                  <text x={COL.phys.x + 20} y={cpuY + 54 + index * 30} fill={C.muted} fontSize="9.2">
-                    {row.note}
+                  <text
+                    x={blockX(COL.va) + 10}
+                    y={y + 28}
+                    fill={C.paper}
+                    fillOpacity="0.8"
+                    fontSize="8.4"
+                    fontFamily={MONO}
+                  >
+                    {hexPad(mapping.start, 12)}–{hexPad(mapping.end, 12)}
+                    <tspan fill={C.muted}>
+                      {' '}
+                      · {Number((mapping.end - mapping.start) / PAGE_SIZE)} 页
+                    </tspan>
                   </text>
                 </g>
-              ))}
-            </g>
-          )}
-          <text x={COL.phys.x + 20} y={cpuY + 138} fill={C.muted} fontSize="9.6">
-            缺页次数：<tspan fill={snapshot.faults > 0 ? C.danger : C.paper}>{snapshot.faults}</tspan>
-            {' · '}TLB：{pageState.tlb.length} 项
-            {interpHeader && registers.rip === layout.interp?.entrySim ? (
-              <tspan fill={C.dyn}> · 位于解释器入口</tspan>
-            ) : null}
-          </text>
-          {currentInstr && (snapshot.trace?.kind === 'tlb-fill' || snapshot.trace?.kind === 'tlb-hit') ? (
-            <text x={COL.phys.x + 20} y={cpuY + 160} fill={C.code} fontSize="9.8" fontFamily={MONO}>
-              真实指令 {hexPad(currentInstr.address)}: {currentInstr.bytesHex} {currentInstr.mnemonic}
-            </text>
-          ) : (
-            <text x={COL.phys.x + 20} y={cpuY + 160} fill={C.muted} fontSize="9.6">
-              真实入口 {hexPad(layout.realEntry)} · 解释器入口偏移为教学示意
-            </text>
-          )}
-          <text x={COL.phys.x + 20} y={cpuY + 178} fill={C.muted} fontSize="9.3">
-            {interpHeader
-              ? `解释器入口 = AT_BASE + ${hexPad(INTERP_SIM_ENTRY_OFFSET)}（示意）`
-              : '静态程序：内核直接跳到 e_entry'}
-          </text>
-        </g>
+              );
+            })}
+            {pageState.frames.length > 0 && (
+              <text x={blockX(COL.va)} y="630" fill={C.muted} fontSize="8.5">
+                选中任意 VMA 可与下方 maps 表联动；栈 / vDSO 地址为教学模拟。
+              </text>
+            )}
+          </g>
 
-        {/* ---------- Connectors ---------- */}
-        {highlightFileY !== undefined && highlightVaY !== undefined && (
-          <path
-            d={`M ${COL.file.x + COL.file.w - 6} ${highlightFileY + 20} C 282 ${highlightFileY + 20}, 272 ${highlightVaY + 22}, ${COL.va.x + 8} ${highlightVaY + 22}`}
-            fill="none"
-            stroke={C.code}
-            strokeOpacity="0.8"
-            strokeWidth="1.6"
-            className="flow-line"
-          />
-        )}
-        {hasWalk && (
-          <>
-            <path
-              d={`M ${COL.va.x + COL.va.w - 6} ${vaToMmuY} C 592 ${vaToMmuY}, 588 ${mmuPml4Y}, ${COL.mmu.x + 6} ${mmuPml4Y}`}
-              fill="none"
-              stroke={trace?.kind === 'tlb-hit' ? C.lineStrong : C.dyn}
-              strokeOpacity={trace?.kind === 'tlb-hit' ? 0.45 : 0.85}
-              strokeWidth="1.6"
-              strokeDasharray={trace?.kind === 'tlb-hit' ? '4 5' : undefined}
-              className={trace?.kind === 'tlb-hit' ? undefined : 'flow-line'}
+          {/* ---------- Column C: MMU / page table / TLB ---------- */}
+          <g>
+            <rect
+              x={blockX(COL.mmu)}
+              y={mmuCr3Y}
+              width={blockW(COL.mmu)}
+              height={mmuCr3H}
+              rx="8"
+              fill={C.surface2}
+              stroke={C.lineStrong}
             />
-          </>
-        )}
-        {hitFrameY !== undefined && (
-          <path
-            d={`M ${COL.mmu.x + COL.mmu.w - 6} 318 C 880 318, 878 ${hitFrameY + 20}, ${COL.phys.x + 6} ${hitFrameY + 20}`}
-            fill="none"
-            stroke={C.rodata}
-            strokeOpacity="0.85"
-            strokeWidth="1.6"
-            className="flow-line"
-          />
-        )}
+            <text
+              x={blockX(COL.mmu) + 10}
+              y={mmuCr3Y + 13}
+              fill={C.paper}
+              fontSize="10.4"
+              fontWeight="600"
+            >
+              CR3{' '}
+              <tspan fontFamily={MONO} fill={C.dyn}>
+                {hexPad(pageState.root.physBase)}
+              </tspan>
+            </text>
+            <text x={blockX(COL.mmu) + 10} y={mmuCr3Y + 25} fill={C.muted} fontSize="8.4">
+              页表根物理地址（教学）· 当前根表 {pageState.root.entries.length} 个 PML4 项
+            </text>
+
+            {(['PML4', 'PDPT', 'PD', 'PT'] as const).map((level, index) => {
+              const y = levelStartY + index * levelStep;
+              const step = walk?.steps[index];
+              const entry = step?.entry;
+              const skipped = step?.skipped || !step;
+              const present = Boolean(entry) && !skipped;
+              const tone = present ? C.code : C.muted;
+              let valueText = '尚无走查';
+              if (step) {
+                if (step.skipped) valueText = '跳过（上层缺失）';
+                else if (!entry) valueText = '✗ 表项不存在（P=0）';
+                else if (entry.kind === 'branch')
+                  valueText = `→ 表 ${hexPad(entry.child.physBase)}`;
+                else valueText = `→ 帧 #${entry.frameIndex} · ${hexPad(entry.physBase, 12)}`;
+              }
+              return (
+                <g key={level} data-2d-walk={level}>
+                  <rect
+                    x={blockX(COL.mmu)}
+                    y={y}
+                    width={blockW(COL.mmu)}
+                    height={levelH}
+                    rx="8"
+                    fill={present ? `${tone}12` : C.surface2}
+                    stroke={present ? C.lineStrong : C.line}
+                  />
+                  <text
+                    x={blockX(COL.mmu) + 10}
+                    y={y + 14}
+                    fill={tone}
+                    fontSize="10.2"
+                    fontWeight="700"
+                  >
+                    {level}
+                    {step && !step.skipped ? (
+                      <tspan fill={C.muted} fontWeight="400" fontSize="8.4" fontFamily={MONO}>
+                        {' '}
+                        [{step.entryIndex}] · bits {step.bits}
+                      </tspan>
+                    ) : null}
+                  </text>
+                  <text
+                    x={blockX(COL.mmu) + 10}
+                    y={y + 28}
+                    fill={present ? C.paper : C.muted}
+                    fontSize="8.6"
+                    fontFamily={MONO}
+                  >
+                    {step && !step.skipped
+                      ? `${valueText} · ${hexPad(step.tablePhysBase)}`
+                      : valueText}
+                  </text>
+                </g>
+              );
+            })}
+
+            <text
+              x={blockX(COL.mmu) + 2}
+              y={tlbLabelY}
+              fill={C.paper}
+              fontSize="10"
+              fontWeight="600"
+            >
+              TLB
+              <tspan fill={C.muted} fontWeight="400" fontSize="8.6">
+                {' '}
+                · 统一 8 项（教学简化）· 当前 {pageState.tlb.length} 项
+              </tspan>
+            </text>
+            {pageState.tlb.length === 0 ? (
+              <g>
+                <rect
+                  x={blockX(COL.mmu)}
+                  y={tlbStartY}
+                  width={blockW(COL.mmu)}
+                  height={tlbRowH}
+                  rx="7"
+                  fill="none"
+                  stroke={C.lineStrong}
+                  strokeDasharray="4 4"
+                />
+                <text x={blockX(COL.mmu) + 10} y={tlbStartY + 18} fill={C.muted} fontSize="9.4">
+                  TLB 为空
+                </text>
+              </g>
+            ) : (
+              pageState.tlb.slice(-3).map((entry, index) => {
+                const y = tlbStartY + index * tlbStep;
+                return (
+                  <g key={entry.pageVa.toString()}>
+                    <rect
+                      x={blockX(COL.mmu)}
+                      y={y}
+                      width={blockW(COL.mmu)}
+                      height={tlbRowH}
+                      rx="7"
+                      fill={`${C.code}12`}
+                      stroke={C.line}
+                    />
+                    <text
+                      x={blockX(COL.mmu) + 10}
+                      y={y + 18}
+                      fill={C.paper}
+                      fontSize="8.8"
+                      fontFamily={MONO}
+                    >
+                      VPN {hexPad(entry.pageVa >> 12n)} → 帧 #{entry.frameIndex}
+                      <tspan
+                        x={blockX(COL.mmu) + blockW(COL.mmu) - 8}
+                        textAnchor="end"
+                        fill={C.muted}
+                      >
+                        {ptePerms(entry.flags)} · {entry.uses} 次
+                      </tspan>
+                    </text>
+                  </g>
+                );
+              })
+            )}
+            <text x={blockX(COL.mmu)} y="404" fill={C.paper} fontSize="9" fontFamily={MONO}>
+              缺页次数 {snapshot.faults} · 物理帧 {pageState.frames.length}
+            </text>
+            <text x={blockX(COL.mmu)} y="420" fill={C.muted} fontSize="8.4">
+              第 8–10 步：首次取指缺页 → 补齐 4 级页表与帧 → 回填 TLB
+            </text>
+            <text x={blockX(COL.mmu)} y="620" fill={C.muted} fontSize="8.8">
+              页表项、物理帧号、TLB 命中与缺页处理均为教学模拟。
+            </text>
+          </g>
+
+          {/* ---------- Column D: physical frames & CPU ---------- */}
+          <g>
+            <text x={blockX(COL.phys)} y="72" fill={C.muted} fontSize="9">
+              已分配物理帧（{pageState.frames.length}）· 帧号从 0 开始
+            </text>
+            {pageState.frames.map((frame) => {
+              const y = frameY.get(frame.index)!;
+              const tone =
+                frame.source === 'stack' ? C.bss : frame.source === 'file' ? C.code : C.rodata;
+              return (
+                <g key={frame.index} data-2d-frame={frame.index}>
+                  <rect
+                    x={blockX(COL.phys)}
+                    y={y}
+                    width={blockW(COL.phys)}
+                    height={frameRowH}
+                    rx="8"
+                    fill={`${tone}12`}
+                    stroke={C.line}
+                  />
+                  <text
+                    x={blockX(COL.phys) + 10}
+                    y={y + 14}
+                    fill={C.paper}
+                    fontSize="9.8"
+                    fontWeight="600"
+                  >
+                    帧 #{frame.index}
+                    <tspan fill={C.muted} fontWeight="400" fontSize="8.2" fontFamily={MONO}>
+                      {' '}
+                      {hexPad(frame.physBase, 12)}
+                    </tspan>
+                    <tspan
+                      x={blockX(COL.phys) + blockW(COL.phys) - 8}
+                      y={y + 14}
+                      textAnchor="end"
+                      fill={tone}
+                      fontSize="8.8"
+                      fontFamily={MONO}
+                    >
+                      {ptePerms(frame.flags)}
+                    </tspan>
+                  </text>
+                  <text x={blockX(COL.phys) + 10} y={y + 28} fill={C.muted} fontSize="8.2">
+                    {frame.label.length > 24 ? `${frame.label.slice(0, 23)}…` : frame.label}
+                  </text>
+                </g>
+              );
+            })}
+
+            <rect
+              x={blockX(COL.phys)}
+              y={cpuY}
+              width={blockW(COL.phys)}
+              height={cpuH}
+              rx="10"
+              fill={C.surface2}
+              stroke={registers.ready ? C.data : C.line}
+              strokeWidth={registers.ready ? 1.3 : 1}
+            />
+            <text
+              x={blockX(COL.phys) + 10}
+              y={cpuY + 18}
+              fill={C.data}
+              fontSize="10.5"
+              fontWeight="700"
+            >
+              CPU 寄存器
+            </text>
+            {!registers.ready ? (
+              <text x={blockX(COL.phys) + 10} y={cpuY + 38} fill={C.muted} fontSize="9.4">
+                等待设置寄存器
+              </text>
+            ) : (
+              <g fontFamily={MONO}>
+                {[
+                  { label: 'rip', value: registers.rip, note: registers.ripLabel },
+                  { label: 'rsp', value: registers.rsp, note: '指向 argc（16 字节对齐）' },
+                  { label: 'rdx', value: registers.rdx, note: registers.rdxLabel },
+                ].map((row, index) => (
+                  <g key={row.label}>
+                    <text
+                      x={blockX(COL.phys) + 10}
+                      y={cpuY + 38 + index * 28}
+                      fill={C.muted}
+                      fontSize="9"
+                    >
+                      {row.label}
+                    </text>
+                    <text
+                      x={blockX(COL.phys) + 34}
+                      y={cpuY + 38 + index * 28}
+                      fill={C.paper}
+                      fontSize="9.4"
+                      fontWeight="600"
+                    >
+                      {hexPad(row.value, 12)}
+                    </text>
+                    <text
+                      x={blockX(COL.phys) + 10}
+                      y={cpuY + 50 + index * 28}
+                      fill={C.muted}
+                      fontSize="8"
+                    >
+                      {row.note.length > 28 ? `${row.note.slice(0, 27)}…` : row.note}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            )}
+            <text x={blockX(COL.phys) + 10} y={cpuY + 132} fill={C.muted} fontSize="8.6">
+              入口 {hexPad(layout.realEntry)}（{layout.entry.symbol}）· 缺页 {snapshot.faults} 次 ·
+              TLB {pageState.tlb.length} 项
+            </text>
+            <text
+              x={blockX(COL.phys) + 10}
+              y={cpuY + 146}
+              fill={C.code}
+              fontSize="8.2"
+              fontFamily={MONO}
+            >
+              入口指令 {layout.entry.firstInstr?.bytesHex ?? '—'}
+            </text>
+            <text
+              x={blockX(COL.phys) + 10}
+              y={cpuY + 160}
+              fill={C.muted}
+              fontSize="8.2"
+              fontFamily={MONO}
+            >
+              当前 rip = {registers.ready ? hexPad(registers.rip, 12) : '—'}
+            </text>
+            <text x={blockX(COL.phys) + 10} y={cpuY + 176} fill={C.muted} fontSize="8.2">
+              {layout.isDynamic
+                ? `解释器入口 = AT_BASE + 0x2a000（示意） · ${layout.interp?.path ?? ''}`
+                : '静态程序：内核直接跳到 e_entry'}
+            </text>
+          </g>
+
+          {/* ---------- Numbered step badges ---------- */}
+          {badgeSlots.map(({ annotation, x, y }) => (
+            <Badge key={`badge-${annotation.index}`} x={x} y={y} annotation={annotation} />
+          ))}
         </svg>
       </div>
     </div>

@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
 import { resetSamplesCache } from '../../data/samples';
 import { createSampleFetch } from '../../test/sampleFetch';
-import { hexPad } from '../../lib/format';
-import { PIE_FIXED_BASE, STACK_FIXED_TOP } from './loaderModel';
 
 function renderAt(path: string) {
   return render(
@@ -29,18 +27,11 @@ async function waitForChapter() {
   expect(screen.getByTestId('theater-2d')).toBeInTheDocument();
 }
 
-function stepTitle(): string {
-  return screen.getByTestId('step-title').textContent ?? '';
-}
-
-function stepCaption(): string {
-  return screen.getByTestId('step-caption').textContent ?? '';
-}
-
 function loadBiasChip(): bigint {
-  const match = /load_bias (0x[0-9a-f]+)/.exec(
-    screen.getByTestId('loader-timeline').textContent ?? '',
+  const chip = Array.from(document.querySelectorAll('.mono-chip')).find((candidate) =>
+    (candidate.textContent ?? '').includes('load_bias'),
   );
+  const match = /load_bias (0x[0-9a-f]+)/.exec(chip?.textContent ?? '');
   if (!match) throw new Error('load_bias chip not found');
   return BigInt(match[1]);
 }
@@ -57,21 +48,33 @@ afterEach(() => {
 });
 
 describe('Chapter 06 · loading timeline and memory theater', () => {
-  it('frames tiny_flat with overview, 11-step timeline, 2D default, maps, program headers and stack/auxv', async () => {
+  it('frames tiny_flat with overview, one-diagram 11-step 2D theater and 2D fallback', async () => {
     renderAt('/ch/06');
     await waitForChapter();
 
-    // Overview: bridge, pipeline, read/write and real tiny_flat program headers.
+    expect(screen.queryByText(/hello_pie/)).not.toBeInTheDocument();
+
     const overview = screen.getByTestId('load-overview');
     expect(overview).toHaveTextContent('01 · Overview');
+    expect(overview).toHaveTextContent('先看全貌：内核只看程序头');
+
+    const globalFlow = within(overview).getByTestId('overview-global-flow');
+    expect(globalFlow).toHaveTextContent('磁盘 ELF 文件');
+    expect(globalFlow).toHaveTextContent('内存结构');
+    expect(globalFlow).toHaveTextContent('CPU 执行');
+    expect(globalFlow).toHaveTextContent('① execve 读程序头');
+    expect(globalFlow).toHaveTextContent('② CPU 取指');
+    expect(globalFlow).toHaveTextContent('0x000000400000');
+    expect(globalFlow).toHaveTextContent('48 c7 c0 01 00 00 00');
+    expect(globalFlow).toHaveTextContent('页表 / TLB');
     const bridge = within(overview).getByTestId('overview-bridge');
     expect(bridge).toHaveTextContent('承接第 5 章');
     expect(bridge).toHaveTextContent('tiny_flat');
-    expect(bridge).toHaveTextContent('PT_INTERP');
     expect(bridge).toHaveTextContent('节头表不参与装载');
-    expect(bridge).toHaveTextContent('2 个真实 ELF');
+    expect(bridge).toHaveTextContent('一个真实 ELF');
     expect(within(overview).getByTestId('overview-ch05-link')).toHaveAttribute('href', '/ch/05');
     expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute('href', '/ch/02');
+    expect(within(overview).queryByTestId('overview-dynamic')).not.toBeInTheDocument();
 
     const stages = within(overview).getByTestId('loader-stages');
     expect(stages).toHaveTextContent('校验 ELF 头与程序头表');
@@ -85,7 +88,6 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
 
     const flatFacts = within(overview).getByTestId('overview-flat-facts');
     expect(flatFacts).toHaveTextContent('tiny_flat 的真实落点');
-    expect(within(overview).getByTestId('overview-flat-loads')).toHaveTextContent('0x1000');
     expect(within(overview).getByTestId('overview-load-0').textContent).toContain('r-xp');
     expect(within(overview).getByTestId('overview-load-1')).toHaveTextContent('0x401000');
     expect(within(overview).getByTestId('overview-load-2')).toHaveTextContent('0x50');
@@ -98,311 +100,160 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(flatFacts).toHaveTextContent('.bss 0x402010 / 0x40');
     expect(flatFacts).toHaveTextContent('零填充 0x48（72 B）');
     expect(flatFacts).toHaveTextContent('退出码 0 · hello from tiny');
-
-    const dynamic = within(overview).getByTestId('overview-dynamic');
-    expect(dynamic).toHaveTextContent('hello_pie');
-    expect(dynamic).toHaveTextContent('PT_INTERP /lib64/ld-linux-x86-64.so.2');
-    expect(dynamic).toHaveTextContent('e_entry 0x1060（_start）');
-    expect(dynamic).toHaveTextContent('f3 0f 1e fa（endbr64）');
-    expect(dynamic).toHaveTextContent('退出码 0 · Hello from ELF!');
-    expect(within(overview).getByTestId('overview-hello-link')).toHaveAttribute(
-      'href',
-      '/ch/02?artifact=hello%2Fhello_pie',
-    );
     expect(screen.queryByTestId('load-boundary')).not.toBeInTheDocument();
     expect(screen.queryByTestId('load-walkthrough')).not.toBeInTheDocument();
 
-    // Default timeline sample and 2D fallback (jsdom has no WebGL).
-    expect(screen.getByTestId('artifact-tiny_flat')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('artifact-hello_pie')).toBeInTheDocument();
-    expect(screen.queryByTestId('artifact-tiny_merge')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('artifact-hello_nopie')).not.toBeInTheDocument();
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 1 / 11');
-    expect(stepTitle()).toContain('execve：校验 ELF 头与程序头表');
-    expect(stepCaption()).toContain('e_type=ET_EXEC');
-    expect(stepCaption()).toContain('e_entry=0x400000');
-    expect(screen.getByTestId('step-play')).toBeEnabled();
+    // One fixed sample, one static diagram: no sample switch, step controls or step card.
+    expect(screen.getByTestId('aslr-controls')).toBeInTheDocument();
+    expect(screen.queryByTestId('artifact-tiny_flat')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('artifact-hello_pie')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('step-next')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('step-prev')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('step-play')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('step-card')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('step-dot-0')).not.toBeInTheDocument();
+    expect(screen.getByTestId('annotation-counter')).toHaveTextContent('单图总览 · 11 步');
+    expect(loadBiasChip()).toBe(0n);
+
+    // 2D overview: every column, every mapping, page tables, TLB and all 11 numbered badges.
+    const theater = screen.getByTestId('theater-2d');
+    expect(theater.querySelectorAll('[data-2d-step]')).toHaveLength(11);
+    expect(el('[data-2d-step="1"]')).toHaveTextContent('1');
+    expect(el('[data-2d-step="11"]')).toHaveTextContent('11');
+    expect(theater).toHaveTextContent('ELF 头 + 程序头表');
+    expect(theater).toHaveTextContent('LOAD[0] r-xp');
+    expect(theater).toHaveTextContent('LOAD[2] rw-p');
+    expect(theater).toHaveTextContent('load_bias = 0x000000000000');
+    expect(theater).toHaveTextContent('0x000000402000–0x000000403000');
+    expect(theater).toHaveTextContent('VPN 0x400 → 帧 #2');
+    expect(el('[data-2d-walk="PML4"]').textContent).toContain('→ 表');
+    expect(el('[data-2d-walk="PT"]').textContent).toContain('→ 帧 #2');
+    expect(theater.querySelectorAll('[data-2d-frame]')).toHaveLength(3);
+    expect(el('[data-2d-frame="2"]').textContent).toContain('帧 #2');
+
+    // Static legend gives all 11 step labels at once, in order.
+    const legend = screen.getByTestId('loader-step-legend');
+    expect(legend.querySelectorAll('li')).toHaveLength(11);
+    expect(legend).toHaveTextContent('图上编号 · 11 步装载路线');
+    expect(within(legend).getByTestId('loader-step-1')).toHaveTextContent(
+      '校验 ELF 头与 3 个程序头',
+    );
+    expect(within(legend).getByTestId('loader-step-2')).toHaveTextContent(
+      '决定 load_bias = 0x000000000000',
+    );
+    expect(within(legend).getByTestId('loader-step-3')).toHaveTextContent(
+      '映射 LOAD[0] r-xp @ 0x400000',
+    );
+    expect(within(legend).getByTestId('loader-step-5')).toHaveTextContent(
+      '映射 LOAD[2] rw-p @ 0x402000',
+    );
+    expect(within(legend).getByTestId('loader-step-6')).toHaveTextContent('建立初始栈与 auxv');
+    expect(within(legend).getByTestId('loader-step-7')).toHaveTextContent(
+      '设置寄存器 → e_entry 0x000000400000',
+    );
+    expect(within(legend).getByTestId('loader-step-8')).toHaveTextContent('TLB miss');
+    expect(within(legend).getByTestId('loader-step-9')).toHaveTextContent('补齐 4 级页表');
+    expect(within(legend).getByTestId('loader-step-10')).toHaveTextContent('回填 TLB');
+    expect(within(legend).getByTestId('loader-step-11')).toHaveTextContent('TLB 命中');
+
+    // Final state is also shown in maps / registers; removed detail panels and sections are gone.
+    expect(screen.getByTestId('map-row-load-0')).toHaveTextContent('r-xp');
+    expect(screen.getByTestId('map-row-load-1')).toHaveTextContent('r--p');
+    expect(screen.getByTestId('map-row-load-2')).toHaveTextContent('rw-p');
+    expect(screen.getByTestId('map-row-stack')).toHaveTextContent('rw-p');
+    expect(screen.getByTestId('map-row-vdso')).toBeInTheDocument();
+    expect(screen.queryByTestId('map-row-interp')).not.toBeInTheDocument();
+    expect(screen.getByTestId('registers')).toHaveTextContent('0x000000400007');
+    expect(screen.getByTestId('registers')).toHaveTextContent('缺页次数 = 1');
+    expect(screen.getByTestId('registers')).toHaveTextContent('TLB 条目 = 1');
+    expect(screen.getByTestId('registers')).toHaveTextContent('物理帧 = 3');
+    expect(screen.queryByTestId('loader-program-headers')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('loader-stack-auxv')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('tiny-loader-source-map')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('page-lab')).not.toBeInTheDocument();
+    expect(screen.queryByText(/03 · Source to ELF/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/04 · Page table & TLB/)).not.toBeInTheDocument();
+
+    // 2D is default; jsdom has no WebGL so 3D stays disabled with an explanation.
     expect(screen.getByTestId('theater-mode-3d')).toBeDisabled();
     await waitFor(() =>
       expect(screen.getByTestId('theater-mode-note')).toHaveTextContent('没有可用的 WebGL'),
     );
-
-    // Step 2 bias stays fixed for ET_EXEC.
-    fireEvent.click(screen.getByTestId('step-next'));
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 2 / 11');
-    expect(stepTitle()).toContain('决定装载偏置');
-    expect(stepCaption()).toContain('load_bias = 0');
-    expect(loadBiasChip()).toBe(0n);
-
-    // Map steps appear progressively in maps table and 2D theater.
-    fireEvent.click(screen.getByTestId('step-dot-4'));
-    expect(stepTitle()).toContain('映射 LOAD[2]');
-    expect(stepCaption()).toContain('72 B');
-    expect(screen.getByTestId('map-row-load-0')).toHaveTextContent('r-xp');
-    expect(screen.getByTestId('map-row-load-2')).toHaveTextContent('0x000000402000');
-    expect(screen.queryByTestId('map-row-stack')).not.toBeInTheDocument();
-    expect(el('[data-2d-mapping="load-2"]')).toBeInTheDocument();
-
-    // Stack step + auxv evidence.
-    fireEvent.click(screen.getByTestId('step-dot-5'));
-    expect(stepTitle()).toContain('建立初始栈');
-    expect(stepCaption()).toContain('16 字节对齐：✓');
-    expect(screen.getByTestId('map-row-stack')).toHaveTextContent('rw-p');
-    expect(screen.getByTestId('registers')).toHaveTextContent('寄存器尚未设置');
-    expect(screen.getByTestId('stack-frame')).toHaveTextContent('argc = 1');
-    expect(el('[data-auxv="AT_ENTRY"]')).toHaveTextContent('真实 ELF');
-    expect(el('[data-auxv="AT_ENTRY"]')).toHaveTextContent('0x000000400000');
-    expect(el('[data-auxv="AT_BASE"]')).toHaveTextContent('0x000000000000');
-    expect(el('[data-auxv="AT_PHDR"]')).toHaveTextContent('教学模拟');
-
-    // Program headers details keep real readelf fields.
-    const headers = screen.getByTestId('loader-program-headers');
-    expect(headers).toHaveTextContent('3 项');
-    expect(el('[data-testid="loader-ph-row-0"]')).toHaveTextContent('PT_LOAD');
-    expect(el('[data-testid="loader-ph-row-0"]')).toHaveTextContent('0x1000');
-    expect(el('[data-testid="loader-ph-row-0"]')).toHaveTextContent('r-xp');
-
-    // Registers step jumps straight to e_entry with rdx = 0.
-    fireEvent.click(screen.getByTestId('step-dot-6'));
-    expect(stepTitle()).toContain('设置寄存器，跳到入口 e_entry');
-    expect(screen.getByTestId('registers')).toHaveTextContent('0x000000400000');
-    expect(screen.getByTestId('registers').textContent).toContain('0（静态：无 rtld_fini）');
-
-    // First fetch: TLB miss and missing PML4 entry.
-    fireEvent.click(screen.getByTestId('step-dot-7'));
-    expect(stepTitle()).toContain('第一次取指');
-    expect(stepCaption()).toContain('48 c7 c0 01 00 00 00');
-    expect(screen.getByTestId('registers')).toHaveTextContent('缺页次数 = 1');
-    expect(el('[data-2d-walk="PML4"]').textContent).toContain('不存在（P=0）');
-    expect(screen.getByTestId('theater-2d').textContent).toContain('TLB 未命中');
-
-    // Page-fault handler: tables + frame + PTE installed, TLB still empty.
-    fireEvent.click(screen.getByTestId('step-dot-8'));
-    expect(stepTitle()).toContain('缺页处理');
-    expect(el('[data-2d-walk="PT"]').textContent).toContain('→ 帧 #2');
-    expect(screen.getByTestId('registers')).toHaveTextContent('物理帧 = 3');
-    expect(screen.getByTestId('registers')).toHaveTextContent('TLB 条目 = 0');
-
-    // TLB fill on retry, then same-page hit.
-    fireEvent.click(screen.getByTestId('step-dot-9'));
-    expect(stepTitle()).toContain('回填 TLB');
-    expect(screen.getByTestId('registers')).toHaveTextContent('TLB 条目 = 1');
-    fireEvent.click(screen.getByTestId('step-dot-10'));
-    expect(stepTitle()).toContain('后续取指');
-    expect(stepTitle()).toContain('TLB 命中');
-    expect(stepCaption()).toContain('根本不访问页表');
-    expect(screen.getByTestId('registers')).toHaveTextContent('0x000000400007');
-    expect(screen.getByTestId('step-next')).toBeDisabled();
-
-    // Keyboard navigation inside the timeline region.
-    fireEvent.keyDown(screen.getByTestId('loader-timeline'), { key: 'ArrowLeft' });
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 10 / 11');
-    fireEvent.keyDown(screen.getByTestId('loader-timeline'), { key: 'Home' });
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 1 / 11');
-    expect(screen.getByTestId('step-prev')).toBeDisabled();
   });
 
-  it('switches to real hello_pie and updates PIE, ASLR, interpreter handoff and program headers', async () => {
+  it('keeps tiny_flat as the only sample and updates ASLR state, seed and stack addresses', async () => {
     renderAt('/ch/06');
     await waitForChapter();
 
-    fireEvent.click(screen.getByTestId('artifact-hello_pie'));
-    expect(screen.getByTestId('artifact-hello_pie')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 1 / 14');
-    expect(stepTitle()).toContain('execve');
-    expect(stepCaption()).toContain('e_type=ET_DYN');
-    expect(stepCaption()).toContain('PIE');
-    expect(screen.getByTestId('loader-program-headers')).toHaveTextContent('13 项');
+    const controls = screen.getByTestId('aslr-controls');
+    expect(within(controls).getByTestId('aslr-toggle')).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByTestId('seed-chip')).toHaveTextContent('种子 #1');
+    expect(controls).toHaveTextContent(
+      'ASLR 开：ET_EXEC 的 load_bias 固定为 0，初始栈与 vDSO 地址随种子变化（教学模拟）。',
+    );
+    const stackBefore = screen.getByTestId('map-row-stack').textContent;
 
-    // PT_INTERP mapping step.
-    fireEvent.click(screen.getByTestId('step-dot-6'));
-    expect(stepTitle()).toContain('PT_INTERP');
-    expect(stepTitle()).toContain('/lib64/ld-linux-x86-64.so.2');
-    expect(stepCaption()).toContain('AT_BASE');
-    expect(screen.getByTestId('map-row-interp')).toHaveTextContent('r-xp');
-    expect(screen.getByTestId('map-row-load-3')).toHaveTextContent('r-xp');
-    expect(screen.getByTestId('map-row-load-5')).toHaveTextContent('rw-p');
-
-    // Registers step starts at the simulated interpreter entry; handoff goes to main e_entry.
-    fireEvent.click(screen.getByTestId('step-dot-8'));
-    expect(stepTitle()).toContain('先跳到解释器入口');
-    const interpRipMatch = /rip = AT_BASE \+ 0x2a000 = (0x[0-9a-f]+)/.exec(stepCaption());
-    expect(interpRipMatch).not.toBeNull();
-    const interpEntry = BigInt(interpRipMatch![1]);
-    expect(screen.getByTestId('registers')).toHaveTextContent(hexPad(interpEntry, 12));
-    expect(screen.getByTestId('registers').textContent).toContain('rtld_fini');
-
-    fireEvent.click(screen.getByTestId('step-dot-9'));
-    expect(stepTitle()).toContain('ld.so 交接');
-    const biasOn = loadBiasChip();
-    expect(biasOn).not.toBe(0n);
-    expect(biasOn).not.toBe(PIE_FIXED_BASE);
-    expect(stepCaption()).toContain(hexPad(biasOn + 0x1060n, 12));
-    expect(screen.getByTestId('registers')).toHaveTextContent(hexPad(biasOn + 0x1060n, 12));
-
-    // Re-seeding changes PIE base and stack top together.
-    fireEvent.click(screen.getByTestId('step-dot-1'));
-    expect(stepTitle()).toContain('决定装载偏置');
-    const stackOn = /栈顶 = (0x[0-9a-f]+)/.exec(stepCaption());
-    expect(stackOn).not.toBeNull();
-    const seedBefore = screen.getByTestId('seed-chip').textContent;
     fireEvent.click(screen.getByTestId('reseed-button'));
-    expect(screen.getByTestId('seed-chip').textContent).not.toBe(seedBefore);
     expect(screen.getByTestId('seed-chip')).toHaveTextContent('种子 #2');
-    expect(loadBiasChip()).not.toBe(biasOn);
-    expect(/栈顶 = (0x[0-9a-f]+)/.exec(stepCaption())?.[1]).not.toBe(stackOn?.[1]);
+    expect(screen.getByTestId('map-row-stack').textContent).not.toBe(stackBefore);
+    expect(loadBiasChip()).toBe(0n);
 
-    // Turning ASLR off pins PIE base and stack top to fixed teaching constants.
     fireEvent.click(screen.getByTestId('aslr-toggle'));
     expect(screen.getByTestId('aslr-toggle')).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByTestId('reseed-button')).toBeDisabled();
-    expect(loadBiasChip()).toBe(PIE_FIXED_BASE);
-    expect(stepCaption()).toContain(`栈顶 = ${hexPad(STACK_FIXED_TOP, 12)}`);
-    fireEvent.click(screen.getByTestId('step-dot-10'));
-    expect(stepTitle()).toContain('第一次取指');
-    expect(stepCaption()).toContain(`rip = ${hexPad(PIE_FIXED_BASE + 0x1060n, 12)}`);
-    expect(stepCaption()).toContain('f3 0f 1e fa');
-    expect(stepCaption()).toContain('endbr64');
-
-    // Back to tiny_flat: load_bias returns to 0 even with ASLR on.
-    fireEvent.click(screen.getByTestId('aslr-toggle'));
-    fireEvent.click(screen.getByTestId('artifact-tiny_flat'));
-    expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 1 / 11');
+    expect(controls).toHaveTextContent('ASLR 关：使用固定教学地址。');
+    expect(screen.getByTestId('annotation-counter')).toHaveTextContent('单图总览 · 11 步');
+    expect(screen.getByTestId('theater-2d').querySelectorAll('[data-2d-step]')).toHaveLength(11);
     expect(loadBiasChip()).toBe(0n);
   });
 
-  it('maps real tiny.S source lines and cards to tiny_flat sections, PT_LOADs and runtime VAs', async () => {
-    renderAt('/ch/06');
-    await waitForChapter();
-
-    const map = screen.getByTestId('tiny-loader-source-map');
-    expect(map).toHaveTextContent('03 · Source to ELF');
-    expect(map).toHaveTextContent('src/tiny/tiny.S');
-    const textItem = within(map).getByTestId('tiny-loader-source-map-item-text-start');
-    expect(textItem).toHaveTextContent('.text 0x400000 · 0x2a（42 B）');
-    expect(textItem).toHaveTextContent(
-      'PT_LOAD[0] r-xp · 文件偏移 0x1000 · 运行时 VA 0x000000400000',
-    );
-    const bssItem = within(map).getByTestId('tiny-loader-source-map-item-bss-scratch');
-    expect(bssItem).toHaveTextContent('NOBITS（不占文件字节）');
-    expect(within(map).getByTestId('tiny-loader-source-map-item-note-stack')).toHaveTextContent(
-      '不进入 tiny_flat · 不占任何 PT_LOAD',
-    );
-
-    // Click a source line in .rodata and verify the matching card and detail sync.
-    fireEvent.click(el('[data-source-line="3"]'));
-    expect(screen.getByTestId('tiny-loader-source-map-item-rodata-message')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('tiny-loader-source-map-detail')).toHaveTextContent('0x000000401000');
-    expect(screen.getByTestId('tiny-loader-source-map-detail')).toHaveTextContent(
-      'hello from tiny',
-    );
-
-    // Click the .data card and verify its source lines highlight.
-    fireEvent.click(screen.getByTestId('tiny-loader-source-map-item-data-magic'));
-    expect(screen.getByTestId('tiny-loader-source-map-detail')).toHaveTextContent('0x000000402000');
-    expect(screen.getByTestId('tiny-loader-source-map-detail')).toHaveTextContent('0x11223344');
-    expect(el('[data-source-line="11"]')).toHaveAttribute('data-source-item', 'data-magic');
-  });
-
-  it('runs demand paging, TLB misses/hits and protection faults in the page-table lab', async () => {
-    renderAt('/ch/06');
-    await waitForChapter();
-
-    const lab = screen.getByTestId('page-lab');
-    expect(lab).toHaveTextContent('04 · Page table & TLB');
-    expect(within(lab).getByTestId('page-target-entry')).toHaveAttribute('aria-pressed', 'true');
-    expect(within(lab).getByTestId('tlb-table')).toHaveTextContent('0x000000400000');
-    expect(within(lab).getByTestId('tlb-table').querySelectorAll('tbody tr')).toHaveLength(1);
-    expect(within(lab).getByTestId('frames-table').querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(within(lab).getByTestId('walk-steps').children).toHaveLength(4);
-
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('TLB 命中');
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('不访问页表');
-
-    fireEvent.click(within(lab).getByTestId('page-target-rodata'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('PTE 尚不存在');
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('缺页异常（P=0）');
-    expect(within(lab).getByTestId('walk-step-PT')).toHaveTextContent('→ 帧 #3');
-    expect(within(lab).getByTestId('frames-table').querySelectorAll('tbody tr')).toHaveLength(4);
-    expect(within(lab).getByTestId('tlb-table').querySelectorAll('tbody tr')).toHaveLength(2);
-
-    // Writing to a now-present read-only page → protection fault.
-    fireEvent.click(within(lab).getByTestId('access-write'));
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('保护错误 #PF（P=1）');
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('Writable=0');
-
-    // .data page is writable but NX.
-    fireEvent.click(within(lab).getByTestId('page-target-data'));
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('缺页异常（P=0）');
-    fireEvent.click(within(lab).getByTestId('access-exec'));
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('NX');
-
-    // Stack page has a PTE already: TLB miss without a fault, then hit.
-    fireEvent.click(within(lab).getByTestId('page-target-stack'));
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('TLB 未命中 · 页表命中');
-    fireEvent.click(within(lab).getByTestId('page-access-button'));
-    expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('TLB 命中');
-
-    fireEvent.click(within(lab).getByTestId('page-lab-reset'));
-    expect(within(lab).getByTestId('frames-table').querySelectorAll('tbody tr')).toHaveLength(3);
-    expect(within(lab).getByTestId('tlb-table').querySelectorAll('tbody tr')).toHaveLength(1);
-  });
-
-  it('summarizes the chain, keeps boundary/verify evidence and links to chapter 7', async () => {
+  it('summarizes the single tiny_flat chain, keeps boundary/verify evidence and links to chapter 7', async () => {
     renderAt('/ch/06');
     await waitForChapter();
 
     const summary = screen.getByTestId('chapter-summary');
-    expect(summary).toHaveTextContent('05 · Wrap-up');
+    expect(summary).toHaveTextContent('03 · Wrap-up');
+    expect(summary).not.toHaveTextContent('hello_pie');
     expect(within(summary).getByTestId('summary-chain')).toHaveTextContent(
       'tiny_flat：ET_EXEC · load_bias 0',
     );
     expect(within(summary).getByTestId('summary-chain')).toHaveTextContent(
-      'hello_pie：ET_DYN · DF_1_PIE',
+      'e_phoff 0x40 · e_phnum 3 · e_phentsize 56',
     );
+    expect(within(summary).getByTestId('summary-chain')).toHaveTextContent('LOAD[0] 0x400000 r-xp');
     expect(within(summary).getByTestId('summary-chain')).toHaveTextContent('零填充 0x48');
     expect(within(summary).getByTestId('summary-chain')).toHaveTextContent(
       '缺页 1 次 → 4 个页表页 + 帧 #2',
     );
+    expect(within(summary).getByTestId('summary-chain')).toHaveTextContent('同页下一条');
 
     const boundary = within(summary).getByTestId('summary-boundary');
     expect(boundary).toHaveTextContent('真实产物 · 程序头 / 权限 / e_entry / 入口字节');
     expect(boundary).toHaveTextContent('教学模拟 · load_bias / 栈 / 页表 / 物理帧 / TLB');
     expect(boundary).toHaveTextContent('AT_PHDR 教学记 0');
-    expect(boundary).toHaveTextContent('PT_GNU_RELRO');
     expect(boundary).toHaveTextContent('第 7 章接手');
+    expect(boundary).not.toHaveTextContent('hello_pie');
     const verify = within(boundary).getByTestId('summary-verify');
     expect(verify).toHaveTextContent('readelf -lW tiny/tiny_flat');
-    expect(verify).toHaveTextContent('readelf -lW hello/hello_pie');
-    expect(verify).toHaveTextContent('objdump -d -M intel hello/hello_pie');
+    expect(verify).toHaveTextContent('objdump -d -M intel tiny/tiny_flat');
     expect(verify).toHaveTextContent('./tiny/tiny_flat');
-    expect(verify).toHaveTextContent('./hello/hello_pie');
+    expect(verify).not.toHaveTextContent('hello_pie');
     expect(boundary).toHaveTextContent('tiny_flat：退出码 0 · hello from tiny');
-    expect(boundary).toHaveTextContent('hello_pie：退出码 0 · Hello from ELF!');
     const commands = within(boundary).getByTestId('build-commands');
-    expect(commands.querySelectorAll('li')).toHaveLength(2);
+    expect(commands.querySelectorAll('li')).toHaveLength(1);
     expect(commands).toHaveTextContent('link_flat.ld');
-    expect(commands).toHaveTextContent('-o public/samples/hello/hello_pie');
+    expect(commands).not.toHaveTextContent('hello/hello_pie');
 
     const cta = screen.getByTestId('summary-to-ch07');
     expect(cta).toHaveAttribute('href', '/ch/07');
     expect(cta).toHaveTextContent('下一章：动态链接 · 第一次调用 puts 与 SONAME 链');
   });
 
-  it('respects prefers-reduced-motion by disabling autoplay and 3D', async () => {
+  it('respects prefers-reduced-motion by disabling 3D while keeping the 2D overview', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: query.includes('prefers-reduced-motion'),
       media: query,
-      onChange: null,
+      onchange: null,
       addEventListener: () => {},
       removeEventListener: () => {},
       addListener: () => {},
@@ -412,13 +263,12 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     renderAt('/ch/06');
     await waitForChapter();
 
-    expect(screen.getByTestId('step-play')).toBeDisabled();
     expect(screen.getByTestId('theater-mode-3d')).toBeDisabled();
     await waitFor(() =>
       expect(screen.getByTestId('theater-mode-note')).toHaveTextContent('减少动效'),
     );
     expect(screen.getByTestId('theater-2d')).toBeInTheDocument();
-    fireEvent.click(screen.getByTestId('step-dot-7'));
-    expect(stepTitle()).toContain('第一次取指');
+    expect(screen.getByTestId('theater-2d').querySelectorAll('[data-2d-step]')).toHaveLength(11);
+    expect(screen.getByTestId('annotation-counter')).toHaveTextContent('单图总览 · 11 步');
   });
 });

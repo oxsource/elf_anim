@@ -100,7 +100,7 @@ export function VdsoCard() {
         </p>
       </div>
       <p className="mt-2 text-[11px] leading-5 text-muted">
-        边界：vDSO 的具体符号、映射地址与内核实现随版本变化，这里只画路径，不编造地址或指令字节；auxv 中的 AT_SYSINFO_EHDR 是真实存在的键，可在第 6 章初始栈/auxv 面板查看。
+        边界：vDSO 的具体符号、映射地址与内核实现随版本变化，这里只画路径，不编造地址或指令字节；auxv 中的 AT_SYSINFO_EHDR 是真实存在的键，可在第 6 章内存剧场查看初始栈与 auxv 的示意位置。
       </p>
     </section>
   );

@@ -5,7 +5,6 @@ import {
   getSample,
   loadArtifactBytes,
   loadManifest,
-  loadSourceText,
   type SampleArtifact,
   type SamplesManifest,
 } from '../../data/samples';
@@ -20,24 +19,16 @@ export type LoaderArtifactSpec = {
   id: string;
   path: string;
   label: string;
-  blurb: string;
   artifact: SampleArtifact;
   elf: ParsedElf;
-  bytes: Uint8Array;
   /** Input consumed by the pure loader model. */
   loader: LoaderArtifact;
   command?: string;
-  readelfHeader?: string;
-  readelfProgramHeaders?: string;
-  readelfSections?: string;
 };
 
 export type LoaderData = {
   manifest: SamplesManifest;
-  specs: LoaderArtifactSpec[];
-  defaultId: string;
-  /** Real src/tiny/tiny.S text mapped to tiny_flat in 03 Source to ELF. */
-  sourceText: string;
+  spec: LoaderArtifactSpec;
 };
 
 export type LoaderDataState =
@@ -45,36 +36,17 @@ export type LoaderDataState =
   | { status: 'error'; message: string }
   | { status: 'ready'; data: LoaderData };
 
-type SpecDefinition = {
-  id: string;
-  sampleId: string;
-  label: string;
-  blurb: string;
-};
+const TINY_FLAT = {
+  id: 'tiny_flat',
+  sampleId: 'tiny',
+  label: 'tiny_flat',
+} as const;
 
-const SPEC_DEFINITIONS: SpecDefinition[] = [
-  {
-    id: 'tiny_flat',
-    sampleId: 'tiny',
-    label: 'tiny_flat',
-    blurb: '静态 ET_EXEC · 3 个 PT_LOAD',
-  },
-  {
-    id: 'hello_pie',
-    sampleId: 'hello',
-    label: 'hello_pie',
-    blurb: '动态 PIE · 4 个 PT_LOAD + PT_INTERP',
-  },
-];
-
-async function loadSpec(
-  manifest: SamplesManifest,
-  definition: SpecDefinition,
-): Promise<LoaderArtifactSpec> {
-  const sample = getSample(manifest, definition.sampleId);
-  if (!sample) throw new Error(`manifest 缺少 ${definition.sampleId} 样本家族`);
-  const artifact = sample.artifacts.find((candidate) => candidate.id === definition.id);
-  if (!artifact) throw new Error(`manifest 缺少产物 ${definition.id}`);
+async function loadTinyFlat(manifest: SamplesManifest): Promise<LoaderArtifactSpec> {
+  const sample = getSample(manifest, TINY_FLAT.sampleId);
+  if (!sample) throw new Error(`manifest 缺少 ${TINY_FLAT.sampleId} 样本家族`);
+  const artifact = sample.artifacts.find((candidate) => candidate.id === TINY_FLAT.id);
+  if (!artifact) throw new Error(`manifest 缺少产物 ${TINY_FLAT.id}`);
 
   const bytes = await loadArtifactBytes(artifact.path);
   const parsed = parseElf(bytes);
@@ -102,18 +74,11 @@ async function loadSpec(
   return {
     id: artifact.id,
     path: artifact.path,
-    label: definition.label,
-    blurb: definition.blurb,
+    label: TINY_FLAT.label,
     artifact,
     elf,
-    bytes,
     loader,
     ...(command ? { command } : {}),
-    ...(artifact.readelf?.header ? { readelfHeader: artifact.readelf.header } : {}),
-    ...(artifact.readelf?.programHeaders
-      ? { readelfProgramHeaders: artifact.readelf.programHeaders }
-      : {}),
-    ...(artifact.readelf?.sections ? { readelfSections: artifact.readelf.sections } : {}),
   };
 }
 
@@ -125,17 +90,8 @@ export function useLoaderData(): LoaderDataState {
     (async () => {
       try {
         const manifest = await loadManifest();
-        const [specs, sourceText] = await Promise.all([
-          Promise.all(SPEC_DEFINITIONS.map((definition) => loadSpec(manifest, definition))),
-          loadSourceText('src/tiny/tiny.S'),
-        ]);
-        const data: LoaderData = {
-          manifest,
-          specs,
-          defaultId: 'tiny_flat',
-          sourceText,
-        };
-        if (!cancelled) setState({ status: 'ready', data });
+        const spec = await loadTinyFlat(manifest);
+        if (!cancelled) setState({ status: 'ready', data: { manifest, spec } });
       } catch (error) {
         if (!cancelled) setState({ status: 'error', message: errorMessage(error) });
       }
