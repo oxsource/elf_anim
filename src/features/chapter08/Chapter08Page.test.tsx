@@ -124,6 +124,20 @@ describe('Chapter 08 · static call stack, TLS lab and overview', () => {
     expect(text('tls-layout')).toContain('34 12 00 00');
     expect(text('tls-layout')).toContain('fs-8');
     expect(text('tls-layout')).toContain('fs-4');
+    // Memory structure: each thread column has its own TCB and the slots on the %fs axis.
+    expect(text('tls-tcb-a')).toContain('TCB（线程控制块）');
+    expect(text('tls-tcb-b')).toContain('TCB（线程控制块）');
+    expect(text('tls-slot-a-tls_counter')).toContain('fs-8 · tls_counter');
+    expect(text('tls-slot-a-tls_zero')).toContain('fs-4 · tls_zero');
+    expect(text('tls-slot-a-tls_counter')).toContain('.tdata');
+    expect(text('tls-slot-a-tls_zero')).toContain('.tbss');
+    // "Same offset, two copies" comparison table.
+    expect(text('tls-isolation')).toContain('同一个偏移，两份字节');
+    expect(text('tls-isolation-table')).toContain('线程 A');
+    expect(text('tls-isolation-table')).toContain('线程 B');
+    expect(text('tls-isolation-table')).toContain('fs-8');
+    expect(text('tls-isolation-table')).toContain('fs-4');
+
     expect(text('tls-ie-code')).toContain('0x11f6');
     expect(text('tls-ie-code')).toContain('64 8b 04 25 f8 ff ff ff');
 
@@ -135,6 +149,10 @@ describe('Chapter 08 · static call stack, TLS lab and overview', () => {
     fireEvent.click(screen.getByTestId('tls-write-a'));
     expect(text('tls-a-counter')).toBe('0x1235');
     expect(text('tls-a-zero')).toBe('7');
+    expect(text('tls-slot-a-tls_counter')).toContain('35');
+    expect(text('tls-slot-a-tls_counter')).toContain('12');
+    expect(text('tls-isolation-table')).toContain('0x1235');
+    expect(text('tls-isolation-table')).toContain('35 12 00 00');
     expect(text('tls-b-counter')).toBe('0x1234');
     expect(text('tls-b-zero')).toBe('0');
     expect(text('tls-log')).toContain('线程 A');

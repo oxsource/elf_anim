@@ -11,6 +11,15 @@ import {
   extractRuntimeFacts,
   type RuntimeElfInput,
 } from './runtimeModel';
+import {
+  applyTlsWrite,
+  buildTlsBlock,
+  buildTlsThreadSteps,
+  formatTlsDisplay,
+  initialTlsValues,
+  threadBytesFor,
+  valueToBytes,
+} from './tlsThreadModel';
 
 const manifest = JSON.parse(
   readFileSync(path.resolve(process.cwd(), 'public/samples/manifest.json'), 'utf8'),
@@ -410,5 +419,42 @@ describe('global-dynamic TLS facts from libtls.so.1 and runtime_tls', () => {
       '[tls] before tls_counter=0x1234 tls_zero=0 tls_read=4660',
       '[tls] after  tls_counter=0x1235 tls_zero=7 tls_read=4668',
     ]);
+  });
+});
+
+describe('TLS per-thread memory model', () => {
+  const tls = runtimeFacts.tls!;
+
+  it('lays out TCB then the highest-offset TLS symbol down the %fs axis', () => {
+    const block = buildTlsBlock(tls.symbols, tls.ptTls?.memsz ?? 0);
+    expect(block.map((row) => row.tpLabel)).toEqual(['fs+0', 'fs-4', 'fs-8']);
+    expect(block[0]).toMatchObject({ kind: 'tcb', title: 'TCB（线程控制块）' });
+    expect(block[1]).toMatchObject({ kind: 'tls', section: '.tbss', symbol: { name: 'tls_zero', offset: 4 } });
+    expect(block[2]).toMatchObject({ kind: 'tls', section: '.tdata', symbol: { name: 'tls_counter', offset: 0 } });
+  });
+
+  it('starts each thread from the real .tdata/.tbss initial values and writes only its own copy', () => {
+    const initial = { values: initialTlsValues(tls.symbols) };
+    expect(initial.values).toEqual({ tls_counter: 0x1234, tls_zero: 0 });
+
+    const nextA = applyTlsWrite(initial);
+    expect(nextA.values).toEqual({ tls_counter: 0x1235, tls_zero: 7 });
+    // Thread B's copy is untouched.
+    expect(initial.values).toEqual({ tls_counter: 0x1234, tls_zero: 0 });
+
+    const steps = buildTlsThreadSteps(tls.symbols, nextA, initial);
+    expect(steps[0].detail).toContain('tls_counter = 0x1235');
+    expect(steps[0].detail).toContain('tls_zero = 7');
+    expect(steps[1].detail).toContain('tls_counter = 0x1234');
+    expect(steps[1].detail).toContain('tls_zero = 0');
+  });
+
+  it('renders the current value as little-endian bytes and keeps the printf notation of the sample', () => {
+    expect(valueToBytes(0x1234)).toEqual(['34', '12', '00', '00']);
+    expect(threadBytesFor(tls.symbols[0], 0x1234)).toEqual(['34', '12', '00', '00']);
+    expect(threadBytesFor(tls.symbols[1], 7)).toEqual(['07', '00', '00', '00']);
+    // runtime.c prints tls_counter with "0x%x" and tls_zero with "%d".
+    expect(formatTlsDisplay('tls_counter', 0x1234)).toBe('0x1234');
+    expect(formatTlsDisplay('tls_zero', 0)).toBe('0');
   });
 });

@@ -1,76 +1,167 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
 import { hexPad } from '../../lib/format';
 import { formatTp } from './runtimeModel';
+import {
+  applyTlsWrite,
+  buildTlsBlock,
+  buildTlsThreadSteps,
+  formatTlsDisplay,
+  formatTlsValue,
+  initialTlsValues,
+  threadBytesFor,
+  type TlsBlockRow,
+  type TlsThreadId,
+  type TlsThreadState,
+} from './tlsThreadModel';
 import type { RuntimeData } from './useRuntimeData';
 
-type ThreadState = { counter: number; zero: number };
-
-function ThreadCard({
-  label,
-  fsLabel,
-  state,
-  counterTp,
-  zeroTp,
-  testId,
-  counterTestId,
-  zeroTestId,
-  active,
+function MemoryRow({
+  row,
+  threadId,
+  value,
+  highlighted,
+  onSelect,
 }: {
-  label: string;
-  fsLabel: string;
-  state: ThreadState;
-  counterTp: string;
-  zeroTp: string;
-  testId: string;
-  counterTestId: string;
-  zeroTestId: string;
-  active: boolean;
+  row: TlsBlockRow;
+  threadId: TlsThreadId;
+  value?: number;
+  highlighted: boolean;
+  onSelect: (symbol: string) => void;
 }) {
+  if (row.kind === 'tcb') {
+    return (
+      <div
+        className="flex items-center justify-between gap-2 rounded-md border border-line/70 bg-surface/60 px-2 py-1.5"
+        data-testid={`tls-tcb-${threadId}`}
+      >
+        <div className="min-w-0">
+          <p className="font-mono text-[10px] text-paper/90">{row.title}</p>
+          <p className="mt-0.5 truncate font-mono text-[9px] text-muted" title={row.detail}>
+            {row.detail}
+          </p>
+        </div>
+        <span className="shrink-0 rounded border border-line/70 px-1.5 py-0.5 font-mono text-[9px] text-paper/85">
+          {row.tpLabel}
+        </span>
+      </div>
+    );
+  }
+  if (row.kind === 'gap') {
+    return (
+      <div className="flex items-center justify-between gap-2 rounded-md border border-dashed border-line/60 bg-ink/40 px-2 py-1.5">
+        <span className="font-mono text-[9.5px] text-muted">未覆盖区间（{row.bytes} B，清零）</span>
+        <span className="font-mono text-[9.5px] text-muted">{row.tpLabel}</span>
+      </div>
+    );
+  }
+  const bytes = threadBytesFor(row.symbol, value ?? 0);
+  const isTbss = row.section === '.tbss';
   return (
-    <div
-      data-testid={testId}
-      className={`min-w-0 rounded-xl border p-3 transition-colors ${
-        active ? 'border-bss/50 bg-bss/10' : 'border-line bg-ink/45'
+    <button
+      type="button"
+      data-testid={`tls-slot-${threadId}-${row.symbol.name}`}
+      data-active={highlighted ? 'true' : undefined}
+      onClick={() => onSelect(row.symbol.name)}
+      className={`w-full rounded-md border px-2 py-1.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-code ${
+        highlighted
+          ? 'border-bss/60 bg-bss/10'
+          : 'border-bss/30 bg-bss/5 hover:border-bss/50 hover:bg-bss/10'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-mono text-[12px] font-semibold text-paper">{label}</span>
-        <span className="font-mono text-[10px] text-muted">%fs → {fsLabel}</span>
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+        <span className="min-w-0 break-all font-mono text-[10px] font-semibold text-bss">
+          {row.tpLabel} · {row.symbol.name}
+        </span>
+        <span
+          data-testid={`tls-${threadId}-${row.symbol.name === 'tls_counter' ? 'counter' : row.symbol.name === 'tls_zero' ? 'zero' : row.symbol.name}`}
+          className="shrink-0 font-mono text-[11px] font-semibold text-paper"
+        >
+          {formatTlsDisplay(row.symbol.name, value ?? 0)}
+        </span>
       </div>
-      <ol className="mt-2.5 space-y-1.5 font-mono text-[11px]">
-        <li className="rounded-lg border border-line/70 bg-surface/60 px-2.5 py-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-muted">tp + 0x0（%fs）</span>
-            <span className="min-w-0 break-words text-paper/85">TCB（线程控制块）</span>
-          </div>
-          <p className="mt-0.5 text-[10px] text-muted">FS 基址指向这里；地址随 ASLR 变化，仅示意</p>
-        </li>
-        <li className="rounded-lg border border-bss/35 bg-bss/5 px-2.5 py-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-bss">{zeroTp} · tls_zero</span>
-            <span
-              data-testid={zeroTestId}
-              className="shrink-0 text-[13px] font-semibold text-paper"
-            >
-              {state.zero}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[10px] text-muted">offset 4 in .tbss（零初始化）</p>
-        </li>
-        <li className="rounded-lg border border-bss/35 bg-bss/5 px-2.5 py-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
-            <span className="min-w-0 break-words text-bss">{counterTp} · tls_counter</span>
-            <span
-              data-testid={counterTestId}
-              className="shrink-0 text-[13px] font-semibold text-paper"
-            >
-              0x{state.counter.toString(16)}
-            </span>
-          </div>
-          <p className="mt-0.5 text-[10px] text-muted">offset 0 in .tdata（初值 0x1234）</p>
-        </li>
-      </ol>
+      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 font-mono text-[9px] leading-4">
+        <span className="text-muted">字节</span>
+        {bytes.map((byte, index) => (
+          <span
+            key={`${byte}-${index}`}
+            className="rounded border border-line/70 bg-ink/60 px-1 py-px text-paper/85"
+          >
+            {byte}
+          </span>
+        ))}
+        <span className="text-muted">
+          {row.section} · offset {row.symbol.offset} · {row.symbol.size} B
+        </span>
+      </div>
+      {isTbss && (
+        <p className="mt-1 font-mono text-[9px] text-muted">.tbss 零初始化：只占内存，不占文件字节</p>
+      )}
+    </button>
+  );
+}
+
+function ThreadColumn({
+  id,
+  title,
+  fsCaption,
+  block,
+  state,
+  activeSymbol,
+  onSelectSymbol,
+}: {
+  id: TlsThreadId;
+  title: string;
+  fsCaption: string;
+  block: TlsBlockRow[];
+  state: TlsThreadState;
+  activeSymbol: string | null;
+  onSelectSymbol: (symbol: string) => void;
+}) {
+  const tlsRows = block.filter((row) => row.kind === 'tls');
+  return (
+    <div
+      className="flex min-w-0 flex-col rounded-xl border border-line/80 bg-ink/45 p-3"
+      data-testid={`tls-thread-${id}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-[11.5px] font-semibold text-paper">{title}</span>
+        <span className="rounded-full border border-dyn/35 bg-dyn/10 px-2 py-0.5 font-mono text-[9.5px] text-dyn">
+          %fs → {fsCaption}（示意）
+        </span>
+      </div>
+      <p className="mt-1.5 font-mono text-[9.5px] leading-4 text-muted">
+        同一份 .tdata/.tbss 镜像；线程只拥有自己的副本与 %fs 基址
+      </p>
+      <div className="mt-2 flex flex-col gap-1" aria-label={`线程 ${id.toUpperCase()} 的 TLS 内存块`}>
+        {block.map((row) => (
+          <MemoryRow
+            key={row.key}
+            row={row}
+            threadId={id}
+            value={row.kind === 'tls' ? (state.values[row.symbol.name] ?? 0) : undefined}
+            highlighted={row.kind === 'tls' && activeSymbol === row.symbol.name}
+            onSelect={onSelectSymbol}
+          />
+        ))}
+      </div>
+      <ul className="mt-2 space-y-0.5 font-mono text-[9px] leading-4 text-muted">
+        {tlsRows.map((row) => {
+          if (row.kind !== 'tls') return null;
+          const value = state.values[row.symbol.name] ?? 0;
+          return (
+            <li key={row.key} className="flex flex-wrap items-center justify-between gap-x-2">
+              <span>
+                {row.symbol.name}
+                {row.section === '.tdata' ? ' ← .tdata 初值' : ' ← .tbss 清零'}
+              </span>
+              <span className="text-paper/80">
+                {formatTlsDisplay(row.symbol.name, value)} . 初值 {row.symbol.initialHex}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
@@ -79,42 +170,57 @@ export function TlsLab({ data }: { data: RuntimeData }) {
   const tls = data.facts.runtime.tls;
   const counterSymbol = tls?.symbols.find((symbol) => symbol.name === 'tls_counter');
   const zeroSymbol = tls?.symbols.find((symbol) => symbol.name === 'tls_zero');
-  const initial = useMemo<ThreadState>(
-    () => ({ counter: counterSymbol?.initialValue ?? 0, zero: zeroSymbol?.initialValue ?? 0 }),
-    [counterSymbol, zeroSymbol],
+
+  const block = useMemo(
+    () => (tls ? buildTlsBlock(tls.symbols, tls.ptTls?.memsz ?? 0) : []),
+    [tls],
+  );
+  const initial = useMemo<TlsThreadState>(
+    () => ({ values: tls ? initialTlsValues(tls.symbols) : {} }),
+    [tls],
   );
 
-  const [threadA, setThreadA] = useState<ThreadState>(initial);
-  const [threadB, setThreadB] = useState<ThreadState>(initial);
-  const [lastThread, setLastThread] = useState<'a' | 'b' | null>(null);
+  const [threadA, setThreadA] = useState<TlsThreadState>(initial);
+  const [threadB, setThreadB] = useState<TlsThreadState>(initial);
+  const [activeSymbol, setActiveSymbol] = useState<string | null>(null);
   const [log, setLog] = useState<string[]>([
-    `初始：线程 A / B 各有一份真实 .tdata/.tbss 副本（tls_counter=0x${initial.counter.toString(16)}，tls_zero=${initial.zero}）`,
+    `初始：线程 A / B 各有一份真实 .tdata/.tbss 副本（tls_counter=${formatTlsValue(initial.values.tls_counter ?? 0)}，tls_zero=${initial.values.tls_zero ?? 0}）`,
   ]);
-
+  const logRef = useRef<HTMLUListElement>(null);
   if (!tls || !counterSymbol || !zeroSymbol) {
     return null;
   }
 
   const counterTp = formatTp(counterSymbol.tpOffset);
   const zeroTp = formatTp(zeroSymbol.tpOffset);
-  const writeThread = (target: 'a' | 'b') => {
+  const ptTls = tls.ptTls;
+  const steps = buildTlsThreadSteps(tls.symbols, threadA, threadB);
+
+  const scrollLog = () => {
+    const node = logRef.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  };
+
+  const writeThread = (target: TlsThreadId) => {
     const current = target === 'a' ? threadA : threadB;
-    const next = { counter: current.counter + 1, zero: 7 };
+    const next = applyTlsWrite(current);
     if (target === 'a') setThreadA(next);
     else setThreadB(next);
-    setLastThread(target);
     const other = target === 'a' ? threadB : threadA;
+    const label = target.toUpperCase();
+    const otherLabel = target === 'a' ? 'B' : 'A';
     setLog((previous) => [
       ...previous,
-      `线程 ${target.toUpperCase()}：tls_counter 0x${current.counter.toString(16)} → 0x${next.counter.toString(16)}；tls_zero ${current.zero} → ${next.zero}（线程 ${target === 'a' ? 'B' : 'A'} 仍是 0x${other.counter.toString(16)} / ${other.zero}）`,
+      `线程 ${label}：tls_counter ${formatTlsValue(current.values.tls_counter ?? 0)} → ${formatTlsValue(next.values.tls_counter ?? 0)}；tls_zero ${current.values.tls_zero ?? 0} → ${next.values.tls_zero ?? 0}；线程 ${otherLabel} 仍是 ${formatTlsValue(other.values.tls_counter ?? 0)} / ${other.values.tls_zero ?? 0}`,
     ]);
+    requestAnimationFrame(scrollLog);
   };
+
   const resetThreads = () => {
     setThreadA(initial);
     setThreadB(initial);
-    setLastThread(null);
     setLog([
-      `重置：两个线程恢复真实初值（tls_counter=0x${initial.counter.toString(16)}，tls_zero=${initial.zero}）`,
+      `重置：两个线程恢复真实初值（tls_counter=${formatTlsValue(initial.values.tls_counter ?? 0)}，tls_zero=${initial.values.tls_zero ?? 0}）`,
     ]);
   };
 
@@ -126,7 +232,7 @@ export function TlsLab({ data }: { data: RuntimeData }) {
       <SectionHeading
         eyebrow="03 · TLS"
         title="TLS 与线程副本"
-        description="真实读取 runtime 的 PT_TLS、.tdata 初值、.tbss 大小与 STT_TLS 符号偏移，并核对 main 里的 fs: 指令字节；再用两个教学线程观察为什么一个线程的修改不会影响另一个线程。最后用 libtls.so.1 + runtime_tls 对照 global-dynamic TLS 的真实 GOT 重定位。"
+        description="真实读取 runtime 的 PT_TLS、.tdata 初值、.tbss 大小与 STT_TLS 符号偏移，再把每个线程画成一块自己的内存结构：%fs 指向 TCB，TLS 变量按负向 %fs 偏移依次排开。用两个教学线程观察同一个偏移为什么互不影响，最后用 libtls.so.1 + runtime_tls 对照 global-dynamic TLS 的真实 GOT 重定位。"
         right={
           <>
             <RealBadge>真实 ELF · PT_TLS / .tdata / .tbss / STT_TLS / GD 重定位</RealBadge>
@@ -135,99 +241,58 @@ export function TlsLab({ data }: { data: RuntimeData }) {
         }
       />
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div
-          className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
-          data-testid="tls-layout"
-        >
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">真实 TLS 模板（runtime · initial-exec）</p>
-          <dl className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
-            <div className="rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5">
-              <dt className="text-[10px] text-muted">PT_TLS</dt>
-              <dd className="text-paper/90">index {tls.ptTls?.index} · {tls.ptTls ? hexPad(tls.ptTls.vaddr) : '—'}</dd>
-            </div>
-            <div className="rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5">
-              <dt className="text-[10px] text-muted">filesz / memsz / align</dt>
-              <dd className="text-paper/90">
-                {tls.ptTls?.filesz} / {tls.ptTls?.memsz} / {tls.ptTls?.align}
-              </dd>
-            </div>
-            <div className="rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5">
-              <dt className="text-[10px] text-muted">.tdata（{tls.tdata?.size} B）</dt>
-              <dd className="text-paper/90">{tls.tdata?.bytesHex}</dd>
-            </div>
-            <div className="rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5">
-              <dt className="text-[10px] text-muted">.tbss（NOBITS）</dt>
-              <dd className="text-paper/90">{tls.tbss?.size} B · 清零</dd>
-            </div>
-          </dl>
-          <ul className="mt-2.5 space-y-1.5">
-            {tls.symbols.map((symbol) => (
-              <li
-                key={symbol.name}
-                className="rounded-lg border border-bss/30 bg-bss/5 px-2.5 py-1.5 font-mono text-[11px]"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-bss">{symbol.name}</span>
-                  <span className="text-paper/90">
-                    offset {symbol.offset} · {symbol.size} B · {formatTp(symbol.tpOffset)}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-[10px] text-muted">
-                  {symbol.section} · 初值 {symbol.initialHex} · 由 PT_TLS.memsz ({tls.ptTls?.memsz}) 与符号偏移推导
-                </p>
-              </li>
-            ))}
-          </ul>
-          <div className="mt-2.5 rounded-lg border border-line/70 bg-ink/70 p-2.5" data-testid="tls-ie-code">
-            <p className="font-mono text-[10px] text-muted">main 里的真实 fs: 指令（字节扫描核对）</p>
-            <ul className="mt-1.5 space-y-1 font-mono text-[10.5px]">
-              {tls.accesses.slice(0, 6).map((access) => (
-                <li key={`${access.va}-${access.symbol}`} className="flex flex-wrap gap-x-2 text-paper/85">
-                  <span className="text-rodata">{hexPad(access.va)}</span>
-                  <span>{access.kind === 'read' ? '读' : '写'} {access.symbol}</span>
-                  <span className="text-muted">{access.bytesHex}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <div className="mt-4 rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-layout">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            真实 TLS 模板（runtime · initial-exec）· 内存结构
+          </p>
+          <span className="font-mono text-[9.5px] text-muted">
+            PT_TLS index {ptTls?.index ?? '—'} · vaddr {ptTls ? hexPad(ptTls.vaddr) : '—'} · filesz {ptTls?.filesz ?? '—'} / memsz {ptTls?.memsz ?? '—'} / align {ptTls?.align ?? '—'}
+          </span>
         </div>
-
+        <div className="mt-2 grid gap-1.5 font-mono text-[10.5px] leading-4 md:grid-cols-2">
+          <p className="break-words rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5 text-paper/85">
+            <span className="text-muted">.tdata（{tls.tdata?.size ?? 0} B，有初值）</span>{' '}
+            {tls.tdata?.bytesHex ?? '—'}
+          </p>
+          <p className="break-words rounded-lg border border-bss/25 bg-bss/5 px-2.5 py-1.5 text-paper/85">
+            <span className="text-muted">.tbss（{tls.tbss?.size ?? 0} B，NOBITS 清零）</span> · 只占内存
+          </p>
+        </div>
         <div
-          className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
+          className="mt-3 rounded-xl border border-line/70 bg-ink/55 p-3"
           data-testid="tls-threads"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="font-mono text-[10px] uppercase tracking-wider text-muted">双线程模型（教学模拟）</p>
-            <span className="rounded-full border border-dyn/35 bg-dyn/10 px-2 py-0.5 font-mono text-[10px] text-dyn">
-              %fs 基址为示意，不写死地址
+            <p className="font-mono text-[10px] uppercase tracking-wider text-code">
+              两个线程实例 · 每列 = 一份独立的 TLS 内存块
+            </p>
+            <span className="rounded-full border border-dyn/35 bg-dyn/10 px-2 py-0.5 font-mono text-[9.5px] text-dyn">
+              偏移来自真实 ELF · 地址示意
             </span>
           </div>
-          <div className="mt-2.5 grid min-w-0 gap-2.5 sm:grid-cols-2">
-            <ThreadCard
-              label="线程 A · 主线程示意"
-              fsLabel="FS_A（示意）"
+          <div className="mt-2.5 grid min-w-0 gap-2.5 md:grid-cols-2">
+            <ThreadColumn
+              id="a"
+              title="线程 A · 主线程示意"
+              fsCaption="FS_A"
+              block={block}
               state={threadA}
-              counterTp={counterTp}
-              zeroTp={zeroTp}
-              testId="tls-thread-a"
-              counterTestId="tls-a-counter"
-              zeroTestId="tls-a-zero"
-              active={lastThread === 'a'}
+              activeSymbol={activeSymbol}
+              onSelectSymbol={setActiveSymbol}
             />
-            <ThreadCard
-              label="线程 B · 新线程示意"
-              fsLabel="FS_B（示意）"
+            <ThreadColumn
+              id="b"
+              title="线程 B · 新线程示意"
+              fsCaption="FS_B"
+              block={block}
               state={threadB}
-              counterTp={counterTp}
-              zeroTp={zeroTp}
-              testId="tls-thread-b"
-              counterTestId="tls-b-counter"
-              zeroTestId="tls-b-zero"
-              active={lastThread === 'b'}
+              activeSymbol={activeSymbol}
+              onSelectSymbol={setActiveSymbol}
             />
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
+
+          <div className="mt-3 flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               data-testid="tls-write-a"
@@ -253,18 +318,113 @@ export function TlsLab({ data }: { data: RuntimeData }) {
               重置
             </button>
           </div>
-          <ul className="mt-2.5 max-h-28 space-y-1 overflow-y-auto rounded-lg border border-line/70 bg-ink/70 p-2 font-mono text-[10.5px] leading-5" data-testid="tls-log">
-            {log.map((entry, index) => (
-              <li key={`${entry}-${index}`} className={index === log.length - 1 ? 'text-paper/90' : 'text-muted'}>
-                <span className="mr-1 text-bss">$</span>
-                {entry}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11px] leading-5 text-muted">
-            教学模拟：真实 runtime 只在主线程运行；两个线程各自拥有同一份 .tdata/.tbss 镜像与独立的 %fs 基址，因此线程 A 写入后线程 B 的值不变。初始值与 fs 偏移（{counterTp} / {zeroTp}）来自真实 ELF。
-          </p>
         </div>
+      </div>
+
+      <div
+        className="mt-3 rounded-xl border border-code/25 bg-code/5 p-3"
+        data-testid="tls-isolation"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-code">同一个偏移，两份字节</p>
+          <span className="font-mono text-[9.5px] text-muted">对照下面两列的实时值</span>
+        </div>
+        <p className="mt-1.5 max-w-4xl text-[11.5px] leading-5 text-muted">
+          教学模拟：真实 runtime 只在主线程运行；两个线程各自拥有同一份 .tdata/.tbss 镜像与独立的 %fs
+          基址。main 里写死的两条 fs 访问——{counterTp}（tls_counter）与 {zeroTp}（tls_zero）——对两个线程完全一样，但
+          %fs 指向各自的 TCB，所以线程 A 写入后线程 B 的值不变。初始值与 fs 偏移来自真实 ELF；具体地址随 ASLR 变化，只写示意。
+        </p>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[380px] border-collapse text-left font-mono text-[10px]" data-testid="tls-isolation-table">
+            <thead>
+              <tr className="text-[9.5px] text-muted">
+                <th scope="col" className="border-b border-line/70 px-2 py-1 font-medium">fs 偏移</th>
+                <th scope="col" className="border-b border-line/70 px-2 py-1 font-medium">符号 · 初始字节</th>
+                <th scope="col" className="border-b border-line/70 px-2 py-1 font-medium">线程 A</th>
+                <th scope="col" className="border-b border-line/70 px-2 py-1 font-medium">线程 B</th>
+              </tr>
+            </thead>
+            <tbody>
+              {tls.symbols.map((symbol) => (
+                <tr key={symbol.name} className="align-top text-paper/85">
+                  <td className="border-b border-line/50 px-2 py-1 text-bss">{formatTp(symbol.tpOffset)}</td>
+                  <td className="border-b border-line/50 px-2 py-1">
+                    <span className="block">{symbol.name}</span>
+                    <span className="block text-muted">{symbol.initialHex} · {symbol.section}</span>
+                  </td>
+                  <td className="border-b border-line/50 px-2 py-1">
+                    <span className="block text-paper">
+                      {formatTlsDisplay(symbol.name, threadA.values[symbol.name] ?? 0)}
+                    </span>
+                    <span className="block text-muted">
+                      {threadBytesFor(symbol, threadA.values[symbol.name] ?? 0).join(' ')}
+                    </span>
+                  </td>
+                  <td className="border-b border-line/50 px-2 py-1">
+                    <span className="block text-paper">
+                      {formatTlsDisplay(symbol.name, threadB.values[symbol.name] ?? 0)}
+                    </span>
+                    <span className="block text-muted">
+                      {threadBytesFor(symbol, threadB.values[symbol.name] ?? 0).join(' ')}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <ol className="mt-2 grid gap-1.5 sm:grid-cols-2 xl:grid-cols-4">
+          {steps.map((item, index) => (
+            <li
+              key={item.id}
+              className="flex min-w-0 items-start gap-1.5 rounded-lg border border-line/70 bg-ink/55 px-2.5 py-1.5"
+            >
+              <span className="inline-flex h-4 w-4 shrink-0 items-center justify-center rounded border border-code/45 font-mono text-[8.5px] text-code">
+                {index + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block font-mono text-[10px] font-semibold text-paper">{item.label}</span>
+                <span className="mt-0.5 block text-[10px] leading-4 text-muted">{item.detail}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+
+      <div className="mt-3 rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-ie-code">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+            main 里的真实 fs: 指令（字节扫描核对）
+          </p>
+          <span className="font-mono text-[9.5px] text-muted">
+            initial-exec：偏移在编译期确定，直接写进指令
+          </span>
+        </div>
+        <ul className="mt-1.5 grid gap-x-3 gap-y-1 font-mono text-[10.5px] sm:grid-cols-2">
+          {tls.accesses.slice(0, 6).map((access) => (
+            <li key={`${access.va}-${access.symbol}`} className="flex flex-wrap gap-x-2 text-paper/85">
+              <span className="text-rodata">{hexPad(access.va)}</span>
+              <span>{access.kind === 'read' ? '读' : '写'} {access.symbol}</span>
+              <span className="text-muted">{access.bytesHex}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="mt-2.5">
+        <ul
+          ref={logRef}
+          className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-line/70 bg-ink/70 p-2 font-mono text-[10.5px] leading-5"
+          data-testid="tls-log"
+          aria-label="线程写入记录"
+        >
+          {log.map((entry, index) => (
+            <li key={`${entry}-${index}`} className={index === log.length - 1 ? 'text-paper/90' : 'text-muted'}>
+              <span className="mr-1 text-bss">$</span>
+              {entry}
+            </li>
+          ))}
+        </ul>
       </div>
 
       <div className="mt-4 rounded-2xl border border-line bg-surface/55 p-4" data-testid="tls-gd-card">
@@ -291,7 +451,7 @@ export function TlsLab({ data }: { data: RuntimeData }) {
             data-testid="tls-gd-info"
           >
             <p className="font-mono text-[11px] font-semibold text-rodata">libtls.so.1 · 共享库（global-dynamic）</p>
-            <p className="mt-1 font-mono text-[10.5px] leading-5 text-muted">
+            <p className="mt-1 break-words font-mono text-[10.5px] leading-5 text-muted">
               PT_TLS {gd.lib.ptTls ? `${hexPad(gd.lib.ptTls.vaddr)} · filesz ${gd.lib.ptTls.filesz} · memsz ${gd.lib.ptTls.memsz} · align ${gd.lib.ptTls.align}` : '—'} · .tdata {gd.lib.tdata?.bytesHex ?? '—'} ·
               symbols {gd.lib.symbols.map((symbol) => `${symbol.name}@${symbol.offset}`).join('、')}
             </p>
