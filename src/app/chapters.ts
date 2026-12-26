@@ -93,11 +93,16 @@ export const chapters: ChapterDefinition[] = [
   {
     id: '07',
     shortTitle: '动态链接',
-    title: '动态链接：第一次调用 puts 与 SONAME 链',
-    question: '为什么要绕 PLT/GOT？SONAME 如何决定加载谁？',
+    title: '动态链接',
+    question: 'ld.so 如何靠 PLT/GOT、SONAME 与版本表完成第一次外部调用？',
     summary:
-      '在“电话交换台”看首次惰性绑定如何回填 GOT；用 SONAME 档案链区分构建期符号链接与运行期真正加载的库，并实验版本脚本与搜索路径。',
-    highlights: ['PLT / GOT 调用流', 'lazy vs NOW', 'SONAME / NEEDED 链', '符号版本与搜索路径'],
+      '只用一组真实样本 greet_lazy + libgreet.so.1：用第 2 章 Linking view 风格的内存结构图与 9 步连线看 PLT/GOT 首次解析与回填 GOT，并沿 DT_NEEDED、DT_RUNPATH、VERNEED / VERDEF 找到并核对共享库。',
+    highlights: [
+      '9 步 PLT / GOT 解析结构',
+      'GOT 回填与 RELRO',
+      'SONAME / RUNPATH 链',
+      'VERNEED ↔ VERDEF',
+    ],
     topic: '动态链接与 SONAME',
     lens: '动态链接器',
   },

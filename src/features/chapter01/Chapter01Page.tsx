@@ -101,7 +101,7 @@ export function Chapter01Page() {
         <section className="panel p-5 sm:p-6" aria-labelledby="endian-title">
           <SectionHeading
             eyebrow="02 · Little-endian"
-            title="小端组合：为什么 03 00 是 3 而不是 768？"
+            title="小端组合"
             description="以 e_type = ET_DYN(3) 与 e_machine = EM_X86_64(62) 的规范编码为例，分三步看权重与合并结果。"
             right={<DemoBadge>教学示例 · 规范常量</DemoBadge>}
           />
@@ -164,7 +164,7 @@ function HeaderLayoutSection() {
     <section className="panel p-5 sm:p-6" aria-labelledby="layout-title">
       <SectionHeading
         eyebrow="01 · Header layout & decode"
-        title="头部内存排布：点字段，立即看清规范定义"
+        title="头部内存排布"
         description={
           <>
             宽屏按真实偏移排成 8 列字节地图：一行 8 字节，每列 1 字节，块宽等于字段字节数；小屏自动改为按偏移分组的紧凑块列表，不会横向滚动。点击任意字段块，或用同一面板里的

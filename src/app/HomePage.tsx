@@ -309,7 +309,7 @@ export function HomePage() {
           <div>
             <p className="eyebrow">One journey</p>
             <h2 id="pipeline-title" className="mt-2 text-xl font-semibold text-paper">
-              一条主线：从源码到退出
+              一条主线
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
@@ -383,7 +383,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            从序章到第 10 章，11 个单元都由真实产物驱动：ELF 头字节显微镜、文件地图与视角透镜、编译、静态链接工作台、链接脚本布局沙盘、装载时间线与内存剧场、PLT/GOT 电话交换台与 SONAME 档案链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线、本地 ELF 自由探索与挑战模式。
+            从序章到第 10 章，11 个单元都由真实产物驱动：ELF 头字节显微镜、文件地图与视角透镜、编译、静态链接工作台、链接脚本布局沙盘、装载单图与内存剧场、PLT/GOT 单样本连线与 SONAME 链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线、本地 ELF 自由探索与挑战模式。
           </p>
         </div>
 

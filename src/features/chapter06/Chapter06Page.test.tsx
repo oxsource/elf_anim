@@ -56,7 +56,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
 
     const overview = screen.getByTestId('load-overview');
     expect(overview).toHaveTextContent('01 · Overview');
-    expect(overview).toHaveTextContent('先看全貌：内核只看程序头');
+    expect(overview).toHaveTextContent('先看全貌');
 
     const globalFlow = within(overview).getByTestId('overview-global-flow');
     expect(globalFlow).toHaveTextContent('磁盘 ELF 文件');
@@ -246,7 +246,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
 
     const cta = screen.getByTestId('summary-to-ch07');
     expect(cta).toHaveAttribute('href', '/ch/07');
-    expect(cta).toHaveTextContent('下一章：动态链接 · 第一次调用 puts 与 SONAME 链');
+    expect(cta).toHaveTextContent('下一章：动态链接');
   });
 
   it('respects prefers-reduced-motion by disabling 3D while keeping the 2D overview', async () => {

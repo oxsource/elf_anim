@@ -235,7 +235,7 @@ export function ModuleFlow({
     >
       <SectionHeading
         eyebrow="02 · Module puzzle"
-        title="一张拼接流程：多个 .o / .a 怎样变成可执行 calc"
+        title="一张拼接流程"
         description="三栏分别是真实输入模块及其贡献给输出节的拼图片段、链接器据此完成的符号决议 / 同名节合并 / 重定位、最终 calc 的输出节。所有关系同时展开，不分步播放；每个源码 / 符号 / 字节的细节在 03 源码到 ELF中展开。"
         right={
           <span className="mono-chip">

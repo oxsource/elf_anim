@@ -138,7 +138,7 @@ export function RuntimeRelay({ data }: { data: RuntimeDataSet }) {
     >
       <SectionHeading
         eyebrow="Runtime relay"
-        title="运行时接力：main 之前谁在跑？main 返回后去了哪？"
+        title="运行时接力"
         description="真实读取 runtime 与 runtime_order 的 e_entry、_start 指令、GOT、.init_array/.fini_array（连同 R_X86_64_RELATIVE addend）、atexit 处理器与 PT_TLS，再按真实 run.stdout 的顺序逐步走完 _start → __libc_start_main → 初始化 → main → exit → atexit → fini_array → _exit。glibc 内部流程以参考实现标注。"
         right={
           <>

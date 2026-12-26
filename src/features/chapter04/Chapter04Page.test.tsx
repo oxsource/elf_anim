@@ -47,7 +47,7 @@ describe('Chapter 04 · static link workbench', () => {
 
     const section = screen.getByTestId('symbol-resolution');
     expect(section).toHaveTextContent('04 · Symbol resolution');
-    expect(section).toHaveTextContent('符号决议：强定义、弱定义与重复定义');
+    expect(section).toHaveTextContent('符号决议');
     expect(screen.queryByTestId('symbol-resolution-table')).toBeNull();
     expect(screen.queryByTestId('sym-weak_only')).toBeNull();
     expect(screen.queryByTestId('sym-override')).toBeNull();
@@ -123,7 +123,7 @@ describe('Chapter 04 · static link workbench', () => {
 
     const section = screen.getByTestId('patch-section');
     expect(section).toHaveTextContent('05 · Relocation');
-    expect(section).toHaveTextContent('重定位的过程：三种经典类型怎样写入字节');
+    expect(section).toHaveTextContent('重定位的过程');
     expect(section).not.toHaveTextContent('教学');
     expect(section).not.toHaveTextContent('教学决议');
     expect(screen.getByTestId('patch-summary')).toHaveTextContent('真实 calc 字节校验：8 / 8');
@@ -239,7 +239,7 @@ describe('Chapter 04 · static link workbench', () => {
     expect(screen.queryByText('输入顺序与 libcalc.a：链接器只看“此刻谁还没定义”')).toBeNull();
     const puzzle = screen.getByTestId('module-puzzle');
     expect(puzzle).toHaveTextContent('02 · Module puzzle');
-    expect(puzzle).toHaveTextContent('一张拼接流程：多个 .o / .a 怎样变成可执行 calc');
+    expect(puzzle).toHaveTextContent('一张拼接流程');
     expect(puzzle).not.toHaveTextContent('第 1 / 4 步');
     expect(puzzle.querySelector('[data-testid^="link-puzzle-step-"]')).toBeNull();
     expect(screen.queryByTestId('link-walkthrough-play')).toBeNull();
@@ -338,7 +338,7 @@ describe('Chapter 04 · static link workbench', () => {
     // 03 源码到 ELF: four-column detail follows the module puzzle.
     const lineageSection = screen.getByTestId('calc-lineage-section');
     expect(lineageSection).toHaveTextContent('03 · Source to ELF');
-    expect(lineageSection).toHaveTextContent('源码到 ELF：calc 静态链接四栏对照');
+    expect(lineageSection).toHaveTextContent('源码到 ELF');
     expect(within(lineageSection).getByTestId('calc-lineage-summary')).toHaveTextContent(
       '8 条可写重定位 · 真实 8 / 8 · 教学 6 / 8',
     );
@@ -362,7 +362,7 @@ describe('Chapter 04 · static link workbench', () => {
     // 06 Wrap-up: concise symbol-resolution + relocation recap and next-chapter CTA.
     const summary = screen.getByTestId('chapter-summary');
     expect(summary).toHaveTextContent('06 · Wrap-up');
-    expect(summary).toHaveTextContent('小结：符号决议与重定位');
+    expect(summary).toHaveTextContent('小结');
     const summarySymbol = within(summary).getByTestId('summary-symbol');
     expect(summarySymbol).toHaveTextContent('强定义覆盖弱定义');
     expect(summarySymbol).toHaveTextContent('calc_strong 退出码 22');

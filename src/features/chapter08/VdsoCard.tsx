@@ -131,7 +131,7 @@ export function RuntimeQuiz() {
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="runtime-quiz" aria-label="运行时小测">
       <SectionHeading
         eyebrow="Check yourself"
-        title="小测：before_main 里为什么能调用 puts，而更早的 printf 不行？"
+        title="小测"
         description="回看时间线第 4–7 步：TLS 初始化 → _init → .init_array → main。"
       />
       <div className="mt-4 space-y-2" role="group" aria-label="小测选项">

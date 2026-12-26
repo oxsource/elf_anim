@@ -159,7 +159,7 @@ export function OverviewSection({ elf, artifactName }: { elf: ParsedElf; artifac
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="常见节与段：成员速查与当前文件实例"
+        title="常见节与段"
         description="下面列出常见成员与关键字段，并以固定的真实文件给出实例：一个 PT_LOAD 往往覆盖多个节，而未分配的节只在文件里存在。"
         right={
           <span className="mono-chip">

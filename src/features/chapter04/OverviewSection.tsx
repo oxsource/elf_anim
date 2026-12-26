@@ -24,7 +24,7 @@ export function OverviewSection({ data }: { data: CalcLinkData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：链接器如何把多个 .o 与 .a 合成 ELF"
+        title="先看全貌"
         description="静态链接先决定“用哪些输入对象、每个符号由谁提供”，再把同名节合并成输出节并分配地址，最后按重定位表回填字节。先建立这张地图，再用真实 calc 按 02 模块拼图与 03 源码到 ELF逐项验证。"
         right={
           <span className="mono-chip">

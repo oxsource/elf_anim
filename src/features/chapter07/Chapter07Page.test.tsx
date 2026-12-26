@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../app/App';
@@ -16,24 +16,11 @@ function renderAt(path: string) {
   );
 }
 
-function el<T extends Element>(selector: string): T {
-  const found = document.querySelector(selector);
-  if (!found) throw new Error(`missing element: ${selector}`);
-  return found as T;
-}
-
 async function waitForChapter() {
-  await screen.findByTestId('plt-workbench', {}, { timeout: 8000 });
-  await screen.findByTestId('plt-step-title');
-  expect(screen.getByTestId('plt-switchboard')).toBeInTheDocument();
-}
-
-function text(testId: string): string {
-  return screen.getByTestId(testId).textContent ?? '';
-}
-
-function counter(): string {
-  return text('plt-step-counter');
+  await screen.findByTestId('dyn-overview', {}, { timeout: 8000 });
+  await screen.findByTestId('plt-got-flow');
+  await screen.findByTestId('soname-version-panel');
+  await screen.findByTestId('chapter-summary');
 }
 
 beforeEach(() => {
@@ -47,375 +34,330 @@ afterEach(() => {
   resetSamplesCache();
 });
 
-describe('Chapter 07 · PLT/GOT switchboard and dynamic linking labs', () => {
-  it('defaults to real greet_lazy and walks a lazy first call: GOT stub → .plt → PLT0 → resolve → GOT write-back', async () => {
+describe('Chapter 07 · single-sample dynamic linking with greet_lazy + libgreet.so.1', () => {
+  it('opens with overview, one global flow and no source map section', async () => {
     renderAt('/ch/07');
     await waitForChapter();
 
-    expect(screen.getByTestId('plt-binary-greet_lazy')).toHaveAttribute('aria-pressed', 'true');
-    expect(counter()).toBe('步骤 1 / 11');
-    expect(text('plt-step-title')).toContain('mprotect 保护 RELRO 页面');
-    expect(text('plt-step-caption')).toContain('partial RELRO');
-    expect(text('plt-step-caption')).toContain('0x3db0');
-    expect(el('[data-testid="plt-switchboard"]').getAttribute('data-active-node')).toBe('relro');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('动态链接');
+    const overview = screen.getByTestId('dyn-overview');
+    expect(overview).toHaveTextContent('01 · Overview');
+    expect(overview).toHaveTextContent('先看全貌');
+    const bridge = within(overview).getByTestId('overview-bridge');
+    expect(bridge).toHaveTextContent('承接第 6 章');
+    expect(bridge).toHaveTextContent('greet_lazy');
+    expect(bridge).toHaveTextContent('libgreet.so.1');
+    expect(bridge).toHaveTextContent('/lib64/ld-linux-x86-64.so.2');
+    expect(within(overview).getByTestId('overview-ch06-link')).toHaveAttribute('href', '/ch/06');
+    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute('href', '/ch/02');
 
-    // Step 2: real call instruction.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(counter()).toBe('步骤 2 / 11');
-    expect(text('plt-step-title')).toContain('call 进入 greet@plt');
-    expect(text('plt-step-caption')).toContain('e8 ad fe ff ff');
-    expect(text('plt-step-caption')).toContain('0x11be');
-    expect(text('plt-step-title')).not.toContain('第二次');
-    expect(text('plt-bytes')).toContain('f3 0f 1e fa ff 25 86 2f 00 00');
+    const globalFlow = within(overview).getByTestId('overview-global-flow');
+    expect(globalFlow).toHaveTextContent('磁盘 ELF 文件');
+    expect(globalFlow).toHaveTextContent('ld.so 装载与核对');
+    expect(globalFlow).toHaveTextContent('CPU 执行');
+    expect(globalFlow).toHaveTextContent('① execve → ld.so');
+    expect(globalFlow).toHaveTextContent('② ld.so → CPU');
+    expect(within(globalFlow).getByTestId('flow-disk')).toHaveTextContent(
+      'DT_NEEDED[0] libgreet.so.1',
+    );
+    expect(within(globalFlow).getByTestId('flow-disk')).toHaveTextContent('DT_RUNPATH $ORIGIN');
+    expect(within(globalFlow).getByTestId('flow-disk')).toHaveTextContent('PT_INTERP');
+    expect(within(globalFlow).getByTestId('flow-memory')).toHaveTextContent('VERNEED → GREET_1.0');
+    expect(within(globalFlow).getByTestId('flow-memory')).toHaveTextContent('VERDEF → GREET_1.0');
+    expect(within(globalFlow).getByTestId('flow-cpu')).toHaveTextContent('call 0x11be');
+    expect(within(globalFlow).getByTestId('flow-cpu')).toHaveTextContent('e8 ad fe ff ff');
+    expect(within(globalFlow).getByTestId('flow-cpu')).toHaveTextContent('base + 0x1119');
+    expect(within(globalFlow).getByTestId('flow-cpu')).toHaveTextContent(
+      'Hello, ELF! (from libgreet.so.1)',
+    );
+    expect(within(globalFlow).getByTestId('flow-cpu')).toHaveTextContent('exit 0');
 
-    // Step 3: .plt.sec stub.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('.plt.sec 桩');
-    expect(text('plt-step-caption')).toContain('0x4000');
-    expect(el('[data-testid="plt-switchboard"]').getAttribute('data-active-node')).toBe('pltsec');
+    expect(within(overview).getByTestId('overview-read')).toHaveTextContent('PT_DYNAMIC');
+    expect(within(overview).getByTestId('overview-read')).toHaveTextContent('DT_NEEDED');
+    expect(within(overview).getByTestId('overview-write')).toHaveTextContent('PT_GNU_RELRO');
+    expect(within(overview).getByTestId('overview-facts')).toHaveTextContent('greet_lazy 17592 B');
+    expect(within(overview).getByTestId('overview-facts')).toHaveTextContent(
+      'libgreet.so.1 17192 B',
+    );
+    expect(within(overview).getByTestId('overview-facts')).toHaveTextContent('DT_RUNPATH');
+    expect(within(overview).getByTestId('overview-facts')).toHaveTextContent('exit 0');
 
-    // Step 4: GOT still points to the .plt push stub 0x1030.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('GOT 槽还没填好');
-    expect(text('plt-step-caption')).toContain('0x00001030');
-    expect(text('got-row-3')).toContain('0x00001030');
-    expect(el('[data-testid="got-row-3"]').className).toContain('bg-dyn/10');
-
-    // Step 5: .plt push stub.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('push 0');
-    expect(text('plt-step-caption')).toContain('push 0');
-    expect(text('plt-step-caption')).toContain('0x1030');
-
-    // Step 6: PLT0.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('PLT0');
-    expect(text('plt-step-caption')).toContain('link_map');
-    expect(text('plt-step-caption')).toContain('0x3ff0');
-    expect(text('plt-step-caption')).toContain('0x3ff8');
-
-    // Step 7: resolver.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('_dl_runtime_resolve');
-    expect(text('plt-step-caption')).toContain('.rela.plt[0]');
-    expect(text('plt-step-caption')).toContain('greet@GREET_1.0');
-    expect(text('plt-step-log')).toContain('st_value=0x1119');
-    expect(text('plt-step-log')).toContain('R_X86_64_JUMP_SLOT');
-
-    // Step 8: write-back to GOT, and only the greet slot changes.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('回填 GOT');
-    expect(text('got-row-3')).toContain('libgreet.so.1!greet');
-    expect(text('got-row-3')).toContain('base + 0x1119');
-    expect(text('got-row-4')).toContain('0x00001040');
-    expect(text('got-row-5')).toContain('0x00001050');
-
-    // Step 9–10: enter library and return.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('libgreet.so.1!greet');
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('返回调用点');
-
-    // Step 11: hypothetical second call is clearly labelled 教学模拟.
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(counter()).toBe('步骤 11 / 11');
-    expect(text('plt-step-title')).toContain('第二次调用（教学假设）');
-    expect(text('plt-step-caption')).toContain('教学假设');
-    expect(text('plt-timeline')).toContain('教学模拟');
-    expect(screen.getByTestId('plt-step-next')).toBeDisabled();
-
-    // Keyboard controls on the workbench.
-    const workbench = screen.getByTestId('plt-workbench');
-    fireEvent.keyDown(workbench, { key: 'Home' });
-    expect(counter()).toBe('步骤 1 / 11');
-    fireEvent.keyDown(workbench, { key: 'End' });
-    expect(counter()).toBe('步骤 11 / 11');
-    fireEvent.keyDown(workbench, { key: 'ArrowLeft' });
-    expect(counter()).toBe('步骤 10 / 11');
-    fireEvent.keyDown(workbench, { key: 'ArrowRight' });
-    expect(counter()).toBe('步骤 11 / 11');
-
-    // Real RELRO / permission evidence for greet_lazy.
-    const perms = text('plt-perms');
-    expect(perms).toContain('PT_GNU_RELRO: 0x3db0 + 0x250');
-    expect(perms).toContain('0x003000–0x004000');
-    expect(perms).toContain('r--p');
-    expect(perms).toContain('rw-p');
-    expect(perms).toContain('partial RELRO');
-    expect(perms).toContain('无 BIND_NOW');
-    expect(perms).not.toContain('DT_FLAGS: BIND_NOW');
+    // 03 Source to ELF was removed; only one case sample and no old lab controls remain.
+    expect(screen.queryByTestId('greet-source-map')).not.toBeInTheDocument();
+    expect(screen.queryByText(/03 · Source to ELF/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/greet_norelro|greet_nopie|greet_rpath|greet_badrunpath/),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/alt_good|alt_badver|alt_unversioned|GREET_2.0/),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/dlopen|ifunc_demo|LD_PRELOAD 抢占/)).not.toBeInTheDocument();
+    for (const oldTestId of [
+      'plt-workbench',
+      'plt-switchboard',
+      'plt-binary-greet_lazy',
+      'plt-step-next',
+      'plt-step-play',
+      'plt-step-counter',
+      'plt-timeline',
+      'soname-panel',
+      'soname-scenario-normal',
+      'search-lab',
+      'search-binary-greet_lazy',
+      'version-lab',
+      'version-candidate-alt_badver',
+      'dlopen-card',
+      'ifunc-card',
+      'ld-debug-card',
+    ]) {
+      expect(screen.queryByTestId(oldTestId)).not.toBeInTheDocument();
+    }
   });
 
-  it('switches to NOW/full RELRO, no-RELRO, second-call fast path and printf flow', async () => {
+  it('explains PLT resolution with a chapter-2 linking-view style structure map and nine connected steps', async () => {
     renderAt('/ch/07');
     await waitForChapter();
 
-    // NOW + full RELRO: 7 steps, no lazy resolver.
-    fireEvent.click(screen.getByTestId('plt-binary-greet'));
-    expect(counter()).toBe('步骤 1 / 7');
-    expect(text('plt-step-title')).toContain('BIND_NOW');
-    expect(text('plt-step-caption')).toContain('DT_FLAGS: BIND_NOW');
-    expect(text('plt-step-caption')).toContain('DT_FLAGS_1: NOW');
-    expect(text('got-row-3')).toContain('libgreet.so.1!greet');
-    expect(text('got-row-4')).toContain('libc.so.6!printf');
-    expect(text('plt-perms')).toContain('DT_FLAGS: BIND_NOW');
-    expect(text('plt-perms')).toContain('DT_FLAGS_1: NOW');
-    expect(text('plt-perms')).toContain('PT_GNU_RELRO: 0x3d88 + 0x278');
+    const flowPanel = screen.getByTestId('plt-got-flow');
+    expect(flowPanel).toHaveTextContent('02 · PLT / GOT flow');
+    expect(flowPanel).toHaveTextContent('解析连线');
+    expect(flowPanel).toHaveTextContent('沿用第 2 章 Linking view 的内存结构视图');
 
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(counter()).toBe('步骤 2 / 7');
-    expect(text('plt-step-title')).toContain('mprotect');
-    expect(text('plt-step-caption')).toContain('full RELRO');
-    expect(text('plt-step-caption')).toContain('r--p');
-    expect(text('got-row-3')).toContain('r--p');
-    fireEvent.click(screen.getByTestId('plt-step-dot-4'));
-    expect(text('plt-step-title')).toContain('GOT 已解析');
-    expect(text('plt-step-title')).toContain('不经过 .plt 或解析器');
+    const diagram = within(flowPanel).getByTestId('plt-flow-diagram');
+    const trace = within(diagram).getByTestId('plt-resolve-trace');
+    const structure = within(trace).getByTestId('plt-resolve-diagram');
+    const stepsPane = within(trace).getByTestId('plt-resolve-steps');
 
-    // No RELRO: lazy again, but no mprotect step and the GOT page stays rw-p.
-    fireEvent.click(screen.getByTestId('plt-binary-greet_norelro'));
-    expect(counter()).toBe('步骤 1 / 10');
-    expect(text('plt-step-title')).toContain('call 进入 greet@plt');
-    expect(text('plt-perms')).toContain('不存在');
-    expect(text('plt-perms')).toContain('无 BIND_NOW');
-    expect(text('got-row-3')).toContain('rw-p');
+    // Chapter 2 linking-view style memory structure: real ELF tables connected by numbered arrows.
+    expect(structure).toHaveTextContent('内存结构视图 · ELF 表与 GOT 连线');
+    expect(within(structure).getByTestId('plt-resolve-node-main')).toHaveTextContent(
+      '0x11be → 0x1070',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-main')).toHaveTextContent(
+      'e8 ad fe ff ff',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-pltsec')).toHaveTextContent(
+      'jmp [rip+rel32]',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-got')).toHaveTextContent(
+      'init 0x00001030 → .plt 0x1030',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-push')).toHaveTextContent(
+      'push 0; jmp PLT0',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-plt0')).toHaveTextContent(
+      'push [GOT+8 = 0x3ff0]',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-plt0')).toHaveTextContent(
+      'jmp [GOT+16 = 0x3ff8]',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-rela')).toHaveTextContent(
+      '.rela.plt[0] → .dynsym #2',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-rela')).toHaveTextContent(
+      'r_offset 0x4000 · sym #2',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-resolver')).toHaveTextContent(
+      '_dl_runtime_resolve',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-libdynsym')).toHaveTextContent(
+      'libgreet.so.1 .dynsym',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-libdynsym')).toHaveTextContent(
+      'greet@@GREET_1.0',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-libdynsym')).toHaveTextContent(
+      'st_value 0x1119',
+    );
+    expect(within(structure).getByTestId('plt-resolve-node-libtext')).toHaveTextContent(
+      'base + 0x1119',
+    );
 
-    // Back to greet_lazy, second call fast path starts with GOT already filled.
-    fireEvent.click(screen.getByTestId('plt-binary-greet_lazy'));
-    fireEvent.click(screen.getByTestId('plt-call-second'));
-    expect(counter()).toBe('步骤 1 / 6');
-    expect(text('got-row-3')).toContain('base + 0x1119');
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    expect(text('plt-step-title')).toContain('第二次调用');
-    expect(text('plt-step-caption')).toContain('教学假设');
-    fireEvent.click(screen.getByTestId('plt-step-dot-3'));
-    expect(text('plt-step-title')).toContain('GOT 已填好');
-    expect(text('plt-step-caption')).toContain('全部跳过');
+    for (const arrow of [
+      'call',
+      'got-jump',
+      'got-initial',
+      'plt-push',
+      'plt0-resolver',
+      'resolver-rela',
+      'rela-lib',
+      'write-got',
+      'enter-lib',
+      'return-main',
+    ]) {
+      expect(within(structure).getByTestId(`plt-resolve-arrow-${arrow}`)).toHaveAttribute(
+        'data-visible',
+        'true',
+      );
+    }
+    expect(structure.querySelectorAll('[data-testid^="plt-resolve-arrow-"]')).toHaveLength(10);
+    expect(within(structure).getByTestId('plt-resolve-arrow-return-main')).toHaveTextContent(
+      '返回 main',
+    );
+    expect(within(structure).getByTestId('plt-resolve-arrow-write-got')).toHaveTextContent(
+      '回填 GOT',
+    );
 
-    // printf flow: real call site 0x11d9, symbolic libc target.
-    fireEvent.click(screen.getByTestId('plt-call-first'));
-    fireEvent.click(screen.getByTestId('plt-symbol-printf'));
-    expect(counter()).toBe('步骤 1 / 11');
-    fireEvent.click(screen.getByTestId('plt-step-dot-1'));
-    expect(text('plt-step-caption')).toContain('e8 a2 fe ff ff');
-    expect(text('plt-step-caption')).toContain('0x11d9');
-    fireEvent.click(screen.getByTestId('plt-step-dot-6'));
-    expect(text('plt-step-title')).toContain('printf@GLIBC_2.2.5');
-    expect(text('plt-step-caption')).toContain('libc.so.6');
-    fireEvent.click(screen.getByTestId('plt-step-dot-7'));
-    expect(text('got-row-4')).toContain('libc.so.6!printf');
-    expect(text('got-row-3')).toContain('0x00001030');
+    // All 9 steps remain visible at once in the right-hand record; no step controls.
+    expect(within(trace).getByTestId('plt-resolve-steps')).toHaveTextContent('9 步同时展示');
+    expect(within(stepsPane).getAllByTestId(/^plt-flow-step-/)).toHaveLength(9);
+    expect(within(stepsPane).getByTestId('plt-flow-step-call-greet')).toHaveTextContent('0x11be');
+    expect(within(stepsPane).getByTestId('plt-flow-step-call-greet')).toHaveTextContent(
+      'e8 ad fe ff ff',
+    );
+    expect(within(stepsPane).getByTestId('plt-flow-step-plt-sec')).toHaveTextContent('0x1070');
+    expect(within(stepsPane).getByTestId('plt-flow-step-got-initial')).toHaveTextContent(
+      'GOT 0x4000',
+    );
+    expect(within(stepsPane).getByTestId('plt-flow-step-plt0')).toHaveTextContent('0x1020');
+    expect(within(stepsPane).getByTestId('plt-flow-step-resolve')).toHaveTextContent(
+      '.rela.plt[0]',
+    );
+    expect(within(stepsPane).getByTestId('plt-flow-step-write-got')).toHaveTextContent(
+      'GOT 0x4000',
+    );
+    expect(within(stepsPane).getByTestId('plt-flow-step-enter-lib')).toHaveTextContent(
+      'base + 0x1119',
+    );
+    expect(within(stepsPane).getByTestId('plt-flow-step-return-main')).toHaveTextContent('0x11c3');
 
-    // greet_version flow uses its own GOT slot and real call site 0x11c3.
-    fireEvent.click(screen.getByTestId('plt-symbol-greet_version'));
-    fireEvent.click(screen.getByTestId('plt-step-dot-1'));
-    expect(text('plt-step-caption')).toContain('e8 c8 fe ff ff');
-    expect(text('plt-step-caption')).toContain('0x11c3');
+    const bytes = within(structure).getByTestId('plt-byte-evidence');
+    expect(within(bytes).getByTestId('plt-byte-plt-sec')).toHaveTextContent(
+      'f3 0f 1e fa ff 25 86 2f 00 00 66 0f 1f 44 00 00',
+    );
+    expect(within(bytes).getByTestId('plt-byte-plt-push')).toHaveTextContent(
+      'f3 0f 1e fa 68 00 00 00 00 e9 e2 ff ff ff 66 90',
+    );
+    expect(within(bytes).getByTestId('plt-byte-plt0')).toHaveTextContent(
+      'ff 35 ca 2f 00 00 ff 25 cc 2f 00 00 0f 1f 40 00',
+    );
+    expect(within(bytes).getByTestId('plt-byte-got')).toHaveTextContent('30 10 00 00 00 00 00 00');
+
+    const mechanism = within(diagram).getByTestId('plt-resolve-mechanism');
+    expect(
+      stepsPane.compareDocumentPosition(mechanism) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(within(stepsPane).queryByTestId('plt-resolve-mechanism')).not.toBeInTheDocument();
+    expect(mechanism).toHaveTextContent('PLT 解析机制（重点）');
+    expect(mechanism).toHaveTextContent('r_offset=0x4000');
+    expect(mechanism).toHaveTextContent('r_info→.dynsym #2');
+    expect(mechanism).toHaveTextContent('greet@GREET_1.0');
+    expect(mechanism).toHaveTextContent('libgreet.so.1 基址 + 0x1119');
+    expect(mechanism).toHaveTextContent('partial RELRO');
+    expect(mechanism).toHaveTextContent('[0x3000, 0x4000)');
+
+    expect(within(diagram).queryByTestId('plt-flow-second-call')).not.toBeInTheDocument();
+    expect(screen.queryByText(/快速路径|第二次调用/)).not.toBeInTheDocument();
+    expect(diagram.querySelector('[data-testid^="plt-flow-column-"]')).toBeNull();
+    expect(screen.queryByTestId('plt-step-next')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plt-step-prev')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plt-step-play')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plt-step-dot-0')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('plt-call-second')).not.toBeInTheDocument();
+
+    const got = within(flowPanel).getByTestId('plt-got-slots');
+    expect(got).toHaveTextContent('GOT[0] · _DYNAMIC');
+    expect(got).toHaveTextContent('GOT[3] · greet@GREET_1.0');
+    expect(got).toHaveTextContent('0x00001030');
+    expect(got).toHaveTextContent('rw-p');
+    expect(within(got).getByTestId('got-slot-0')).toHaveTextContent('r--p');
+    expect(within(got).getByTestId('got-slot-3')).toHaveTextContent('libgreet.so.1!greet');
+
+    const relro = within(flowPanel).getByTestId('plt-relro');
+    expect(relro).toHaveTextContent('0x3db0 + 0x250');
+    expect(relro).toHaveTextContent('[0x3000, 0x4000) → r--p');
+    expect(relro).toHaveTextContent('lazy · 无 BIND_NOW');
+    expect(relro).toHaveTextContent('BIND_NOW');
+    expect(relro).toHaveTextContent('printf GOT 0x3fd8');
+
+    const relocations = within(flowPanel).getByTestId('plt-relocations');
+    expect(relocations).toHaveTextContent('greet@GREET_1.0');
+    expect(relocations).toHaveTextContent('R_X86_64_JUMP_SLOT');
+    expect(relocations).toHaveTextContent('r_offset 0x4000');
+    expect(relocations).toHaveTextContent('printf@GLIBC_2.2.5');
+    expect(relocations).toHaveTextContent('greet_version@GREET_1.0');
+    expect(relocations).toHaveTextContent('8 项');
+    expect(within(relocations).getByTestId('plt-readelf')).toHaveTextContent('(NEEDED)');
+    expect(within(relocations).getByTestId('plt-readelf')).toHaveTextContent('R_X86_64_JUMP_SLOT');
   });
 
-  it('explains the SONAME archive chain with real dynamic tags and loader experiments', async () => {
+  it('ties DT_NEEDED / SONAME / RUNPATH / VERNEED / VERDEF together with the real run', async () => {
     renderAt('/ch/07');
     await waitForChapter();
-    const panel = screen.getByTestId('soname-panel');
-    expect(within(panel).getByTestId('soname-chain').textContent).toContain('DT_NEEDED [0] = libgreet.so.1');
-    expect(within(panel).getByTestId('soname-chain').textContent).toContain('DT_RUNPATH = $ORIGIN');
-    expect(within(panel).getByTestId('soname-chain').textContent).toContain('DT_SONAME = libgreet.so.1');
-    expect(text('soname-consumer-tags')).toContain('NEEDED');
-    expect(text('soname-consumer-tags')).toContain('[libgreet.so.1]');
-    expect(text('soname-consumer-tags')).toContain('[$ORIGIN]');
-    expect(text('soname-library-tags')).toContain('[libgreet.so.1]');
-    expect(text('soname-verdict')).toContain('DT_SONAME');
-    expect(text('soname-exp-search_greet_lazy_default_nopreload')).toContain('greet_version=12');
-    expect(text('soname-build-chain')).toContain('ln -sf libgreet.so.1 libgreet.so');
 
-    // Without SONAME the link-time filename goes into DT_NEEDED.
-    fireEvent.click(screen.getByTestId('soname-scenario-nosoname'));
-    expect(text('soname-chain')).toContain('DT_NEEDED [0] = libgreet_nosoname.so');
-    expect(text('soname-chain')).toContain('DT_SONAME = （未设置）');
-    expect(text('soname-verdict')).toContain('没有 DT_SONAME');
-    expect(text('soname-verdict')).toContain('libgreet_nosoname.so');
-    expect(text('soname-exp-nosoname_run')).toContain('from libgreet_nosoname.so');
+    const panel = screen.getByTestId('soname-version-panel');
+    expect(panel).toHaveTextContent('03 · SONAME & versions');
+    expect(within(panel).getByRole('heading', { level: 2 })).toHaveTextContent('DT_NEEDED');
+    const buildChain = within(panel).getByTestId('soname-build-chain');
+    expect(buildChain).toHaveTextContent('DT_SONAME = libgreet.so.1');
+    expect(buildChain).toHaveTextContent('DT_NEEDED[0] = libgreet.so.1');
+    expect(buildChain).toHaveTextContent('DT_NEEDED[1] = libc.so.6');
+    expect(buildChain).toHaveTextContent('-lgreet');
+    expect(buildChain.querySelectorAll('li')).toHaveLength(4);
+    expect(buildChain).toHaveTextContent('ln -sf libgreet.so.1 libgreet.so');
+    expect(buildChain).toHaveTextContent('greet_lazy');
 
-    // RPATH variant: DT_RPATH instead of DT_RUNPATH, BIND_NOW via tag 0x18.
-    fireEvent.click(screen.getByTestId('soname-scenario-rpath'));
-    expect(text('soname-consumer-tags')).toContain('RPATH');
-    expect(text('soname-consumer-tags')).toContain('[$ORIGIN]');
-    expect(text('soname-consumer-tags')).toContain('BIND_NOW');
-    expect(text('soname-consumer-tags')).not.toContain('RUNPATH');
-    expect(text('soname-verdict')).toContain('RPATH 先于 LD_LIBRARY_PATH');
-    expect(text('soname-exp-search_greet_rpath_alt_good_nopreload')).toContain('greet_version=12');
+    const runtime = within(panel).getByTestId('soname-runtime-chain');
+    expect(runtime).toHaveTextContent('PT_INTERP /lib64/ld-linux-x86-64.so.2');
+    expect(runtime).toHaveTextContent('DT_RUNPATH $ORIGIN');
+    expect(runtime).toHaveTextContent('greet/libgreet.so.1');
+    expect(within(runtime).getByTestId('search-step-runpath')).toHaveTextContent('当前命中');
+    expect(within(runtime).getByTestId('search-step-preload')).toHaveTextContent('未设置');
+    expect(within(runtime).getByTestId('search-step-ldpath')).toHaveTextContent('未设置');
+    const run = within(runtime).getByTestId('search-run');
+    expect(run).toHaveTextContent('./greet_lazy ELF');
+    expect(run).toHaveTextContent('exit 0');
+    expect(run).toHaveTextContent('Hello, ELF! (from libgreet.so.1)');
+    expect(run).toHaveTextContent('greet_version=12');
+    const debug = runtime.querySelector('[data-testid="ld-debug-excerpt"]');
+    expect(debug?.textContent).toContain("normal symbol `greet' [GREET_1.0]");
+    expect(debug?.textContent).toContain('<repo>/greet/libgreet.so.1');
 
-    // Broken RUNPATH: real loader error, fixed by LD_LIBRARY_PATH=.
-    fireEvent.click(screen.getByTestId('soname-scenario-badrunpath'));
-    expect(text('soname-verdict')).toContain('cannot open shared object file');
-    expect(text('soname-exp-search_greet_badrunpath_default_nopreload')).toContain('exit 127');
-    expect(text('soname-exp-search_greet_badrunpath_default_nopreload')).toContain('libgreet.so.1: cannot open shared object file');
-    expect(text('soname-exp-search_greet_badrunpath_dot_nopreload')).toContain('greet_version=12');
+    const version = within(panel).getByTestId('version-match');
+    expect(version).toHaveTextContent('VERNEEDNUM 2');
+    expect(version).toHaveTextContent('VERDEFNUM 2');
+    expect(version).toHaveTextContent('GREET_1.0');
+    expect(version).toHaveTextContent('greet@@GREET_1.0 @ 0x1119');
+    expect(version).toHaveTextContent('greet_version@@GREET_1.0 @ 0x114e');
+    expect(within(version).getByTestId('version-verdict')).toHaveAttribute('data-status', 'match');
+    expect(within(version).getByTestId('version-verdict')).toHaveTextContent('版本匹配');
+    expect(within(version).getByTestId('version-row-2')).toHaveTextContent('greet@GREET_1.0');
+    expect(within(version).getByTestId('version-row-6')).toHaveTextContent(
+      'greet_version@GREET_1.0',
+    );
+    const greetMap = within(version).getByTestId('greet-map-details');
+    expect(greetMap).toHaveTextContent('GREET_1.0');
+    expect(greetMap).toHaveTextContent('global:');
+    expect(greetMap).toHaveTextContent('local:');
+
+    expect(screen.queryByTestId('version-candidate-libgreet')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('soname-scenario-normal')).not.toBeInTheDocument();
   });
 
-  it('runs the real search-path matrix (RUNPATH vs RPATH, LD_LIBRARY_PATH, LD_PRELOAD, version mismatch)', async () => {
+  it('keeps only the wrap-up chain and CTA, without boundary or verification blocks', async () => {
     renderAt('/ch/07');
     await waitForChapter();
 
-    // Default: RUNPATH=$ORIGIN finds the adjacent lib.
-    expect(text('search-command')).toContain('./greet_lazy ELF');
-    expect(text('search-result-exit')).toContain('exit 0');
-    expect(text('search-stdout')).toContain('greet_version=12');
-    expect(text('search-result')).toContain('RUNPATH=$ORIGIN 命中');
-    expect(text('search-verdict')).toContain('DT_RUNPATH=$ORIGIN');
-    expect(el('[data-testid="search-ladder-runpath-runpath"]').getAttribute('data-state')).toBe('hit');
-    expect(el('[data-testid="search-ladder-rpath-rpath"]').getAttribute('data-state')).toBe('hit');
+    const summary = screen.getByTestId('chapter-summary');
+    expect(summary).toHaveTextContent('04 · Wrap-up');
+    const chain = within(summary).getByTestId('summary-chain');
+    expect(chain).toHaveTextContent('main 0x11be: e8 ad fe ff ff → .plt.sec 0x1070');
+    expect(chain).toHaveTextContent('GOT 0x4000 初值 0x00001030 = push 0');
+    expect(chain).toHaveTextContent('libgreet.so.1 DT_SONAME = libgreet.so.1');
+    expect(chain).toHaveTextContent('greet_lazy DT_NEEDED = libgreet.so.1 + libc.so.6');
+    expect(chain).toHaveTextContent('DT_RUNPATH = $ORIGIN → greet/libgreet.so.1');
+    expect(chain).toHaveTextContent('GREET_1.0');
+    expect(chain).toHaveTextContent('greet@@GREET_1.0 @ 0x1119');
 
-    // RUNPATH loses to LD_LIBRARY_PATH: alt_good version 777.
-    fireEvent.click(screen.getByTestId('search-ldpath-alt_good'));
-    expect(text('search-command')).toContain('LD_LIBRARY_PATH=alt_good ./greet_lazy ELF');
-    expect(text('search-stdout')).toContain('from alt_good/libgreet.so.1');
-    expect(text('search-stdout')).toContain('greet_version=777');
-    expect(text('search-result')).toContain('LD_LIBRARY_PATH 胜出');
-    expect(el('[data-testid="search-ladder-runpath-ld_library_path"]').getAttribute('data-state')).toBe('hit');
-    expect(el('[data-testid="search-ladder-runpath-runpath"]').getAttribute('data-state')).toBe('skip');
-    expect(el('[data-testid="search-ladder-rpath-ld_library_path"]').getAttribute('data-state')).toBe('skip');
+    expect(within(summary).queryByTestId('summary-boundary')).not.toBeInTheDocument();
+    expect(within(summary).queryByTestId('summary-verify')).not.toBeInTheDocument();
+    expect(within(summary).queryByTestId('summary-run')).not.toBeInTheDocument();
+    expect(within(summary).queryByTestId('build-commands')).not.toBeInTheDocument();
+    expect(summary).not.toHaveTextContent('真实产物与参考实现的边界');
+    expect(summary).not.toHaveTextContent('真实运行与复验');
 
-    // RPATH wins over LD_LIBRARY_PATH: the same env var now loads $ORIGIN's lib.
-    fireEvent.click(screen.getByTestId('search-binary-greet_rpath'));
-    expect(text('search-command')).toContain('LD_LIBRARY_PATH=alt_good ./greet_rpath ELF');
-    expect(text('search-stdout')).toContain('from libgreet.so.1');
-    expect(text('search-stdout')).toContain('greet_version=12');
-    expect(text('search-result')).toContain('DT_RPATH 胜出');
-    expect(el('[data-testid="search-ladder-rpath-rpath"]').getAttribute('data-state')).toBe('hit');
-    expect(el('[data-testid="search-ladder-rpath-ld_library_path"]').getAttribute('data-state')).toBe('skip');
-
-    // Broken RUNPATH: LD_LIBRARY_PATH options reset to default/dot.
-    fireEvent.click(screen.getByTestId('search-binary-greet_badrunpath'));
-    expect(text('search-result-exit')).toContain('exit 127');
-    expect(text('search-stderr')).toContain('error while loading shared libraries: libgreet.so.1: cannot open shared object file');
-    expect(text('search-result')).toContain('找不到共享库');
-    expect(el('[data-testid="search-ladder-runpath-ld_library_path"]').getAttribute('data-state')).toBe('skip');
-    expect(el('[data-testid="search-ladder-runpath-runpath"]').getAttribute('data-state')).toBe('miss');
-    expect(el('[data-testid="search-ladder-runpath-cache"]').getAttribute('data-state')).toBe('miss');
-
-    fireEvent.click(screen.getByTestId('search-ldpath-dot'));
-    expect(text('search-result-exit')).toContain('exit 0');
-    expect(text('search-stdout')).toContain('greet_version=12');
-    expect(text('search-result')).toContain('LD_LIBRARY_PATH=. 修复');
-
-    // LD_PRELOAD preemption (even with LD_LIBRARY_PATH=. still preempts).
-    fireEvent.click(screen.getByTestId('search-preload-toggle'));
-    expect(text('search-command')).toContain('LD_PRELOAD=./libgreet_preload.so');
-    expect(text('search-stdout')).toContain('preempted by libgreet_preload.so');
-    expect(text('search-stdout')).toContain('greet_version=99');
-    expect(text('search-result')).toContain('LD_PRELOAD 抢占');
-    expect(el('[data-testid="search-ladder-runpath-preload"]').getAttribute('data-state')).toBe('hit');
-
-    // LD_PRELOAD cannot satisfy a missing DT_NEEDED file.
-    fireEvent.click(screen.getByTestId('search-ldpath-default'));
-    expect(text('search-result-exit')).toContain('exit 127');
-    expect(text('search-result')).toContain('找不到共享库');
-    expect(text('search-verdict')).toContain('LD_PRELOAD');
-
-    // Back to greet_lazy + alt_badver: version check fails, preload does not help.
-    fireEvent.click(screen.getByTestId('search-binary-greet_lazy'));
-    fireEvent.click(screen.getByTestId('search-preload-toggle')); // turn preload off
-    fireEvent.click(screen.getByTestId('search-ldpath-alt_badver'));
-    expect(text('search-result-exit')).toContain('exit 1');
-    expect(text('search-stderr')).toContain("version `GREET_1.0' not found");
-    expect(text('search-result')).toContain('版本检查失败');
-    expect(el('[data-testid="search-ladder-runpath-ld_library_path"]').getAttribute('data-state')).toBe('failed');
-    fireEvent.click(screen.getByTestId('search-preload-toggle')); // preload on, still fails
-    expect(text('search-result-exit')).toContain('exit 1');
-    expect(text('search-verdict')).toContain('LD_PRELOAD 的抢占库也救不了');
-
-    // Unversioned library: warning but succeeds.
-    fireEvent.click(screen.getByTestId('search-preload-toggle'));
-    fireEvent.click(screen.getByTestId('search-ldpath-alt_unversioned'));
-    expect(text('search-result-exit')).toContain('exit 0');
-    expect(text('search-stderr')).toContain('no version information available');
-    expect(text('search-stdout')).toContain('from libgreet.so.1');
-    expect(text('search-result')).toContain('无版本信息');
-  });
-
-  it('matches VERNEED against candidate VERDEF and shows real ld.so diagnostics', async () => {
-    renderAt('/ch/07');
-    await waitForChapter();
-
-    expect(text('version-needs')).toContain('GREET_1.0');
-    expect(text('version-needs')).toContain('GLIBC_2.2.5');
-    expect(text('version-needs')).toContain('GLIBC_2.34');
-    expect(text('version-symbols')).toContain('greet@GREET_1.0');
-    expect(text('version-symbols')).toContain('printf@GLIBC_2.2.5');
-    expect(text('version-scripts')).toContain('GREET_1.0');
-    expect(text('version-scripts')).toContain('GREET_2.0');
-
-    // Default candidate is the mismatching alt_badver library.
-    expect(el('[data-testid="version-verdict"]').getAttribute('data-status')).toBe('missing');
-    expect(text('version-verdict')).toContain('版本不匹配');
-    expect(text('version-verdict')).toContain('GREET_2.0');
-    expect(text('version-stderr')).toContain("version `GREET_1.0' not found");
-    expect(text('version-stderr')).toContain('alt_badver/libgreet.so.1');
-    expect(text('version-candidate-info')).toContain('GREET_2.0');
-
-    fireEvent.click(screen.getByTestId('version-candidate-libgreet'));
-    expect(el('[data-testid="version-verdict"]').getAttribute('data-status')).toBe('match');
-    expect(text('version-verdict')).toContain('版本匹配');
-    expect(text('version-verdict')).toContain('exit 0');
-    expect(text('version-stdout')).toContain('greet_version=12');
-
-    fireEvent.click(screen.getByTestId('version-candidate-alt_good'));
-    expect(el('[data-testid="version-verdict"]').getAttribute('data-status')).toBe('match');
-    expect(text('version-stdout')).toContain('from alt_good/libgreet.so.1');
-    expect(text('version-stdout')).toContain('greet_version=777');
-
-    fireEvent.click(screen.getByTestId('version-candidate-alt_unversioned'));
-    expect(el('[data-testid="version-verdict"]').getAttribute('data-status')).toBe('unversioned');
-    expect(text('version-verdict')).toContain('无版本信息');
-    expect(text('version-verdict')).toContain('.gnu.version_d');
-    expect(text('version-stderr')).toContain('no version information available');
-    expect(text('version-stdout')).toContain('greet_version=12');
-    expect(text('version-candidate-info')).toContain('versionDefs 为空');
-  });
-
-  it('shows the dlopen, LD_DEBUG=bindings and IFUNC extension cards from real artifacts', async () => {
-    renderAt('/ch/07');
-    await waitForChapter();
-
-    const dlopen = text('dlopen-card');
-    expect(dlopen).toContain('dlopen("./libgreet.so.1", RTLD_NOW | RTLD_LOCAL)');
-    expect(dlopen).toContain('NEEDED = libc.so.6');
-    expect(dlopen).toContain('./greet_dlopen ./libgreet.so.1');
-    expect(dlopen).toContain('Hello, dlopen! (from libgreet.so.1)');
-    expect(dlopen).toContain('dlopen failed: ./nowhere/libgreet.so.1: cannot open shared object file');
-
-    const ldDebug = text('ld-debug-excerpt');
-    expect(ldDebug).toContain("normal symbol `greet' [GREET_1.0]");
-    expect(ldDebug).toContain("normal symbol `greet_version' [GREET_1.0]");
-    expect(ldDebug).toContain('<repo>/greet/libgreet.so.1');
-    expect(ldDebug).not.toMatch(/^\s*\d+:/m);
-
-    const ifunc = text('ifunc-card');
-    expect(ifunc).toContain('STT_GNU_IFUNC');
-    expect(ifunc).toContain('R_X86_64_IRELATIVE');
-    expect(ifunc).toContain('ifunc_version=42');
-    expect(ifunc).toContain('current_version');
-    expect(ifunc).toContain('resolve_version');
-    expect(ifunc).toContain('version_impl');
-  });
-
-  it('respects reduced motion by disabling autoplay while keeping manual stepping', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(prefers-reduced-motion: reduce)',
-      media: query,
-      onchange: null,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-    }));
-    renderAt('/ch/07');
-    await waitForChapter();
-    expect(screen.getByTestId('plt-step-play')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('plt-step-next'));
-    await waitFor(() => expect(counter()).toBe('步骤 2 / 11'));
-    expect(screen.getByTestId('plt-step-title').textContent).toContain('call 进入 greet@plt');
+    const cta = screen.getByTestId('summary-to-ch08');
+    expect(cta).toHaveAttribute('href', '/ch/08');
+    expect(cta).toHaveTextContent('下一章：运行时接力 · 从 _start 到退出');
   });
 });

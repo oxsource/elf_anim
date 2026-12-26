@@ -119,7 +119,7 @@ export function TlsLab({ data }: { data: RuntimeData }) {
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="tls-lab" aria-label="TLS 实验室">
       <SectionHeading
         eyebrow="Thread-local storage"
-        title="TLS 实验室：同一份 .tdata/.tbss，每个线程一份副本"
+        title="TLS 实验室"
         description="真实读取 runtime 的 PT_TLS、.tdata 初值、.tbss 大小与 STT_TLS 符号偏移，并核对 main 里的 fs: 指令字节；再用两个教学线程观察为什么一个线程的修改不会影响另一个线程。最后用 libtls.so.1 + runtime_tls 对照 global-dynamic TLS 的真实 GOT 重定位。"
         right={
           <>
@@ -258,7 +258,7 @@ export function TlsLab({ data }: { data: RuntimeData }) {
       <div className="mt-4 rounded-2xl border border-line bg-surface/55 p-4" data-testid="tls-gd-card">
         <SectionHeading
           eyebrow="IE vs GD · real evidence"
-          title="initial-exec vs global-dynamic：真实 ELF 里的两种 TLS 访问方式"
+          title="initial-exec vs global-dynamic"
           description="runtime 的 main 用固定 fs 偏移（initial-exec / static TLS）；而共享库 libtls.so.1 编译为 -fPIC -ftls-model=global-dynamic，函数里真实调用 __tls_get_addr@plt，GOT 槽由 R_X86_64_DTPMOD64 / DTPOFF64 重定位。注意：在 PIE 可执行文件里直接加 -ftls-model=global-dynamic 会被 GNU ld 松弛成本地访问，所以 GD 的正例放在共享库。"
           right={<RealBadge>真实 ELF · libtls.so.1 + runtime_tls</RealBadge>}
         />

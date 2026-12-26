@@ -307,7 +307,7 @@ function Chapter02Lab({
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-map-title">
         <SectionHeading
           eyebrow="04 · File map"
-          title="文件地图：节、对齐空隙与 PT_LOAD 叠层"
+          title="文件地图"
           description={
             <>
               色块按真实文件偏移与大小定位。点击任意色块、节列表行或 PT_LOAD
@@ -341,7 +341,7 @@ function Chapter02Lab({
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-bss-title">
         <SectionHeading
           eyebrow="06 · .bss"
-          title="文件里不存内容的节：.bss 的来历与作用"
+          title="文件里不存内容的节"
           description=".bss 占内存地址，却不在文件里存一个字节。下面用当前样本的真实数字说明它的名字从哪里来、为什么这样设计，以及装载器如何为它预留并清零内存。"
           right={<Database className="h-4 w-4 text-bss" aria-hidden="true" />}
         />
@@ -353,7 +353,7 @@ function Chapter02Lab({
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-symbols-title">
         <SectionHeading
           eyebrow="07 · Symbols & relocations"
-          title="符号表与重定位：名字在哪里，补丁打向哪里"
+          title="符号表与重定位"
           description="左侧先看 .dynsym / .symtab：悬停一行只追踪它的 st_name 字符串字节与定义节；点击固定后，右侧追踪卡片会列出引用它的重定位条目。符号表与重定位节通过 sh_link 关联——所以 .symtab 与 .dynsym 的同名符号是两条独立记录。"
           right={
             <span className="mono-chip">

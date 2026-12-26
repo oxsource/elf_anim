@@ -57,7 +57,7 @@ export function Chapter06Summary({ data }: { data: LoaderData }) {
     >
       <SectionHeading
         eyebrow="03 · Wrap-up"
-        title="小结：从 ELF 到进程，内核只看程序头"
+        title="小结"
         description="读 ELF 头与程序头 → 建 VMA、初始栈与寄存器 → 首取指缺页补齐页表与 TLB，最后把控制权交给 e_entry。"
       />
 
@@ -160,15 +160,15 @@ export function Chapter06Summary({ data }: { data: LoaderData }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-code/25 bg-code/5 px-4 py-3">
         <p className="max-w-2xl text-[12px] leading-5 text-paper/90">
           本章停在内核把控制权交给 <span className="font-mono">_start</span>；下一章接上动态链接，看{' '}
-          <span className="font-mono">ld.so</span> 如何完成依赖装载、重定位与第一次{' '}
-          <span className="font-mono">puts</span>。
+          <span className="font-mono">ld.so</span> 如何完成依赖装载、版本核对、重定位与第一次{' '}
+          <span className="font-mono">greet</span> 调用。
         </p>
         <Link
           to="/ch/07"
           data-testid="summary-to-ch07"
           className="inline-flex items-center gap-1.5 rounded-xl bg-code px-3.5 py-2 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#6ad4f5]"
         >
-          下一章：动态链接 · 第一次调用 puts 与 SONAME 链
+          下一章：动态链接
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>

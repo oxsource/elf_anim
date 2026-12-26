@@ -41,7 +41,7 @@ export function ScriptContrastSection({ versionScript }: { versionScript?: strin
     >
       <SectionHeading
         eyebrow="04 · Linker script vs version script"
-        title="链接脚本 ≠ 版本脚本：一个管布局，一个管符号导出"
+        title="链接脚本 ≠ 版本脚本"
         description="两份真实文件都交给 GNU ld，但作用对象完全不同：link_flat.ld 用 -T 决定 tiny_flat 的代码如何分段、节放在哪；greet.map 用 --version-script 只控制共享库导出哪些符号、带什么版本名，不移动节地址或 PT_LOAD。"
         right={
           <span className="mono-chip">

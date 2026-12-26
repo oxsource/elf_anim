@@ -32,7 +32,7 @@ export function SafetyCards() {
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="security-cards" aria-label="工具安全提醒">
       <SectionHeading
         eyebrow="Tool safety"
-        title="工具安全提醒：读 ELF 之前，先确认工具会不会运行它"
+        title="工具安全提醒"
         description="加固徽章与家族图鉴都依赖静态读取；下面三张卡片说明常用工具的行为边界与不可信样本的处理顺序。"
       />
       <div className="mt-4 grid gap-3 lg:grid-cols-3">

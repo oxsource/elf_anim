@@ -37,7 +37,7 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：一份 tiny.S + 一份 link_flat.ld → tiny_flat"
+        title="先看全貌"
         description="第 4 章把输入节合并并回填重定位；这一章用真实 tiny.S 与一份典型链接脚本 link_flat.ld 回答：脚本怎样把代码、只读数据与可写数据分到不同的节、地址和 PT_LOAD。"
         right={
           <span className="mono-chip">

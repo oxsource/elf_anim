@@ -444,7 +444,7 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     // 01 · Overview starts directly with the member lists and the fixed sample relation.
     const overview = screen.getByTestId('overview-section');
     expect(
-      within(overview).getByRole('heading', { name: /常见节与段：成员速查与当前文件实例/ }),
+      within(overview).getByRole('heading', { name: /常见节与段/ }),
     ).toBeInTheDocument();
     expect(within(overview).queryByText('SECTION · 节 · 链接视图')).toBeNull();
     expect(within(overview).queryByText('SEGMENT · 段 · 执行视图')).toBeNull();

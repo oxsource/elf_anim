@@ -216,7 +216,7 @@ export function ElfLayoutSection({ data }: { data: PipelineData }) {
     >
       <SectionHeading
         eyebrow="03 · ELF layout"
-        title="编译后的 ELF：完整文件布局与内存视图"
+        title="编译后的 ELF"
         description="以真实 pipeline_O0.o 为例，左侧按文件偏移列出从 ELF 头到节头表的全部内容；右侧看 ET_REL 的“内存”状态：没有程序头，所有节的 sh_addr 仍为 0，等待第 4 章链接器合并并分配地址。"
         right={<span className="mono-chip">pipeline_O0.o · {fileSize} B · ET_REL</span>}
       />

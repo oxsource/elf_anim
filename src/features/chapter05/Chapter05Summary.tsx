@@ -71,7 +71,7 @@ export function Chapter05Summary({ data }: { data: TinyScriptData }) {
     >
       <SectionHeading
         eyebrow="05 · Wrap-up"
-        title="小结：源码写进节，脚本决定代码怎样分段"
+        title="小结"
         description="一份真实源码 tiny.S、一份真实脚本 link_flat.ld、一个真实产物 tiny_flat：把脚本语句、地址、PT_LOAD 权限与重定位字节放在一起看，就能回答“我的代码去了哪里”。"
         right={
           <span className="mono-chip">

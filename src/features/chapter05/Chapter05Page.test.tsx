@@ -300,7 +300,10 @@ describe('Chapter 05 · one real link_flat.ld script driving tiny_flat segments'
     const contrast = screen.getByTestId('script-contrast');
     expect(contrast).toHaveTextContent('04 · Linker script vs version script');
     expect(contrast).toHaveTextContent('链接脚本 ≠ 版本脚本');
-    expect(contrast).toHaveTextContent('一个管布局，一个管符号导出');
+    expect(within(contrast).getByRole('heading', { level: 2 })).toHaveTextContent(
+      '链接脚本 ≠ 版本脚本',
+    );
+    expect(contrast).not.toHaveTextContent('一个管布局，一个管符号导出');
     expect(screen.queryByTestId('layout-boundary')).toBeNull();
 
     const linkCard = within(contrast).getByTestId('script-contrast-link');

@@ -23,12 +23,12 @@ export function Chapter02Summary() {
   return (
     <section
       className="panel p-5 sm:p-6"
-      aria-label="小结：从 ELF 头出发，读懂任何一个节与段"
+      aria-label="小结"
       data-testid="chapter-summary"
     >
       <SectionHeading
         eyebrow="08 · Wrap-up"
-        title="小结：从 ELF 头出发，读懂任何一个节与段"
+        title="小结"
         description="节与段不是两套内容，而是同一份文件的两种目录：一份服务链接与调试，一份服务装载与运行。把两条路线并排放在一起，整条链路就闭合了。"
         right={
           <span className="mono-chip">

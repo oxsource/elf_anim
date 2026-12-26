@@ -200,7 +200,7 @@ export function ScriptLinkFlow({ data }: { data: TinyScriptData }) {
     >
       <SectionHeading
         eyebrow="02 · Linker script"
-        title="一份 link_flat.ld：脚本怎样把代码分段放进 tiny_flat"
+        title="一份 link_flat.ld"
         description="点击脚本行、步骤按钮或播放：每条脚本语句先决定位置计数器 . 与区域，再把输出节放进 ELF 的地址、文件偏移和 PT_LOAD。只讲这一份典型脚本 link_flat.ld。"
         right={
           <span className="mono-chip">

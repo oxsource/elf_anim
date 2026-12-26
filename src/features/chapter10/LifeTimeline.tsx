@@ -352,7 +352,7 @@ export function LifeTimeline({
     >
       <SectionHeading
         eyebrow="One life · 15 stations"
-        title="“Hello 的一生”总时间线：从一行 C 到退出码 0"
+        title="“Hello 的一生”总时间线"
         description="把第 1–9 章串成一条可播放的长流程：src/hello/hello.c → src/pipeline/pipeline.c 的流水线产物 → hello/hello.o → src/tiny/link_flat.ld 布局 → hello/hello_pie → 装载 → ld.so/PLT/GOT → _start → init_array → main → exit → 加固 → strip/调试。每一步同时更新文件、地址空间、调用栈三个面板；随时切换视角透镜，看不同角色怎么读同一步。"
         right={
           <>

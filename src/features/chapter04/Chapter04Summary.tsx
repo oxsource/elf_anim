@@ -25,12 +25,12 @@ export function Chapter04Summary({
   return (
     <section
       className="panel p-5 sm:p-6"
-      aria-label="小结：符号决议与重定位"
+      aria-label="小结"
       data-testid="chapter-summary"
     >
       <SectionHeading
         eyebrow="06 · Wrap-up"
-        title="小结：符号决议与重定位"
+        title="小结"
         description="把多个 .o / .a 合成可执行 calc 的两条关键规则：符号决议决定每个名字由谁提供，重定位把最终地址写进指令与数据字节。"
         right={
           <span className="mono-chip">

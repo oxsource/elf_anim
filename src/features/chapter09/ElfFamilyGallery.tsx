@@ -48,7 +48,7 @@ export function ElfFamilyGallery({ data }: { data: SecData }) {
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="family-gallery" aria-label="ELF 家族图鉴">
       <SectionHeading
         eyebrow="ELF family"
-        title="ELF 家族图鉴：同一个 0x7F 'ELF'，不同的 e_type 身份"
+        title="ELF 家族图鉴"
         description="真实 .o、静态 EXEC、动态 no-PIE、PIE、共享库、独立调试信息文件与静态归档并排对比 e_type / e_machine / e_entry / e_phoff / e_shoff；没有真实样本的 ET_CORE、.ko、eBPF 只做扩展阅读，绝不放伪造文件。"
         right={<RealBadge>真实产物 · {data.familyCards.length} 个 ELF + 1 个 ar 归档</RealBadge>}
       />

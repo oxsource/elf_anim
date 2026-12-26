@@ -45,7 +45,7 @@ export function LoaderFlow({ timeline, aslr, seed, onToggleAslr, onReseed }: Pro
           <div className="min-w-0">
             <p className="eyebrow">02 · Loading timeline & memory theater</p>
             <h2 className="mt-1.5 text-lg font-semibold leading-snug text-paper">
-              跟着 {layout.artifactId} 一次看全装载：从 ELF 到第一次取指
+              跟着 {layout.artifactId} 一次看全装载
             </h2>
             <p className="mt-1.5 max-w-3xl text-[12.5px] leading-6 text-muted">
               把 execve 到第一次取指的 {annotations.length} 个步骤同时画在一张图上：连线表示 ELF

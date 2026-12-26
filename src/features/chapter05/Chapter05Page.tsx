@@ -36,7 +36,7 @@ function TinyScriptLab({ data }: { data: TinyScriptData }) {
       <ScriptLinkFlow data={data} />
       <SourceMap
         eyebrow="03 · Source to ELF"
-        title="源码到 ELF：tiny.S 的每一段落在哪个节与段"
+        title="源码到 ELF"
         description="左边是真实 src/tiny/tiny.S；点击源码行或右侧卡片，看它被汇编进哪个输入节、再由 link_flat.ld 放到哪个地址与 PT_LOAD。"
         files={[sourceFile]}
         testId="tiny-source-map"

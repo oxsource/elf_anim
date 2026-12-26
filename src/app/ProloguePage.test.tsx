@@ -38,7 +38,7 @@ describe('Prologue · one map, multiple lenses', () => {
       screen.getByRole('heading', { name: /同一个 ELF，五种读者各看哪张表/ }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: /六组真实示例：每一章都从真实字节出发/ }),
+      screen.getByRole('heading', { name: /^六组真实示例$/ }),
     ).toBeInTheDocument();
 
     // Fixed sample-project directory and downloads: chapter 3 uses pipeline.c,

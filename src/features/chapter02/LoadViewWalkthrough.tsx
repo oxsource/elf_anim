@@ -46,7 +46,7 @@ export function LoadViewWalkthrough({
     >
       <SectionHeading
         eyebrow="03 · Loading view"
-        title="装载视角：从 ELF 头一步步找到内存里的代码"
+        title="装载视角"
         description="内核和动态链接器不看节头表，只看程序头表。下面从 ELF 头出发，找到目标地址落在哪个 PT_LOAD、在文件哪个偏移、映射到哪个虚拟地址，以及权限是什么。"
         right={
           <span className="mono-chip">

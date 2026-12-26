@@ -51,9 +51,7 @@ describe('Chapter 01 · ELF64 header structure', () => {
 
     // The ELF64 header is laid out as an 8-column byte map: 8 rows of 8 bytes,
     // with each field block spanning its real byte size at its exact offset.
-    expect(
-      screen.getByRole('heading', { name: /头部内存排布：点字段，立即看清规范定义/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /头部内存排布/ })).toBeInTheDocument();
     expect(fieldMap.querySelectorAll('[data-field-row]')).toHaveLength(8);
     expect(fieldMap.querySelectorAll('[data-field-card]')).toHaveLength(20);
     expect(el('[data-field-card="magic"]')).toHaveAttribute('data-start', '1');
@@ -242,7 +240,7 @@ describe('Chapter 01 · ELF64 header structure', () => {
     const bridge = screen.getByTestId('header-to-tables');
     expect(
       within(bridge).getByRole('heading', {
-        name: /头部之后：为什么还需要程序头表和节头表/,
+        name: /^头部之后$/,
       }),
     ).toBeInTheDocument();
     expect(bridge.textContent).not.toContain('0x39c8');

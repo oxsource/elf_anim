@@ -9,69 +9,65 @@ import {
   type SampleArtifact,
   type SampleExperiment,
   type SampleFamily,
-  type SamplesManifest,
+  type SampleReadelfContexts,
 } from '../../data/samples';
-import { extractDynExports, type DynElfInput, type ExportInfo } from './dynModel';
+import type { DynElfInput } from './dynModel';
 
-export type DynArtifactKey =
-  | 'libgreet.so.1'
-  | 'greet'
-  | 'greet_lazy'
-  | 'greet_norelro'
-  | 'greet_nopie'
-  | 'greet_rpath'
-  | 'greet_badrunpath'
-  | 'greet_nosoname'
-  | 'libgreet_nosoname.so'
-  | 'libgreet_preload.so'
-  | 'alt_good/libgreet.so.1'
-  | 'alt_badver/libgreet.so.1'
-  | 'alt_unversioned/libgreet.so.1'
-  | 'greet_dlopen'
-  | 'ifunc_demo';
-
-export const DYN_ARTIFACT_IDS: DynArtifactKey[] = [
-  'libgreet.so.1',
-  'greet',
-  'greet_lazy',
-  'greet_norelro',
-  'greet_nopie',
-  'greet_rpath',
-  'greet_badrunpath',
-  'greet_nosoname',
-  'libgreet_nosoname.so',
-  'libgreet_preload.so',
-  'alt_good/libgreet.so.1',
-  'alt_badver/libgreet.so.1',
-  'alt_unversioned/libgreet.so.1',
-  'greet_dlopen',
-  'ifunc_demo',
-];
+export type GreetArtifact = DynElfInput & {
+  artifact: SampleArtifact;
+  readelf?: SampleReadelfContexts;
+};
 
 export type DynData = {
-  manifest: SamplesManifest;
-  sample: SampleFamily;
-  inputs: Record<string, DynElfInput>;
-  artifacts: Record<string, SampleArtifact>;
-  experiments: SampleExperiment[];
-  ldDebugExcerpt: string;
+  /** The single consumer used throughout chapter 7. */
+  consumer: GreetArtifact;
+  /** The single shared library depended on by the consumer. */
+  library: GreetArtifact;
+  /** Real ld.so run record for ./greet_lazy ELF. */
+  run: SampleExperiment;
   greetMap: string;
-  greetV2Map: string;
-  libExports: Record<string, ExportInfo>;
+  ldDebugExcerpt: string;
   binutilsVersion: string;
   libcVersion: string;
+  buildCommands: string[];
 };
 
 export type DynDataState =
-  | { status: 'loading' }
-  | { status: 'error'; message: string }
-  | { status: 'ready'; data: DynData };
+  { status: 'loading' } | { status: 'error'; message: string } | { status: 'ready'; data: DynData };
 
-async function loadInput(artifact: SampleArtifact): Promise<DynElfInput> {
+const CONSUMER_ID = 'greet_lazy';
+const LIBRARY_ID = 'libgreet.so.1';
+const RUN_EXPERIMENT_ID = 'search_greet_lazy_default_nopreload';
+
+function findArtifact(sample: SampleFamily, id: string): SampleArtifact {
+  const artifact = sample.artifacts.find((candidate) => candidate.id === id);
+  if (!artifact) throw new Error(`greet 样本缺少产物：${id}`);
+  return artifact;
+}
+
+async function loadArtifact(sample: SampleFamily, id: string): Promise<GreetArtifact> {
+  const artifact = findArtifact(sample, id);
   const bytes = await loadArtifactBytes(artifact.path);
   const parsed = parseElf(bytes);
   if (!parsed.ok) throw new Error(`解析 ${artifact.path} 失败：${parsed.error.message}`);
-  return { id: artifact.id, path: artifact.path, elf: parsed.value, bytes };
+  return {
+    id: artifact.id,
+    path: artifact.path,
+    elf: parsed.value,
+    bytes,
+    artifact,
+    ...(artifact.readelf ? { readelf: artifact.readelf } : {}),
+  };
+}
+
+function selectBuildCommands(sample: SampleFamily): string[] {
+  return sample.build.commands.filter(
+    (command) =>
+      command.includes('-o public/samples/greet/libgreet.so.1') ||
+      command.includes('ln -sf libgreet.so.1 public/samples/greet/libgreet.so') ||
+      command.includes('-o public/samples/greet/greet_lazy') ||
+      command.includes('rm public/samples/greet/libgreet.so'),
+  );
 }
 
 export function useDynData(): DynDataState {
@@ -84,38 +80,25 @@ export function useDynData(): DynDataState {
         const manifest = await loadManifest();
         const sample = getSample(manifest, 'greet');
         if (!sample) throw new Error('manifest 缺少 greet 样本家族');
+        const run = sample.experiments?.find((experiment) => experiment.id === RUN_EXPERIMENT_ID);
+        if (!run) throw new Error(`greet 样本缺少真实运行记录：${RUN_EXPERIMENT_ID}`);
 
-        const artifacts: Record<string, SampleArtifact> = {};
-        for (const id of DYN_ARTIFACT_IDS) {
-          const artifact = sample.artifacts.find((candidate) => candidate.id === id);
-          if (!artifact) throw new Error(`manifest 缺少产物 greet/${id}`);
-          artifacts[id] = artifact;
-        }
-
-        const inputsList = await Promise.all(
-          DYN_ARTIFACT_IDS.map(async (id) => [id, await loadInput(artifacts[id])] as const),
-        );
-        const inputs: Record<string, DynElfInput> = Object.fromEntries(inputsList);
-        const libExports = extractDynExports(inputs['libgreet.so.1'].elf);
-
-        const [ldDebugExcerpt, greetMap, greetV2Map] = await Promise.all([
-          loadArtifactText('greet/ld_debug_bindings.txt'),
+        const [consumer, library, greetMap, ldDebugExcerpt] = await Promise.all([
+          loadArtifact(sample, CONSUMER_ID),
+          loadArtifact(sample, LIBRARY_ID),
           loadArtifactText('src/greet/greet.map'),
-          loadArtifactText('src/greet/greet_v2.map'),
+          loadArtifactText('greet/ld_debug_bindings.txt'),
         ]);
 
         const data: DynData = {
-          manifest,
-          sample,
-          inputs,
-          artifacts,
-          experiments: sample.experiments ?? [],
-          ldDebugExcerpt,
+          consumer,
+          library,
+          run,
           greetMap,
-          greetV2Map,
-          libExports,
-          binutilsVersion: manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '—',
-          libcVersion: manifest.baseline.tools.libc6 ?? manifest.baseline.tools.glibc ?? '—',
+          ldDebugExcerpt,
+          binutilsVersion: manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '2.42',
+          libcVersion: manifest.baseline.tools.libc6 ?? manifest.baseline.tools.glibc ?? '2.39',
+          buildCommands: selectBuildCommands(sample),
         };
         if (!cancelled) setState({ status: 'ready', data });
       } catch (error) {

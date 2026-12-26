@@ -252,7 +252,7 @@ export function ProloguePage() {
           <div className="max-w-2xl">
             <p className="eyebrow">One journey · ten stations</p>
             <h2 id="journey-title" className="mt-2 text-xl font-semibold text-paper">
-              一行 C 代码的一生：从源码到退出
+              一行 C 代码的一生
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
               点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
@@ -441,7 +441,7 @@ export function ProloguePage() {
           <div>
             <p className="eyebrow">Real artifacts · sample families</p>
             <h2 id="samples-title" className="mt-1.5 text-lg font-semibold text-paper">
-              六组真实示例：每一章都从真实字节出发
+              六组真实示例
             </h2>
             <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
               所有样本都由固定 Ubuntu 24.04 容器中的真实 GCC / GNU ld / glibc 编译运行，并写入

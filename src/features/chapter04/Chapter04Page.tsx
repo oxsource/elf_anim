@@ -88,7 +88,7 @@ function StaticLinkLab({ data }: { data: CalcLinkData }) {
       >
         <SectionHeading
           eyebrow="03 · Source to ELF"
-          title="源码到 ELF：calc 静态链接四栏对照"
+          title="源码到 ELF"
           description="点源码行或文件标签同步四栏；同名符号、节与地址以相同字段值对应，同色竖条表示所属节。"
           right={
             <span className="mono-chip" data-testid="calc-lineage-summary">

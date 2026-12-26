@@ -44,7 +44,7 @@ export function LinkViewWalkthrough({
       <section className="panel p-5 sm:p-6" aria-label="链接视角" data-testid="link-walkthrough">
         <SectionHeading
           eyebrow="02 · Linking view"
-          title="链接视角：从 ELF 头一步步找到节"
+          title="链接视角"
           description="当前文件里没有可用于演示的节头表项。"
         />
       </section>
@@ -61,7 +61,7 @@ export function LinkViewWalkthrough({
     >
       <SectionHeading
         eyebrow="02 · Linking view"
-        title={`链接视角：从 ELF 头一步步找到 ${target.name}`}
+        title={`链接视角`}
         description="编译器和链接器不读程序头表，而是通过节头表逐项找到节。下面以当前样本的 .text 为例，也可以切到 .data 对比；每一步的数值都实时读自真实 ELF 字节，其它节完全同理。"
         right={
           <span className="mono-chip">

@@ -308,7 +308,7 @@ export function FreeExplorer({
     >
       <SectionHeading
         eyebrow="Free explorer · local only"
-        title="自由探索：打开任意 x86-64 ELF，用视角透镜逐层读它"
+        title="自由探索"
         description="上传本地 ELF（或点一个内置真实样本）：浏览器内用同一个 parseElf() 解析头部、节、段、符号、重定位、动态段、版本表、notes 与加固启发式。文件不会发送到服务器；≤64 MB，超过 1 MB 自动放进 Web Worker。"
         right={
           <>

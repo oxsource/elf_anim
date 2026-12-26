@@ -905,7 +905,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     summary:
       'hello_pie 的动态段写着 DT_NEEDED=libc.so.6、DT_FLAGS=BIND_NOW、DT_FLAGS_1=NOW|PIE（full RELRO）。ld.so 装载 libc、核对 puts@GLIBC_2.2.5 版本，并在装载时解析全部 JUMP_SLOT：GOT 0x3fd0 从文件初值 0x1030（.plt 的 push 桩）被改写为 libc puts 的真实地址，随后 .got 所在 RELRO 页变为只读。main 的 call 0x115b（e8 f0 fe ff ff）经 .plt.sec 桩 0x1050 的 jmp [rip+0x2f76] 直接跳到 GOT 0x3fd0。',
     realBasis: `hello_pie 真实 .dynamic：DT_NEEDED=${needed.join(', ') || 'libc.so.6'}、PLTGOT ${hexPad(plt.pltGot ?? 0)}、${dynamicEntries.find((entry) => entry.tag === 30)?.flagTokens.join('/') ?? 'BIND_NOW'}、${dynamicEntries.find((entry) => entry.tag === 0x6ffffffb)?.flagTokens.join('/') ?? 'NOW/PIE'}；.rela.plt：${putsGot ? `${putsGot.typeName} ${putsGot.symbolDisplayName} @ ${hexPad(putsGot.offset)}` : '—'}；.plt.sec 桩 ${hexPad(stubVa)} 字节 ${bytesHex(stubBytes)}；GOT 文件初值 ${hexPad(putsGotInitialValue)}；main 调用点 ${putsCallSite ? `${hexPad(putsCallSite.va)}: ${putsCallSite.bytesHex}` : '—'}`,
-    chapterPrompt: '第 7 章用电话交换台切换 greet_lazy（lazy）与 greet（NOW + full RELRO），并演示 SONAME 链、RUNPATH/RPATH、LD_PRELOAD 与符号版本。',
+    chapterPrompt: '第 7 章只用一组真实样本 greet_lazy + libgreet.so.1，用静态连线展示 9 步 PLT/GOT 调用，并把 greet.c / libgreet.c 对应到节、符号、重定位与 SONAME / RUNPATH / VERNEED ↔ VERDEF。',
     file: {
       heading: '文件面板 · .plt.sec / .got / .rela.plt / .dynamic',
       subtitle: 'PLT 是跳板，GOT 是地址表，ld.so 是接线员',
@@ -944,7 +944,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         },
       ],
       chips: ['DT_NEEDED libc.so.6', 'full RELRO + BIND_NOW', 'PLT0 0x1020', 'GOT 0x3fd0'],
-      footer: '运行时 GOT 槽里 libc puts 的具体地址由 ASLR 决定，这里只写“由 ld.so 写入”，不编造数值。SONAME / RUNPATH / 版本实验请到第 7 章看 greet 家族。',
+      footer: '运行时 GOT 槽里 libc puts 的具体地址由 ASLR 决定，这里只写“由 ld.so 写入”，不编造数值。SONAME / RUNPATH 与 GREET_1.0 的单样本连线请到第 7 章看 greet_lazy + libgreet.so.1。',
     },
     address: {
       heading: '地址空间 · GOT 0x3fd0 → libc puts（运行时解析）',

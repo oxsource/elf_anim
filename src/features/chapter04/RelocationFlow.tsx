@@ -189,7 +189,7 @@ export function RelocationFlow({
     <section className="panel p-5 sm:p-6" aria-label="重定位打补丁" data-testid="patch-section">
       <SectionHeading
         eyebrow="05 · Relocation"
-        title="重定位的过程：三种经典类型怎样写入字节"
+        title="重定位的过程"
         description="从真实 calc 的重定位表各取一个经典类型：条目显示相关汇编，代入公式按 S / A / P 规则计算结果；顶部汇总真实文件字节校验。"
         right={
           <span className="mono-chip">

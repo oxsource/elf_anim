@@ -153,7 +153,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     // 03 ELF layout: complete file layout + ET_REL memory view.
     const layout = screen.getByTestId('elf-layout');
     expect(layout).toHaveTextContent('03 · ELF layout');
-    expect(layout).toHaveTextContent('编译后的 ELF：完整文件布局与内存视图');
+    expect(layout).toHaveTextContent('编译后的 ELF');
     const fileLayout = within(layout).getByTestId('elf-file-layout');
     expect(fileLayout.querySelectorAll('[data-elf-section]')).toHaveLength(22);
     const fileSections = Array.from(fileLayout.querySelectorAll('[data-elf-section]')).map((node) =>
@@ -205,7 +205,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     expect(screen.queryByTestId('pipeline-selection')).toBeNull();
     const summary = screen.getByTestId('chapter-summary');
     expect(summary).toHaveTextContent('04 · Wrap-up');
-    expect(summary).toHaveTextContent('小结：C 变成 .o');
+    expect(summary).toHaveTextContent('小结');
     const chain = within(summary).getByTestId('summary-chain');
     expect(chain).toHaveTextContent('PREPROCESS · 预处理');
     expect(chain).toHaveTextContent('COMPILE · 编译');

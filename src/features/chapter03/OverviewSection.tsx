@@ -81,7 +81,7 @@ export function OverviewSection({ data }: { data: PipelineData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：C 经过编译器，变成 ELF 里的代码与数据"
+        title="先看全貌"
         description="编译只做三件事：预处理展开宏，编译生成汇编，汇编把指令与数据写进 ELF 的节。先建立“谁做什么、东西落在哪个节”的地图；随后在 02 的对照里逐字节验证。"
         right={
           <span className="mono-chip">

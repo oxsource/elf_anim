@@ -55,7 +55,7 @@ export function Chapter03Summary({ data }: { data: PipelineData }) {
     >
       <SectionHeading
         eyebrow="04 · Wrap-up"
-        title="小结：C 变成 .o"
+        title="小结"
         description="编译部分只做三件事：预处理展开宏、编译生成汇编、汇编把指令与数据写进 ELF 的节。"
         right={
           <span className="mono-chip">

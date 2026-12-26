@@ -324,7 +324,7 @@ export function SymbolResolutionFlow({ data }: { data: CalcLinkData }) {
     >
       <SectionHeading
         eyebrow="04 · Symbol resolution"
-        title="符号决议：强定义、弱定义与重复定义"
+        title="符号决议"
         description="三种情况并列展示链接器如何从候选定义选择最终输出：输入对象里的 calc_pick 定义 → 链接器按强弱规则决议 → 可执行文件符号或真实 ld 报错。每个流程有脉冲动画沿链路移动；全程可同时对照三种结果。"
         right={
           <span className="mono-chip">

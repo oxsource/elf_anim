@@ -91,7 +91,7 @@ export function OverviewSection({ data }: { data: LoaderData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：内核只看程序头"
+        title="先看全貌"
         description="第 5 章已为 tiny_flat 写好 3 个 PT_LOAD。进入 execve 后，内核只按 ELF 头与程序头建立 VMA、初始栈与寄存器，再让 CPU 从 e_entry 取第一条指令。"
         right={
           <span className="mono-chip">

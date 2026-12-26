@@ -14,7 +14,7 @@ export function HeaderToTablesSection() {
     >
       <SectionHeading
         eyebrow="04 · From header to tables"
-        title="头部之后：为什么还需要程序头表和节头表？"
+        title="头部之后"
         description={
           <>
             ELF 头只是文件的“目录页”：<span className="font-mono text-paper/80">e_phoff</span> /{' '}
