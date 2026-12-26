@@ -85,18 +85,9 @@ export function BoundarySection({ data }: { data: PipelineData }) {
             <p className="break-all">readelf -SW pipeline/pipeline_O2.o</p>
           </div>
           <p className="mt-3 text-[12px] leading-6 text-muted">
-            在第 2 章文件地图里也能直接打开这两个目标文件，逐项核对节头、符号、重定位与文件字节：
-            <Link
-              to={`/ch/02?artifact=${encodeURIComponent(data.objects.O0.artifact.path)}`}
-              className="ml-1 font-medium text-data hover:underline"
-            >
-              打开 pipeline_O0.o →
-            </Link>
-            <Link
-              to={`/ch/02?artifact=${encodeURIComponent(data.objects.O2.artifact.path)}`}
-              className="ml-2 font-medium text-data hover:underline"
-            >
-              pipeline_O2.o →
+            第 2 章的文件地图以固定的 hello_pie 讲解节、段、符号与重定位，可与这里的目标文件对照阅读：
+            <Link to="/ch/02" className="ml-1 font-medium text-data hover:underline">
+              第 2 章 · 节、段与符号 →
             </Link>
           </p>
         </article>

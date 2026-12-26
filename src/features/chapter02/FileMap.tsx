@@ -25,7 +25,11 @@ import {
 } from './viewModel';
 
 type FilterId = 'all' | 'alloc' | 'code-data' | 'dynamic' | 'metadata';
-const FILTERS: Array<{ id: FilterId; label: string; test: (category: SectionCategory, flags: bigint) => boolean }> = [
+const FILTERS: Array<{
+  id: FilterId;
+  label: string;
+  test: (category: SectionCategory, flags: bigint) => boolean;
+}> = [
   { id: 'all', label: '全部节', test: () => true },
   { id: 'alloc', label: '已分配 ALLOC', test: (_category, flags) => (flags & 0x2n) !== 0n },
   {
@@ -122,25 +126,16 @@ function segmentTone(flags: number): SegmentTone {
   };
 }
 
-export function FileMap({
-  elf,
-  fileSize,
-  resolved,
-  onSelect,
-  symbolHighlight,
-}: FileMapProps) {
+export function FileMap({ elf, fileSize, resolved, onSelect, symbolHighlight }: FileMapProps) {
   const layout = useMemo(() => computeFileLayout(elf, fileSize), [elf, fileSize]);
   const [zoom, setZoom] = useState(MIN_ZOOM);
   const [filter, setFilter] = useState<FilterId>('all');
   const scrollRef = useRef<HTMLDivElement>(null);
   const blockRefs = useRef(new Map<number, HTMLButtonElement>());
+  const listRef = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef(new Map<number, HTMLButtonElement>());
   const pendingAnchor = useRef<{ ratio: number } | null>(null);
   const pendingReset = useRef(false);
-  const zoomRef = useRef(zoom);
-
-  useEffect(() => {
-    zoomRef.current = zoom;
-  }, [zoom]);
 
   const activeFilter = FILTERS.find((item) => item.id === filter) ?? FILTERS[0];
   const visibleBlocks = layout.blocks.filter((block) =>
@@ -195,22 +190,27 @@ export function FileMap({
 
   // Auto-reveal the selected section only when the selection changes, never on keyboard zoom.
   useEffect(() => {
-    if (zoomRef.current <= MIN_ZOOM || highlightedSectionIndex === undefined) return;
-    const block = blockRefs.current.get(highlightedSectionIndex);
+    if (highlightedSectionIndex === undefined) return;
     const container = scrollRef.current;
-    if (!block || !container) return;
-    const target = block.offsetLeft - container.clientWidth / 2 + block.offsetWidth / 2;
-    const clamped = Math.min(
-      Math.max(0, container.scrollWidth - container.clientWidth),
-      Math.max(0, target),
-    );
-    if (typeof container.scrollTo === 'function') {
-      container.scrollTo({
-        left: clamped,
-        behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-      });
-    } else {
+    const block = blockRefs.current.get(highlightedSectionIndex);
+    if (!container || !block) return;
+    if (container.scrollWidth > container.clientWidth) {
+      const target = block.offsetLeft - container.clientWidth / 2 + block.offsetWidth / 2;
+      const clamped = Math.min(
+        Math.max(0, container.scrollWidth - container.clientWidth),
+        Math.max(0, target),
+      );
       container.scrollLeft = clamped;
+    }
+    const list = listRef.current;
+    const row = rowRefs.current.get(highlightedSectionIndex);
+    if (!list || !row) return;
+    const rowRect = row.getBoundingClientRect();
+    const listRect = list.getBoundingClientRect();
+    if (rowRect.top < listRect.top) {
+      list.scrollTop -= listRect.top - rowRect.top;
+    } else if (rowRect.bottom > listRect.bottom) {
+      list.scrollTop += rowRect.bottom - listRect.bottom;
     }
   }, [highlightedSectionIndex]);
 
@@ -222,8 +222,7 @@ export function FileMap({
     pendingAnchor.current =
       container && container.scrollWidth > 0
         ? {
-            ratio:
-              (container.scrollLeft + container.clientWidth / 2) / container.scrollWidth,
+            ratio: (container.scrollLeft + container.clientWidth / 2) / container.scrollWidth,
           }
         : null;
     setZoom(clamped);
@@ -299,7 +298,10 @@ export function FileMap({
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="地图缩放与移动">
-          <span className="hidden items-center gap-1 font-mono text-[10px] text-muted lg:inline-flex" aria-hidden="true">
+          <span
+            className="hidden items-center gap-1 font-mono text-[10px] text-muted lg:inline-flex"
+            aria-hidden="true"
+          >
             <KeyCap>W</KeyCap>
             <KeyCap>S</KeyCap>
             缩放
@@ -349,7 +351,10 @@ export function FileMap({
           return (
             <span
               key={category}
-              className={clsx('inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px]', style.chip)}
+              className={clsx(
+                'inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px]',
+                style.chip,
+              )}
             >
               <span className={clsx('h-1.5 w-1.5 rounded-full', style.swatch)} aria-hidden="true" />
               {style.label}
@@ -365,11 +370,7 @@ export function FileMap({
         className="mt-3 overflow-x-auto rounded-xl border border-line/70 bg-ink/55 p-3 outline-none transition-colors focus-visible:border-code/55 focus-visible:ring-2 focus-visible:ring-code/25"
         data-testid="file-map-scroll"
       >
-        <div
-          className="min-w-[780px]"
-          style={{ width: `${zoom * 100}%` }}
-          data-zoom={zoom}
-        >
+        <div className="min-w-[780px]" style={{ width: `${zoom * 100}%` }} data-zoom={zoom}>
           {/* offset axis */}
           <div className="relative mb-2 h-4 font-mono text-[9.5px] text-muted">
             {AXIS_FRACTIONS.map((fraction) => (
@@ -392,7 +393,10 @@ export function FileMap({
           </div>
 
           {/* file block track */}
-          <div className="relative h-[68px] w-full overflow-hidden rounded-lg border border-line/60 bg-surface/40" data-testid="file-map-track">
+          <div
+            className="relative h-[68px] w-full overflow-hidden rounded-lg border border-line/60 bg-surface/40"
+            data-testid="file-map-track"
+          >
             {layout.gaps.map((gap) => (
               <div
                 key={`gap-${gap.offset}`}
@@ -409,8 +413,7 @@ export function FileMap({
             ))}
             {visibleBlocks.map((block) => {
               const style = SECTION_CATEGORY_STYLES[block.category];
-              const selected =
-                highlightedSectionIndex === block.section.index && !symbolFocus;
+              const selected = highlightedSectionIndex === block.section.index && !symbolFocus;
               const dimmed = sectionIsDimmed(block.section.index);
               const name = sectionDisplayName(block.section);
               const widthPct = (block.size / fileSize) * 100;
@@ -511,17 +514,11 @@ export function FileMap({
                       <span
                         className={clsx(
                           'absolute inset-y-[3px] rounded border transition-colors',
-                          selected
-                            ? tone.active
-                            : activeProgram
-                              ? tone.active
-                              : tone.bar,
+                          selected ? tone.active : activeProgram ? tone.active : tone.bar,
                         )}
                         style={{
                           left: percent(Number(program.offset)),
-                          width: percent(
-                            Math.min(fileSizeNum, fileSize - Number(program.offset)),
-                          ),
+                          width: percent(Math.min(fileSizeNum, fileSize - Number(program.offset))),
                           minWidth: fileSizeNum > 0 ? 5 : undefined,
                         }}
                       />
@@ -626,7 +623,11 @@ export function FileMap({
             <span>虚拟地址</span>
             <span>分类</span>
           </div>
-          <div className="max-h-[330px] overflow-y-auto">
+          <div
+            ref={listRef}
+            className="max-h-[330px] overflow-y-auto"
+            data-testid="section-list-scroll"
+          >
             {listSections.map((section) => {
               const category = classifySection(section);
               const style = SECTION_CATEGORY_STYLES[category];
@@ -636,6 +637,10 @@ export function FileMap({
               return (
                 <button
                   key={section.index}
+                  ref={(element) => {
+                    if (element) rowRefs.current.set(section.index, element);
+                    else rowRefs.current.delete(section.index);
+                  }}
                   type="button"
                   data-section-row={section.index}
                   data-active={selected ? 'true' : undefined}
@@ -647,28 +652,49 @@ export function FileMap({
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className={clsx('h-2 w-2 shrink-0 rounded-sm', style.swatch)} aria-hidden="true" />
-                    <span className={clsx('truncate font-mono', selected ? 'text-paper' : 'text-paper/85')}>
+                    <span
+                      className={clsx('h-2 w-2 shrink-0 rounded-sm', style.swatch)}
+                      aria-hidden="true"
+                    />
+                    <span
+                      className={clsx(
+                        'truncate font-mono',
+                        selected ? 'text-paper' : 'text-paper/85',
+                      )}
+                    >
                       {sectionDisplayName(section)}
                     </span>
-                    <span className="shrink-0 font-mono text-[9.5px] text-muted">#{section.index}</span>
+                    <span className="shrink-0 font-mono text-[9.5px] text-muted">
+                      #{section.index}
+                    </span>
                   </span>
-                  <span className="truncate font-mono text-[10px] text-muted" title={flags.join(' ') || undefined}>
+                  <span
+                    className="truncate font-mono text-[10px] text-muted"
+                    title={flags.join(' ') || undefined}
+                  >
                     {describeSectionTypeShort(section)}
                   </span>
                   <span className="font-mono text-[10.5px] text-muted">
                     {nobits ? (
-                      <span className="text-bss">0 B 磁盘 · {formatDecimal(section.size)} B 内存</span>
+                      <span className="text-bss">
+                        0 B 磁盘 · {formatDecimal(section.size)} B 内存
+                      </span>
                     ) : (
                       <>
-                        {hexPad(section.offset)} <span className="text-muted/60">/</span> {formatDecimal(section.size)} B
+                        {hexPad(section.offset)} <span className="text-muted/60">/</span>{' '}
+                        {formatDecimal(section.size)} B
                       </>
                     )}
                   </span>
                   <span className="font-mono text-[10.5px] text-muted">
                     {section.addr === 0n && !nobits ? '—' : hexPad(section.addr)}
                   </span>
-                  <span className={clsx('justify-self-start rounded border px-1.5 py-0.5 font-mono text-[9.5px]', style.chip)}>
+                  <span
+                    className={clsx(
+                      'justify-self-start rounded border px-1.5 py-0.5 font-mono text-[9.5px]',
+                      style.chip,
+                    )}
+                  >
                     {style.short}
                   </span>
                 </button>
@@ -681,12 +707,15 @@ export function FileMap({
         </div>
       </div>
 
-      {!symbolFocus && resolved.selection.kind === 'section' && highlightedSectionIndex !== undefined && (
-        <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] text-code">
-          <Crosshair className="h-3 w-3" aria-hidden="true" />
-          已选节 #{highlightedSectionIndex}；右侧“视角透镜”会同步文件偏移 / Section / Segment / Dynamic
-        </div>
-      )}
+      {!symbolFocus &&
+        resolved.selection.kind === 'section' &&
+        highlightedSectionIndex !== undefined && (
+          <div className="mt-2 flex items-center gap-1.5 font-mono text-[10px] text-code">
+            <Crosshair className="h-3 w-3" aria-hidden="true" />
+            已选节 #{highlightedSectionIndex}；右侧“视角透镜”会同步文件偏移 / Section / Segment /
+            Dynamic
+          </div>
+        )}
     </div>
   );
 }

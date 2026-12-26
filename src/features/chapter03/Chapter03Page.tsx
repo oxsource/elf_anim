@@ -774,11 +774,11 @@ function ObjectColumn({
 
       <div className="border-b border-line/60 bg-ink/35 px-3 py-1.5">
         <Link
-          to={`/ch/02?artifact=${encodeURIComponent(artifact.path)}`}
+          to="/ch/02"
           data-testid="object-ch02-link"
           className="inline-flex items-center gap-1 font-mono text-[10px] text-rodata hover:underline"
         >
-          在第 2 章文件地图查看此 .o
+          在第 2 章看节、段与符号
           <ExternalLink className="h-3 w-3" aria-hidden="true" />
         </Link>
       </div>

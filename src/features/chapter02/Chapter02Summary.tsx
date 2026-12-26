@@ -9,11 +9,13 @@ const CHECKLIST = [
   },
   {
     question: '内存在哪？',
-    answer: '看它落在哪个 PT_LOAD：sh_addr 应落在 [p_vaddr, p_vaddr + p_memsz) 内，权限由 p_flags 决定；p_memsz 之后多出的部分在内存中清零。',
+    answer:
+      '看它落在哪个 PT_LOAD：sh_addr 应落在 [p_vaddr, p_vaddr + p_memsz) 内，权限由 p_flags 决定；p_filesz 之后到 p_memsz 的部分（memsz − filesz）在内存中清零。',
   },
   {
     question: '和谁有关？',
-    answer: 'sh_link 找配套表，sh_info 找作用对象；.rela.* 是修改字节的“施工单”，.symtab / .dynsym 记录名字与地址。',
+    answer:
+      'sh_link 找配套表，sh_info 找作用对象；.rela.* 是修改字节的“施工单”，.symtab / .dynsym 记录名字与地址。',
   },
 ];
 
@@ -30,8 +32,7 @@ export function Chapter02Summary() {
         description="节与段不是两套内容，而是同一份文件的两种目录：一份服务链接与调试，一份服务装载与运行。把两条路线并排放在一起，整条链路就闭合了。"
         right={
           <span className="mono-chip">
-            <Layers className="h-3 w-3" aria-hidden="true" />
-            从 ELF 头出发
+            <Layers className="h-3 w-3" aria-hidden="true" />从 ELF 头出发
           </span>
         }
       />
@@ -54,7 +55,8 @@ export function Chapter02Summary() {
             <li>4. 读 sh_link / sh_info / .rela.* → 配套表、符号与重定位</li>
           </ol>
           <p className="mt-3 text-[12px] leading-6 text-muted">
-            读者：编译器、链接器 ld、调试器 gdb、readelf / objdump。链接器把多个 .o 的同名节合并成输出节，解析符号并应用重定位；调试器按同样的节头表读调试信息。
+            读者：编译器、链接器 ld、调试器 gdb、readelf / objdump。链接器把多个 .o
+            的同名节合并成输出节，解析符号并应用重定位；调试器按同样的节头表读调试信息。
           </p>
         </article>
 
@@ -75,14 +77,21 @@ export function Chapter02Summary() {
             <li>4. 读 p_flags / p_align → 页权限与对齐校验</li>
           </ol>
           <p className="mt-3 text-[12px] leading-6 text-muted">
-            读者：内核 execve、动态链接器 ld.so。内核按 PT_LOAD 建立进程镜像；若要动态链接，再沿 PT_INTERP 把控制权交给 ld.so，后者通过 PT_DYNAMIC 找到依赖、符号与重定位表。
+            读者：内核 execve、动态链接器 ld.so。内核按 PT_LOAD 建立进程镜像；若要动态链接，再沿
+            PT_INTERP 把控制权交给 ld.so，后者通过 PT_DYNAMIC 找到依赖、符号与重定位表。
           </p>
         </article>
       </div>
 
-      <div className="mt-4 grid gap-2 rounded-2xl border border-line/80 bg-ink/50 p-4 sm:grid-cols-3" data-testid="summary-checklist">
+      <div
+        className="mt-4 grid gap-2 rounded-2xl border border-line/80 bg-ink/50 p-4 sm:grid-cols-3"
+        data-testid="summary-checklist"
+      >
         {CHECKLIST.map((item) => (
-          <div key={item.question} className="rounded-xl border border-line/70 bg-ink/45 px-3 py-2.5">
+          <div
+            key={item.question}
+            className="rounded-xl border border-line/70 bg-ink/45 px-3 py-2.5"
+          >
             <p className="font-mono text-[11px] font-semibold text-code">{item.question}</p>
             <p className="mt-1 text-[12px] leading-5 text-muted">{item.answer}</p>
           </div>
@@ -91,8 +100,10 @@ export function Chapter02Summary() {
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-code/25 bg-code/5 px-4 py-3.5">
         <p className="max-w-2xl text-[12.5px] leading-6 text-paper/90">
-          现在你已经能从 ELF 头出发找到 .text 和 .data，看懂它们如何被链接、又如何被映射进内存。但 .text
-          里的机器指令不是凭空出现的——下一章回到源头：看编译器如何把一行 C 代码经过预处理、编译与汇编，一步步变成你在 .text 里读到的字节；也看 call 指令为什么先留下重定位占位，等链接器回来填。
+          现在你已经能从 ELF 头出发找到 .text 和 .data，看懂它们如何被链接、又如何被映射进内存。但
+          .text 里的机器指令不是凭空出现的——下一章回到源头：看编译器如何把一行 C
+          代码经过预处理、编译与汇编，一步步变成你在 .text 里读到的字节；也看 call
+          指令为什么先留下重定位占位，等链接器回来填。
         </p>
         <Link
           to="/ch/03"

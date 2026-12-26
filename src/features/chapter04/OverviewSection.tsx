@@ -225,11 +225,11 @@ export function OverviewSection({
           <span className="font-mono text-paper/80">calc_strong</span> / <span className="font-mono text-paper/80">calc_whole</span>）做链接实验，不是重新链接第 3 章的{' '}
           <span className="font-mono text-paper/80">pipeline.o</span>；重定位规则相同。
           <Link
-            to="/ch/02?artifact=calc%2Fmain.o"
+            to="/ch/02"
             data-testid="overview-ch02-link"
             className="ml-2 font-medium text-rodata hover:underline"
           >
-            在第 2 章文件地图看 calc/main.o →
+            在第 2 章看节、段与文件地图 →
           </Link>
         </p>
       </div>
@@ -388,10 +388,10 @@ export function OverviewSection({
           <span className="font-mono text-paper/85">.rodata</span> 放只读常量，<span className="font-mono text-paper/85">.data</span> 放已初始化变量，
           <span className="font-mono text-paper/85">.bss</span> 只占内存大小；<span className="font-mono text-paper/85">.rela.*</span> 在链接过程中被逐条应用，最终输出可执行 ELF。
           <Link
-            to="/ch/02?artifact=calc%2Fmain.o"
+            to="/ch/02"
             className="ml-2 font-medium text-rodata hover:underline"
           >
-            查看 main.o 的 .rela.text →
+            去第 2 章看符号表与重定位 →
           </Link>
         </p>
       </div>

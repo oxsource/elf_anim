@@ -108,11 +108,11 @@ export function BoundarySection({
           <p className="mt-3 border-t border-line/50 pt-2.5 text-[12px] leading-6 text-muted">
             直接回看相关章节：
             <Link
-              to="/ch/02?artifact=calc%2Fmain.o"
+              to="/ch/02"
               data-testid="boundary-ch02-link"
               className="ml-1 font-medium text-code hover:underline"
             >
-              第 2 章文件地图 · calc/main.o →
+              第 2 章 · 节、段与符号 →
             </Link>
             <Link to="/ch/03" className="ml-3 font-medium text-code hover:underline">
               第 3 章编译流水线 →

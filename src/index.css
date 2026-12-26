@@ -90,6 +90,21 @@
   }
 }
 
+@keyframes trace-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.trace-arrow-path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: trace-draw 0.45s ease-out both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

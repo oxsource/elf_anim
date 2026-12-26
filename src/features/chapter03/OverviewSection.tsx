@@ -227,11 +227,11 @@ export function OverviewSection({ data }: { data: PipelineData }) {
             .text · .rodata · .data · .bss · .symtab · .rela.text
           </span>
           <Link
-            to={`/ch/02?artifact=${encodeURIComponent(object.artifact.path)}`}
+            to="/ch/02"
             data-testid="overview-ch02-link"
             className="ml-auto inline-flex items-center gap-1 text-[12px] font-medium text-rodata hover:underline"
           >
-            在第 2 章文件地图回看 pipeline_O0.o
+            在第 2 章看节、段与符号
             <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         </div>

@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { ArrowDownToLine, Braces, Search, Waypoints } from 'lucide-react';
-import type { ParsedElf, ElfRelocation, ElfRelocationSection, ElfSymbol, ElfSymbolTable } from '../../core/elf';
+import type {
+  ParsedElf,
+  ElfRelocation,
+  ElfRelocationSection,
+  ElfSymbol,
+  ElfSymbolTable,
+} from '../../core/elf';
 import {
   describeSymbolBind,
   describeSymbolType,
@@ -12,14 +18,15 @@ import {
   symbolVisibilityName,
 } from '../../core/elf';
 import { asciiForByte, bytesHex, formatSignedHex, hexPad, hexRaw } from '../../lib/format';
-import type { Selection } from './viewModel';
+import { sectionDisplayName, type Selection } from './viewModel';
 
 export type SymbolRef = { tableSectionIndex: number; symbolIndex: number };
 
 const RELOCATION_HINTS: Record<string, string> = {
   R_X86_64_64: 'S + A：把一个 64 位绝对地址写入目标位置（常用于数据指针）。',
   R_X86_64_PC32: 'S + A − P：写入 32 位 PC 相对偏移，常用于同一模块内的数据/代码引用。',
-  R_X86_64_PLT32: 'L + A − P：调用外部或全局函数时留下 32 位相对占位，链接器/PLT 负责补上最终目标。',
+  R_X86_64_PLT32:
+    'L + A − P：调用外部或全局函数时留下 32 位相对占位，链接器/PLT 负责补上最终目标。',
   R_X86_64_32: 'S + A：写入 32 位绝对地址（不检查符号扩展）。',
   R_X86_64_GLOB_DAT: 'S：动态链接时把符号地址填入 GOT 槽。',
   R_X86_64_JUMP_SLOT: 'S：填入 .got.plt 跳转槽，供 PLT 间接跳转使用（lazy 时首次调用才解析）。',
@@ -37,14 +44,18 @@ type SymbolRelocationPanelProps = {
 };
 
 function sameSymbol(a: SymbolRef | null, b: SymbolRef | null): boolean {
-  return Boolean(a && b && a.tableSectionIndex === b.tableSectionIndex && a.symbolIndex === b.symbolIndex);
+  return Boolean(
+    a && b && a.tableSectionIndex === b.tableSectionIndex && a.symbolIndex === b.symbolIndex,
+  );
 }
 
 function findSymbol(
   elf: ParsedElf,
   ref: SymbolRef,
 ): { table: ElfSymbolTable; symbol: ElfSymbol } | null {
-  const table = elf.symbolTables.find((candidate) => candidate.sectionIndex === ref.tableSectionIndex);
+  const table = elf.symbolTables.find(
+    (candidate) => candidate.sectionIndex === ref.tableSectionIndex,
+  );
   const symbol = table?.entries[ref.symbolIndex];
   if (!table || !symbol) return null;
   return { table, symbol };
@@ -107,10 +118,13 @@ export function SymbolRelocationPanel({
   }, [table, statusFilter, normalizedQuery]);
 
   const primaryRelocations = elf.relocations.filter(
-    (section) => !section.sectionName.startsWith('.rela.debug') && !section.sectionName.startsWith('.rel.debug'),
+    (section) =>
+      !section.sectionName.startsWith('.rela.debug') &&
+      !section.sectionName.startsWith('.rel.debug'),
   );
-  const debugRelocations = elf.relocations.filter((section) =>
-    section.sectionName.startsWith('.rela.debug') || section.sectionName.startsWith('.rel.debug'),
+  const debugRelocations = elf.relocations.filter(
+    (section) =>
+      section.sectionName.startsWith('.rela.debug') || section.sectionName.startsWith('.rel.debug'),
   );
   const [showDebugRelocations, setShowDebugRelocations] = useState(false);
   const [relocationSectionIndex, setRelocationSectionIndex] = useState<number | undefined>(
@@ -127,6 +141,16 @@ export function SymbolRelocationPanel({
     (entry) => `${activeRelocationSection.sectionIndex}-${entry.index}` === selectedRelocationKey,
   );
   const selectedRelocationSection = activeRelocationSection;
+  const selectedRelocationOffsetSection = selectedRelocation
+    ? elf.sections.find(
+        (section) =>
+          section.index !== 0 &&
+          section.addr !== 0n &&
+          section.size > 0n &&
+          selectedRelocation.offset >= section.addr &&
+          selectedRelocation.offset < section.addr + section.size,
+      )
+    : undefined;
 
   const activeStringBytes =
     active && active.symbol.nameByteLength > 0
@@ -141,7 +165,7 @@ export function SymbolRelocationPanel({
       : undefined;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-testid="symbols-relocations-panel">
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
         {/* Symbol tables */}
         <div className="min-w-0">
@@ -168,7 +192,10 @@ export function SymbolRelocationPanel({
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <Search
+                  className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted"
+                  aria-hidden="true"
+                />
                 <input
                   type="search"
                   value={query}
@@ -181,7 +208,9 @@ export function SymbolRelocationPanel({
               <select
                 aria-label="按定义状态筛选符号"
                 value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value as 'all' | 'und' | 'defined')}
+                onChange={(event) =>
+                  setStatusFilter(event.target.value as 'all' | 'und' | 'defined')
+                }
                 className="rounded-lg border border-line bg-ink/60 px-2 py-1.5 text-[11.5px] text-paper outline-none focus:border-code"
               >
                 <option value="all">全部</option>
@@ -288,7 +317,8 @@ export function SymbolRelocationPanel({
           )}
           <p className="mt-2 font-mono text-[10px] leading-5 text-muted">
             悬停符号：只高亮它的 <span className="text-paper/80">st_name</span> 字符串字节（在{' '}
-            {table?.stringTableName ?? '.strtab'} 中）与定义所在节；未定义符号用虚线连接到重定位条目。点击符号可固定追踪。
+            {table?.stringTableName ?? '.strtab'}{' '}
+            中）与定义所在节；未定义符号用虚线连接到重定位条目。点击符号可固定追踪。
           </p>
         </div>
 
@@ -316,7 +346,8 @@ export function SymbolRelocationPanel({
 
             {!active || !activeRef ? (
               <p className="mt-3 text-[12px] leading-6 text-muted">
-                把鼠标移到左侧符号表的一行上，或在文件地图里悬停 / 点击符号：这里会显示它的字符串字节、定义节与引用它的重定位条目。
+                把鼠标移到左侧符号表的一行上，或在文件地图里悬停 /
+                点击符号：这里会显示它的字符串字节、定义节与引用它的重定位条目。
               </p>
             ) : (
               <div className="mt-3 space-y-3">
@@ -325,23 +356,36 @@ export function SymbolRelocationPanel({
                     {active.symbol.displayName || '（空符号名）'}
                   </p>
                   <p className="mt-1 font-mono text-[10px] text-muted">
-                    {active.table.sectionName} #{active.symbol.index} · value {hexPad(active.symbol.value)} · size{' '}
-                    {active.symbol.size.toString()}
+                    {active.table.sectionName} #{active.symbol.index} · value{' '}
+                    {hexPad(active.symbol.value)} · size {active.symbol.size.toString()}
                   </p>
                 </div>
 
                 <dl className="grid grid-cols-2 gap-1.5 text-[11px]">
                   <div className="rounded-lg border border-line/60 bg-surface/50 px-2 py-1.5">
-                    <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">类型 / 绑定</dt>
-                    <dd className="mt-0.5 text-paper/90">{describeSymbolType(active.symbol.type)}</dd>
-                    <dd className="text-[10px] text-muted">{describeSymbolBind(active.symbol.bind)}</dd>
+                    <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">
+                      类型 / 绑定
+                    </dt>
+                    <dd className="mt-0.5 text-paper/90">
+                      {describeSymbolType(active.symbol.type)}
+                    </dd>
+                    <dd className="text-[10px] text-muted">
+                      {describeSymbolBind(active.symbol.bind)}
+                    </dd>
                   </div>
                   <div className="rounded-lg border border-line/60 bg-surface/50 px-2 py-1.5">
-                    <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">可见性 / 节</dt>
-                    <dd className="mt-0.5 text-paper/90">{describeSymbolVisibility(active.symbol.visibility)}</dd>
+                    <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">
+                      可见性 / 节
+                    </dt>
+                    <dd className="mt-0.5 text-paper/90">
+                      {describeSymbolVisibility(active.symbol.visibility)}
+                    </dd>
                     <dd className="text-[10px] text-muted">
                       st_shndx = {active.symbol.shndx} →{' '}
-                      {sectionIndexShortName(active.symbol.sectionIndex, elf.sections.map((s) => s.name))}
+                      {sectionIndexShortName(
+                        active.symbol.sectionIndex,
+                        elf.sections.map((s) => s.name),
+                      )}
                     </dd>
                   </div>
                 </dl>
@@ -354,7 +398,10 @@ export function SymbolRelocationPanel({
                   </p>
                 )}
 
-                <div className="rounded-lg border border-data/30 bg-data/5 p-2.5" data-testid="symbol-string-bytes">
+                <div
+                  className="rounded-lg border border-data/30 bg-data/5 p-2.5"
+                  data-testid="symbol-string-bytes"
+                >
                   <p className="font-mono text-[10px] uppercase tracking-wider text-data">
                     st_name 字符串字节
                   </p>
@@ -365,23 +412,29 @@ export function SymbolRelocationPanel({
                       </p>
                       <p className="font-mono text-[10.5px] text-muted">
                         ASCII：&quot;
-                        {Array.from(activeStringBytes, (byte) => asciiForByte(byte)).join('').replace(/\.$/, '')}
+                        {Array.from(activeStringBytes, (byte) => asciiForByte(byte))
+                          .join('')
+                          .replace(/\.$/, '')}
                         &quot;（含结尾 NUL）
                       </p>
                       <p className="mt-1 font-mono text-[9.5px] text-muted">
-                        st_name = {active.symbol.nameOffset} → {active.table.stringTableName} 文件偏移{' '}
-                        {hexPad(active.symbol.nameFileOffset)}，{active.symbol.nameByteLength + 1} 字节
+                        st_name = {active.symbol.nameOffset} → {active.table.stringTableName}{' '}
+                        文件偏移 {hexPad(active.symbol.nameFileOffset)}，
+                        {active.symbol.nameByteLength + 1} 字节
                       </p>
                     </>
                   ) : (
                     <p className="mt-1 text-[11px] leading-5 text-muted">
-                      st_name = {active.symbol.nameOffset}：空字符串（STT_SECTION 符号的显示名由所在节名合成）。
+                      st_name = {active.symbol.nameOffset}：空字符串（STT_SECTION
+                      符号的显示名由所在节名合成）。
                     </p>
                   )}
                 </div>
 
                 <div className="rounded-lg border border-line/70 bg-surface/50 p-2.5">
-                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted">定义所在节</p>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                    定义所在节
+                  </p>
                   {activeDefSection ? (
                     <button
                       type="button"
@@ -435,7 +488,9 @@ export function SymbolRelocationPanel({
                           </div>
                           <button
                             type="button"
-                            onClick={() => onSelect({ kind: 'section', index: relocation.targetSectionIndex })}
+                            onClick={() =>
+                              onSelect({ kind: 'section', index: relocation.targetSectionIndex })
+                            }
                             className="mt-1 font-mono text-[9.5px] text-code underline decoration-dotted underline-offset-2"
                           >
                             点击目标节查看字节
@@ -488,7 +543,9 @@ export function SymbolRelocationPanel({
 
         {elf.relocations.length === 0 ? (
           <p className="mt-3 rounded-xl border border-line/70 bg-ink/45 p-3.5 text-[12px] leading-6 text-muted">
-            这个 ELF 没有重定位节（例如已经完成静态链接的固定地址可执行文件）。需要重定位的记录在可重定位目标文件 .o 或 PIE / 共享库中。
+            这个 ELF
+            没有重定位节（例如已经完成静态链接的固定地址可执行文件）。需要重定位的记录在可重定位目标文件
+            .o 或 PIE / 共享库中。
           </p>
         ) : (
           <>
@@ -526,7 +583,7 @@ export function SymbolRelocationPanel({
                     <span>类型（解析 / r_info 低位）</span>
                     <span>符号（r_info 高位）</span>
                     <span>r_addend</span>
-                    <span>作用目标节</span>
+                    <span>sh_info / 目标</span>
                   </div>
                   <div className="max-h-[280px] overflow-y-auto">
                     {activeRelocationSection.entries.map((entry) => {
@@ -549,7 +606,9 @@ export function SymbolRelocationPanel({
                           }}
                           className={clsx(
                             'grid w-full grid-cols-[40px_112px_minmax(150px,1.15fr)_minmax(130px,1fr)_108px_112px] items-center gap-2 border-b border-line/40 px-3 py-1.5 text-left font-mono text-[10.5px] transition-colors last:border-b-0',
-                            selected ? 'bg-dyn/15 text-paper' : 'text-muted hover:bg-surface-2/60 hover:text-paper',
+                            selected
+                              ? 'bg-dyn/15 text-paper'
+                              : 'text-muted hover:bg-surface-2/60 hover:text-paper',
                           )}
                         >
                           <span>{entry.index}</span>
@@ -580,23 +639,36 @@ export function SymbolRelocationPanel({
                     {selectedRelocation.typeName}
                   </p>
                   <p className="mt-1 break-all">
-                    r_offset = {hexPad(selectedRelocation.offset, 8)}（相对目标节{' '}
-                    {selectedRelocation.targetSectionName} 的偏移） · r_info ={' '}
-                    {hexPad(selectedRelocation.info, 16)} → symbol #{selectedRelocation.symbolIndex} + type{' '}
-                    {selectedRelocation.type} · r_addend = {formatSignedHex(selectedRelocation.addend)}
+                    r_offset = {hexPad(selectedRelocation.offset, 8)}（
+                    {selectedRelocationOffsetSection
+                      ? `虚拟地址，落在 ${sectionDisplayName(selectedRelocationOffsetSection)}`
+                      : selectedRelocation.targetSectionIndex > 0
+                        ? `相对目标节 ${selectedRelocation.targetSectionName} 的偏移`
+                        : '动态地址，没有单一目标节'}
+                    ） · sh_info = {selectedRelocation.targetSectionIndex}（
+                    {selectedRelocation.targetSectionName}） · r_info ={' '}
+                    {hexPad(selectedRelocation.info, 16)} → symbol #{selectedRelocation.symbolIndex}{' '}
+                    + type {selectedRelocation.type} · r_addend ={' '}
+                    {formatSignedHex(selectedRelocation.addend)}
                   </p>
                   <p className="mt-1 text-paper/80">
                     {RELOCATION_HINTS[selectedRelocation.typeName] ??
                       '重定位告诉链接器 / 动态链接器：在目标节的哪个偏移、按什么公式打补丁。'}
                   </p>
                   <p className="mt-1 text-[9.5px] text-muted">
-                    r_info 的编码取决于 ELF 类别：ELF64 为 sym &lt;&lt; 32 | type（0x{hexRaw(selectedRelocation.info, 16)}）；点击一行会把主选择切换到目标节。
+                    r_info 的编码取决于 ELF 类别：ELF64 为 sym &lt;&lt; 32 | type（0x
+                    {hexRaw(selectedRelocation.info, 16)}）；点击一行会把主选择切换到目标节（sh_info
+                    = 0 时选重定位节自身）。
                   </p>
                 </>
               ) : (
                 <p>
-                  点击任意重定位行：查看 r_info 的拆解与重定位公式提示，并把视角透镜的选择同步到被修补的目标节
-                  {activeRelocationSection ? `（当前显示 ${activeRelocationSection.sectionName} → ${activeRelocationSection.targetSectionName}）` : ''}。
+                  点击任意重定位行：查看 r_info
+                  的拆解与重定位公式提示，并把视角透镜的选择同步到被修补的目标节
+                  {activeRelocationSection
+                    ? `（当前显示 ${activeRelocationSection.sectionName} → ${activeRelocationSection.targetSectionName}）`
+                    : ''}
+                  。
                 </p>
               )}
             </div>

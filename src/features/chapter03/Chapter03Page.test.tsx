@@ -127,7 +127,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     expect(within(overview).getByTestId('overview-bridge')).toHaveTextContent('R_X86_64_PC32');
     expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=pipeline%2Fpipeline_O0.o',
+      '/ch/02',
     );
     const stages = within(overview).getByTestId('pipeline-stages');
     expect(stages).toHaveTextContent('预处理');
@@ -238,9 +238,9 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     expect(commands.querySelectorAll('li')).toHaveLength(5);
     expect(commands).toHaveTextContent('gcc -E -fno-pie');
     expect(commands).toHaveTextContent('-O2');
-    expect(within(boundary).getByRole('link', { name: /pipeline_O2.o/ })).toHaveAttribute(
+    expect(within(boundary).getByRole('link', { name: /第 2 章 · 节、段与符号/ })).toHaveAttribute(
       'href',
-      '/ch/02?artifact=pipeline%2Fpipeline_O2.o',
+      '/ch/02',
     );
 
     // 06 Wrap-up: placement recap + explicit next-chapter CTA.
@@ -267,7 +267,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     expect(detail).not.toHaveTextContent('点击左侧 .s 指令');
     expect(screen.getByTestId('object-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=pipeline%2Fpipeline_O0.o',
+      '/ch/02',
     );
 
     // Clicking a C line releases the lock and lists the related .o instructions.
@@ -287,7 +287,7 @@ describe('Chapter 03 · compile pipeline viewer', () => {
     fireEvent.click(el('[data-opt="O2"]'));
     expect(screen.getByTestId('object-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=pipeline%2Fpipeline_O2.o',
+      '/ch/02',
     );
 
     // Raw .i mode explains linemarkers and keeps the active source line marked.

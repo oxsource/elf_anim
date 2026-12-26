@@ -308,8 +308,8 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(table).toHaveTextContent('greet_version');
     expect(table).toHaveTextContent('.gnu.version_d / .gnu.version_r');
     expect(table).toHaveTextContent('src/greet/greet.map');
-    expect(contrast.querySelector('a[href^="/ch/02?artifact=tiny%2Ftiny_flat"]')).not.toBeNull();
-    expect(contrast.querySelector('a[href^="/ch/02?artifact=greet%2Flibgreet.so.1"]')).not.toBeNull();
+    expect(contrast.querySelector('a[href="/ch/02"]')).not.toBeNull();
+    expect(contrast.querySelector('a[href="/ch/07"]')).not.toBeNull();
     const source = within(contrast).getByTestId('version-script-source');
     expect(source).toHaveTextContent('GREET_1.0 {');
     expect(source).toHaveTextContent('greet_version;');
@@ -333,7 +333,7 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(within(overview).getByTestId('overview-ch04-link')).toHaveAttribute('href', '/ch/04');
     expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=tiny%2Ftiny_flat',
+      '/ch/02',
     );
 
     const flow = within(overview).getByTestId('script-flow-demo');
@@ -381,7 +381,7 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(truth).toHaveTextContent('link_overflow.ld');
     expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=tiny%2Ftiny_flat',
+      '/ch/02',
     );
     const verify = within(boundary).getByTestId('boundary-verify');
     expect(verify).toHaveTextContent('readelf -SW tiny/tiny.o');
@@ -421,17 +421,11 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(cta).toHaveTextContent('下一章：装载 · 从文件到进程');
   });
 
-  it('provides standard specification downloads in the site footer', async () => {
+  it('does not repeat specification downloads in the site footer', async () => {
     renderAt('/ch/05');
     await waitForSandbox();
 
-    const footer = screen.getByTestId('footer-spec-downloads');
-    expect(footer).toHaveTextContent('教程用于帮助理解入门');
-    expect(footer).toHaveTextContent('完整字段与规则以标准规范为准');
-    for (const id of ['gabi41', 'x86-64-psabi', 'elf-1.2']) {
-      const link = screen.getByTestId(`footer-spec-${id}`);
-      expect(link.getAttribute('href')).toContain('./downloads/specs/');
-      expect(link.getAttribute('download')).toMatch(/\.pdf$/);
-    }
+    expect(screen.queryByTestId('footer-spec-downloads')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('footer-spec-gabi41')).not.toBeInTheDocument();
   });
 });

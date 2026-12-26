@@ -106,7 +106,7 @@ export function BoundarySection({ data }: { data: LoaderData }) {
               第 5 章链接脚本 →
             </Link>
             <Link
-              to="/ch/02?artifact=hello%2Fhello_pie"
+              to="/ch/02"
               data-testid="boundary-ch02-link"
               className="ml-3 font-medium text-code hover:underline"
             >

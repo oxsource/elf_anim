@@ -739,7 +739,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     phase: 'elf',
     chapterId: '02',
     chapterLabel: '第 2 章 · 节、段与符号',
-    chapterHref: '/ch/02?artifact=hello%2Fhello_pie',
+    chapterHref: '/ch/02',
     title: 'ELF 成品：文件偏移、虚拟地址与不占文件的 .bss',
     layer: 'real',
     summary:

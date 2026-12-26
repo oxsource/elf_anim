@@ -300,7 +300,7 @@ export function OverviewSection({ data }: { data: LoaderData }) {
           <span className="font-mono text-paper/80">greet</span>（greet 家族）。程序头、权限、e_entry、节与入口指令字节都来自真实文件与
           readelf / objdump 记录；load_bias、栈与 auxv 地址、页表项、物理帧和 TLB 是页内教学模拟，不执行机器码，也不是内核源码回放。
           <Link
-            to="/ch/02?artifact=hello%2Fhello_pie"
+            to="/ch/02"
             data-testid="overview-ch02-link"
             className="ml-2 font-medium text-code hover:underline"
           >

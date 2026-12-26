@@ -486,17 +486,17 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px]">
         <Link
-          to="/ch/02?artifact=tiny%2Ftiny_flat"
+          to="/ch/02"
           className="inline-flex items-center gap-1.5 font-medium text-code hover:underline"
         >
-          去第 2 章打开 tiny_flat 文件地图
+          去第 2 章看节、段与重定位
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
         <Link
-          to="/ch/02?artifact=greet%2Flibgreet.so.1"
+          to="/ch/07"
           className="inline-flex items-center gap-1.5 font-medium text-dyn hover:underline"
         >
-          去第 2 章看 libgreet.so.1 的 .gnu.version_d
+          去第 7 章看符号版本与 .gnu.version_d
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>

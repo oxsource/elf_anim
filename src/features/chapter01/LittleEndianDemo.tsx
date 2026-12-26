@@ -1,46 +1,72 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { useState } from 'react';
+import { LayoutGroup, motion, useReducedMotion } from 'framer-motion';
 import clsx from 'clsx';
 import { ArrowLeft, ArrowRight, RotateCcw } from 'lucide-react';
-import type { ElfHeader } from '../../core/elf';
 import { hexPad, hexRaw } from '../../lib/format';
 import { decodeFieldInteger } from './headerFields';
 
 type WordKind = 'type' | 'machine';
 
-const WORD_META: Record<WordKind, { field: string; label: string }> = {
-  type: { field: 'e_type', label: '文件类型' },
-  machine: { field: 'e_machine', label: '目标架构' },
+const WORD_META: Record<
+  WordKind,
+  { field: string; label: string; offset: number; low: number; high: number; result: string }
+> = {
+  type: {
+    field: 'e_type',
+    label: '文件类型',
+    offset: 16,
+    low: 0x03,
+    high: 0x00,
+    result: 'ET_DYN',
+  },
+  machine: {
+    field: 'e_machine',
+    label: '目标架构',
+    offset: 18,
+    low: 0x3e,
+    high: 0x00,
+    result: 'EM_X86_64',
+  },
 };
 
-const STEPS = ['原始字节', '拆开权重', '合成结果'] as const;
+const STEPS = ['文件字节', '字节归位', '合并读取'] as const;
 
-export function LittleEndianDemo({ header, bytes }: { header: ElfHeader; bytes: Uint8Array }) {
+export function LittleEndianDemo() {
   const [kind, setKind] = useState<WordKind>('type');
   const [step, setStep] = useState(0);
   const reducedMotion = useReducedMotion();
   const meta = WORD_META[kind];
-  const offset = kind === 'type' ? 16 : 18;
-  const raw = useMemo(() => bytes.subarray(offset, offset + 2), [bytes, offset]);
-  const low = raw[0] ?? 0;
-  const high = raw[1] ?? 0;
+  const raw = new Uint8Array([meta.low, meta.high]);
   const value = decodeFieldInteger(raw, true);
   const bigEndianValue = decodeFieldInteger(raw, false);
-  const transition = { duration: reducedMotion ? 0 : 0.22, ease: 'easeOut' as const };
+  const transition = { duration: reducedMotion ? 0 : 0.35, ease: 'easeOut' as const };
 
   const changeKind = (next: WordKind) => {
     setKind(next);
     setStep(0);
   };
 
+  const slots = [
+    { id: 'high', bits: 'bits 15–8', label: '高字节', fileIndex: 1, byte: meta.high },
+    { id: 'low', bits: 'bits 7–0', label: '低字节', fileIndex: 0, byte: meta.low },
+  ];
+  const fileBytes = [
+    { index: 0, offset: meta.offset, byte: meta.low, role: '低地址 · 低字节' },
+    { index: 1, offset: meta.offset + 1, byte: meta.high, role: '高地址 · 高字节' },
+  ];
+
   return (
     <div data-testid="endian-demo">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] leading-5 text-muted">
-          真实字节 <span className="font-mono text-paper">EI_DATA = {header.ident.data}</span>（
-          {header.ident.data === 1 ? '小端' : '大端'}）：低位字节排在文件前面。
+          规范编码示例：{meta.field} = <span className="font-mono text-paper">{meta.result}</span>，
+          小端把低位字节排在文件前面。
         </p>
-        <div className="flex rounded-lg border border-line bg-ink/60 p-0.5" role="tablist" aria-label="选择演示字段">
+        <div
+          className="flex rounded-lg border border-line bg-ink/60 p-0.5"
+          role="tablist"
+          aria-label="选择演示字段"
+        >
           {(Object.keys(WORD_META) as WordKind[]).map((candidate) => (
             <button
               key={candidate}
@@ -59,120 +85,149 @@ export function LittleEndianDemo({ header, bytes }: { header: ElfHeader; bytes: 
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl border border-line/80 bg-ink/55 p-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-paper">{meta.field}</span>
-          <span className="font-mono text-[10px] text-muted">{meta.label} · 文件偏移 +0x{offset.toString(16)}</span>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-stretch justify-center gap-3 sm:flex-nowrap">
-          {[
-            { byte: low, exponent: 0, weight: 1, order: '低地址 / 先出现' },
-            { byte: high, exponent: 1, weight: 256, order: '高地址 / 后出现' },
-          ].map((item, index) => (
-            <motion.div
-              key={`${kind}-${index}`}
-              layout={!reducedMotion}
-              transition={transition}
-              className={clsx(
-                'min-w-[128px] flex-1 rounded-xl border px-3 py-2.5 text-center',
-                step === 1
-                  ? 'border-data/45 bg-data/10'
-                  : step === 2
-                    ? 'border-rodata/40 bg-rodata/10'
-                    : 'border-code/30 bg-code/10',
-              )}
-            >
-              <div className="font-mono text-[24px] font-semibold leading-8 text-paper">
-                0x{hexRaw(item.byte, 2)}
-              </div>
-              <div className="mt-1 font-mono text-[10px] text-muted">{item.order}</div>
-              <div className="mt-1.5 flex h-[26px] items-center justify-center" data-testid="weight-slot">
-                <AnimatePresence initial={false} mode="wait">
-                  {step >= 1 && (
-                    <motion.div
-                      key={`weight-${step}`}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -4 }}
-                      transition={transition}
-                      className="whitespace-nowrap rounded-md border border-data/25 bg-ink/50 px-2 py-0.5 font-mono text-[10.5px] leading-4 text-data"
-                    >
-                      × 256^{item.exponent} = × {item.weight}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            </motion.div>
-          ))}
-          <div className="flex items-center justify-center px-1 font-mono text-lg text-muted" aria-hidden="true">
-            {step >= 1 ? '→' : ''}
+      <LayoutGroup>
+        <div
+          data-testid="endian-scene"
+          className="mt-4 flex h-[286px] flex-col rounded-xl border border-line/80 bg-ink/55 p-3.5"
+        >
+          <div className="flex items-center justify-between gap-2 font-mono text-[10px] text-muted">
+            <span>文件中的字节（低地址 → 高地址）</span>
+            <span>
+              {meta.field} · 文件偏移 +0x{meta.offset.toString(16)}
+            </span>
           </div>
-          <motion.div
-            layout={!reducedMotion}
-            transition={transition}
-            className={clsx(
-              'flex min-w-[128px] flex-1 flex-col items-center justify-center rounded-xl border px-3 py-2.5 text-center',
-              step === 2 ? 'border-rodata/45 bg-rodata/10' : 'border-dashed border-line bg-surface/50',
-            )}
+
+          <div className="mt-2 grid grid-cols-2 gap-3">
+            {fileBytes.map((item) => (
+              <div
+                key={item.index}
+                className="min-w-0 rounded-lg border border-line/60 bg-surface/40 px-2.5 py-1.5"
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] text-muted">
+                  <span>+0x{hexRaw(item.offset, 2)}</span>
+                  <span className="truncate">{item.role}</span>
+                </div>
+                {step === 0 ? (
+                  <motion.div
+                    layoutId={`endian-byte-${item.index}`}
+                    transition={transition}
+                    data-testid={`endian-file-byte-${item.index}`}
+                    className="mt-1.5 flex h-12 items-center justify-center rounded-md border border-code/35 bg-code/10 font-mono text-[22px] font-semibold text-paper"
+                  >
+                    0x{hexRaw(item.byte, 2)}
+                  </motion.div>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="mt-1.5 flex h-12 items-center justify-center rounded-md border border-dashed border-line/70 font-mono text-[10px] text-muted/55"
+                  >
+                    已移入 16 位值
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div
+            className="my-2 flex items-center justify-center gap-2 font-mono text-[10px] text-muted"
+            aria-hidden="true"
           >
-            <div className="font-mono text-[10px] uppercase tracking-wider text-muted">读取结果</div>
+            <span>文件顺序</span>
+            <ArrowRight className="h-3.5 w-3.5 rotate-[-90deg] text-code" />
+            <span>按小端装入 16 位值</span>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3" aria-label="16 位值中的字节位置">
+            {slots.map((slot) => (
+              <div
+                key={slot.id}
+                data-testid={`endian-slot-${slot.id}`}
+                className={clsx(
+                  'min-w-0 rounded-lg border px-2.5 py-1.5 transition-colors',
+                  step >= 1
+                    ? 'border-rodata/35 bg-rodata/5'
+                    : 'border-dashed border-line/70 bg-ink/30',
+                )}
+              >
+                <div className="flex items-center justify-between gap-2 font-mono text-[9.5px] text-muted">
+                  <span>{slot.bits}</span>
+                  <span>{slot.label}</span>
+                </div>
+                {step >= 1 ? (
+                  <motion.div
+                    layoutId={`endian-byte-${slot.fileIndex}`}
+                    transition={transition}
+                    className={clsx(
+                      'mt-1.5 flex h-12 items-center justify-center rounded-md border font-mono text-[22px] font-semibold text-paper',
+                      step === 2
+                        ? 'border-rodata/50 bg-rodata/15'
+                        : 'border-rodata/35 bg-rodata/10',
+                    )}
+                  >
+                    0x{hexRaw(slot.byte, 2)}
+                  </motion.div>
+                ) : (
+                  <div
+                    data-testid={`endian-slot-placeholder-${slot.id}`}
+                    className="mt-1.5 flex h-12 items-center justify-center rounded-md border border-dashed border-line/60 font-mono text-[18px] text-muted/45"
+                  >
+                    ?
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-2.5 flex h-[46px] shrink-0 items-center justify-center rounded-lg border border-line/60 bg-surface/45 px-3">
             {step === 2 ? (
               <motion.div
                 key={`${kind}-result`}
                 initial={{ opacity: 0, scale: reducedMotion ? 1 : 0.94 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={transition}
-                className="mt-1 font-mono text-[22px] font-semibold leading-8 text-rodata"
-                data-testid="endian-result"
+                className="flex items-baseline gap-2 font-mono"
               >
-                {hexPad(value, 4)}
+                <span className="text-[10px] uppercase tracking-wider text-muted">
+                  16 位读取结果
+                </span>
+                <span
+                  data-testid="endian-result"
+                  className="text-[22px] font-semibold leading-7 text-rodata"
+                >
+                  {hexPad(value, 4)}
+                </span>
+                <span className="text-[11px] text-paper/80">{meta.result}</span>
               </motion.div>
             ) : (
-              <div className="mt-1 font-mono text-[22px] leading-8 text-muted/60">?</div>
+              <motion.span
+                key="pending"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={transition}
+                className="font-mono text-[10.5px] text-muted/80"
+              >
+                完成字节归位后显示 16 位读取结果
+              </motion.span>
             )}
-            <div className="mt-1 font-mono text-[10px] text-muted">
-              {kind === 'type'
-                ? value === 1n
-                  ? 'ET_REL'
-                  : value === 2n
-                    ? 'ET_EXEC'
-                    : value === 3n
-                      ? 'ET_DYN'
-                      : `type=${value}`
-                : value === 0x3en
-                  ? 'EM_X86_64'
-                  : `machine=${value}`}
-            </div>
-          </motion.div>
+          </div>
         </div>
+      </LayoutGroup>
 
-        <div
-          className="mt-3 h-[66px] overflow-y-auto rounded-lg border border-line/60 bg-surface/60 px-3 py-2 font-mono text-[11px] leading-6 text-paper/90 sm:h-[52px]"
-          aria-live="polite"
-          data-testid="endian-explanation"
-        >
-          {step === 0 && (
-            <span>
-              文件里先读到 <span className="text-code">0x{hexRaw(low, 2)}</span>，再读到{' '}
-              <span className="text-code">0x{hexRaw(high, 2)}</span>。先不要急着把它们当成两个独立的数。
-            </span>
-          )}
-          {step === 1 && (
-            <span>
-              小端规则：第 0 个字节乘 256<sup>0</sup>（1），第 1 个字节乘 256<sup>1</sup>（256）。
-              <span className="text-data"> 0x{hexRaw(low, 2)}×1 + 0x{hexRaw(high, 2)}×256</span>
-            </span>
-          )}
-          {step === 2 && (
-            <span>
-              = 0x{hexRaw(low, 2)} + 0x{hexRaw(high, 2)}00 ={' '}
-              <span className="text-rodata">{hexPad(value, 4)}</span>（{value.toString(10)}）。若误按大端读会得到{' '}
-              <span className="text-muted">{hexPad(bigEndianValue, 4)}</span>。
-            </span>
-          )}
-        </div>
-      </div>
+      <p
+        data-testid="endian-note"
+        className="mt-3 rounded-lg border border-line/60 bg-surface/60 px-3 py-2 text-[11.5px] leading-5 text-muted"
+      >
+        <span className="font-medium text-paper/85">计算备注：</span>
+        文件里先读到 <span className="font-mono text-code">
+          0x{hexRaw(meta.low, 2)}
+        </span> 再读到 <span className="font-mono text-code">0x{hexRaw(meta.high, 2)}</span>
+        ；小端把第 0 个字节当作低位字节，
+        {meta.field} = 0x{hexRaw(meta.low, 2)}×256<sup>0</sup> + 0x{hexRaw(meta.high, 2)}×256
+        <sup>1</sup> = <span className="font-mono text-paper">{hexPad(value, 4)}</span>（
+        {value.toString(10)}，{meta.result}）；若误按大端读取会得到{' '}
+        <span className="font-mono text-muted">{hexPad(bigEndianValue, 4)}</span>（
+        {bigEndianValue.toString(10)}）。
+      </p>
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1" role="group" aria-label="小端演示步骤">

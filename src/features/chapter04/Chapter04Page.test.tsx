@@ -196,7 +196,7 @@ describe('Chapter 04 · static link workbench', () => {
     expect(within(overview).getByTestId('overview-ch03-link')).toHaveAttribute('href', '/ch/03');
     expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=calc%2Fmain.o',
+      '/ch/02',
     );
 
     const stages = within(overview).getByTestId('link-stages');
@@ -318,7 +318,7 @@ describe('Chapter 04 · static link workbench', () => {
     expect(within(boundary).getByTestId('boundary-truth')).toHaveTextContent('+0x10');
     expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=calc%2Fmain.o',
+      '/ch/02',
     );
     expect(within(boundary).getByTestId('boundary-runs')).toHaveTextContent('calc → 126');
     expect(within(boundary).getByTestId('boundary-runs')).toHaveTextContent('calc_weak → 11');

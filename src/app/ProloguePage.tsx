@@ -55,7 +55,7 @@ const JOURNEY_STAGES = [
     sub: 'hello/hello.o · ET_REL',
     detail: 'hello 家族的 hello.o：有节、符号表与 .rela.*，但还没有程序头与最终地址。',
     chapter: '02',
-    link: '/ch/02?artifact=hello%2Fhello.o',
+    link: '/ch/02',
     tone: 'text-rodata',
     border: 'border-rodata/35',
   },
@@ -496,14 +496,11 @@ function DownloadsSection() {
             示例工程目录、下载包与 ELF 规范附件
           </h2>
           <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
-            站点与下载包使用同一套固定目录：解压 <span className="font-mono text-paper/85">elf-anim-samples.zip</span> 后根目录为{' '}
-            <span className="font-mono text-paper/85">elf-anim-samples/</span>，与站内{' '}
-            <span className="font-mono text-paper/85">/samples/</span> 同构。源码一律写{' '}
-            <span className="font-mono text-paper/85">src/&lt;family&gt;/…</span>，产物写{' '}
+            解压后根目录为 <span className="font-mono text-paper/85">elf-anim-samples/</span>，与站内{' '}
+            <span className="font-mono text-paper/85">/samples/</span> 同构：源码在{' '}
+            <span className="font-mono text-paper/85">src/&lt;family&gt;/…</span>，产物在{' '}
             <span className="font-mono text-paper/85">&lt;family&gt;/…</span>，<span className="font-mono text-paper/85">manifest.json</span>{' '}
-            中的相对路径可直接从包根目录解析。第 3 章流水线使用独立的{' '}
-            <span className="font-mono text-code">src/pipeline/pipeline.c</span>，第 10 章“Hello 的一生”主源码是{' '}
-            <span className="font-mono text-code">src/hello/hello.c</span>。
+            的相对路径可直接从包根目录解析。
           </p>
         </div>
         <span className="mono-chip">
@@ -645,18 +642,17 @@ function SampleFamilies({ manifest }: { manifest: SamplesManifest }) {
               </p>
               <div className="mt-3">
                 <p className="font-mono text-[9px] uppercase tracking-[0.14em] text-muted">
-                  ELF 产物 · 点击在第 2 章文件地图打开
+                  ELF 产物 · 示例包节选
                 </p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   {elfArtifacts.slice(0, 4).map((artifact) => (
-                    <Link
+                    <span
                       key={artifact.path}
-                      to={`/ch/02?artifact=${encodeURIComponent(artifact.path)}`}
-                      className="rounded-md border border-line bg-surface/50 px-2 py-1 font-mono text-[9.5px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
-                      title={`在第 2 章打开 ${artifact.path}`}
+                      className="rounded-md border border-line bg-surface/50 px-2 py-1 font-mono text-[9.5px] text-paper/85"
+                      title={artifact.path}
                     >
                       {artifact.id}
-                    </Link>
+                    </span>
                   ))}
                   {elfArtifacts.length > 4 && (
                     <span className="px-1 py-1 font-mono text-[9.5px] text-muted">

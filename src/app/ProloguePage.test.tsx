@@ -42,7 +42,7 @@ describe('Prologue · one map, multiple lenses', () => {
     ).toBeInTheDocument();
 
     // Fixed sample-project directory and downloads: chapter 3 uses pipeline.c,
-    // chapter 10 uses hello.c; both paths are shown explicitly.
+    // chapter 10 uses hello.c; the roadmap shows both paths explicitly.
     expect(
       screen.getByRole('heading', { name: /示例工程目录、下载包与 ELF 规范附件/ }),
     ).toBeInTheDocument();
@@ -130,7 +130,8 @@ describe('Prologue · one map, multiple lenses', () => {
     const cards = screen.getAllByTestId(/^sample-family-/);
     expect(cards).toHaveLength(6);
     for (const card of cards) {
-      expect(card.querySelectorAll('a[href^="/ch/02?artifact="]').length).toBeGreaterThan(0);
+      expect(card.querySelectorAll('a[href^="/ch/02?artifact="]').length).toBe(0);
+      expect(card).toHaveTextContent('ELF 产物 · 示例包节选');
     }
     for (const [familyId, chapterIds] of Object.entries(expectedRelated)) {
       const related = screen.getByTestId(`sample-related-${familyId}`);

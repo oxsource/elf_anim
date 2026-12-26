@@ -86,11 +86,11 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="mono-chip">tiny.o：{inputChip}</span>
           <Link
-            to="/ch/02?artifact=tiny%2Ftiny_flat"
+            to="/ch/02"
             data-testid="overview-ch02-link"
             className="inline-flex items-center gap-1 text-[11.5px] font-medium text-data hover:underline"
           >
-            在第 2 章文件地图看 tiny_flat
+            在第 2 章看节、段与符号
             <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </Link>
         </div>

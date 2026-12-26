@@ -428,7 +428,7 @@ describe('Chapter 10 · challenge mode, persistence and cheat sheet', () => {
     expect(text('challenge-feedback')).toContain('37 个节');
     expect(screen.getByTestId('challenge-chapter-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=hello%2Fhello_pie',
+      '/ch/02',
     );
     expect(storedProgress().answers[first.id]).toBe(0);
 
@@ -456,7 +456,7 @@ describe('Chapter 10 · challenge mode, persistence and cheat sheet', () => {
     expect(screen.getByTestId('challenge-feedback')).toHaveAttribute('data-correct', 'false');
     expect(screen.getByTestId('challenge-chapter-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=hello%2Fhello_pie',
+      '/ch/02',
     );
     fireEvent.click(screen.getByTestId('challenge-q-12'));
     expect(text('challenge-question-counter')).toBe('第 13 / 13 题');

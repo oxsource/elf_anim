@@ -3,18 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { Crosshair, Database, Layers, Waypoints } from 'lucide-react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
-import { SourceMap } from '../../components/SourceMap';
 import type { ParsedElf } from '../../core/elf';
 import { formatProgramFlags } from '../../core/elf';
-import {
-  allElfArtifacts,
-  artifactLabel,
-  type SampleArtifact,
-  type SampleFamily,
-  type SamplesManifest,
-} from '../../data/samples';
-import { useElfArtifact, useSamplesManifest } from '../../data/useElf';
-import { useSampleSource } from '../../data/useSource';
+import type { SampleArtifact, SampleFamily, SamplesManifest } from '../../data/samples';
+import { useElfArtifact } from '../../data/useElf';
 import { formatFileSize, hexPad } from '../../lib/format';
 import { BssLab } from './BssLab';
 import { Chapter02Summary } from './Chapter02Summary';
@@ -24,7 +16,6 @@ import { LinkViewWalkthrough } from './LinkViewWalkthrough';
 import { LoadViewWalkthrough } from './LoadViewWalkthrough';
 import { OverviewSection } from './OverviewSection';
 import { SymbolRelocationPanel, type SymbolRef } from './SymbolRelocationPanel';
-import { buildChapter02SourceMap, chapter02SourcePath } from './sourceMap';
 import {
   programDisplayName,
   resolveSelection,
@@ -33,114 +24,35 @@ import {
   type Selection,
 } from './viewModel';
 
-const DEFAULT_ARTIFACT = 'hello/hello_pie';
+const FIXED_ARTIFACT = 'hello/hello_pie';
 
 export function Chapter02Page() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const manifestState = useSamplesManifest();
-  const requestedArtifact = searchParams.get('artifact');
   const focus = searchParams.get('focus');
-
-  const validPaths =
-    manifestState.status === 'ready'
-      ? allElfArtifacts(manifestState.manifest).map((item) => item.artifact.path)
-      : null;
-  const selectedPath =
-    validPaths !== null
-      ? requestedArtifact && validPaths.includes(requestedArtifact)
-        ? requestedArtifact
-        : validPaths.includes(DEFAULT_ARTIFACT)
-          ? DEFAULT_ARTIFACT
-          : (validPaths[0] ?? DEFAULT_ARTIFACT)
-      : (requestedArtifact ?? DEFAULT_ARTIFACT);
-
-  const state = useElfArtifact(selectedPath);
-
-  const selectArtifact = (path: string) => {
-    setSearchParams({ artifact: path });
-  };
+  const state = useElfArtifact(FIXED_ARTIFACT);
 
   return (
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="02"
-        note="先分清节与段分别服务谁，再沿着 ELF 头分别走一遍链接视角与装载视角：每一步都由当前样本的真实字段实时计算，最后在文件地图、视角透镜与符号重定位里自由对照。"
+        note="以固定的 hello_pie 为例，沿着 ELF 头分别走一遍链接视角与装载视角：每一步都由真实字段实时计算，最后在文件地图、视角透镜与符号重定位里自由对照。"
       />
 
-      <section className="panel mt-8 p-4 sm:p-5" aria-label="样本选择">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="min-w-0">
-            <label
-              htmlFor="ch02-artifact"
-              className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted"
-            >
-              选择真实 ELF 样本（{validPaths ? `${validPaths.length} 个可解析 ELF` : '加载清单…'}）
-            </label>
-            <select
-              id="ch02-artifact"
-              value={selectedPath}
-              onChange={(event) => selectArtifact(event.target.value)}
-              disabled={manifestState.status !== 'ready'}
-              className="mt-1.5 w-full min-w-0 rounded-xl border border-line bg-ink/70 px-3 py-2 text-[13px] text-paper outline-none transition-colors hover:border-code/40 focus:border-code disabled:opacity-60 lg:w-auto lg:min-w-[440px]"
-            >
-              {manifestState.status === 'ready' ? (
-                manifestState.manifest.samples.map((sample) => {
-                  const artifacts = sample.artifacts.filter((artifact) =>
-                    validPaths?.includes(artifact.path),
-                  );
-                  if (artifacts.length === 0) return null;
-                  return (
-                    <optgroup key={sample.id} label={`${sample.title}（${sample.id}）`}>
-                      {artifacts.map((artifact) => (
-                        <option key={artifact.path} value={artifact.path}>
-                          {artifact.path} · {artifactLabel(artifact)}
-                        </option>
-                      ))}
-                    </optgroup>
-                  );
-                })
-              ) : (
-                <option value={selectedPath}>{selectedPath}</option>
-              )}
-            </select>
-          </div>
-          <p className="max-w-md text-[12px] leading-5 text-muted">
-            默认 <span className="font-mono text-paper/80">hello_pie</span>（有节、段、动态表与符号表）；
-            切到 <span className="font-mono text-paper/80">calc/main.o</span> 或{' '}
-            <span className="font-mono text-paper/80">hello.o</span> 可以看 ET_REL 的未定义符号与 .rela.*。
-          </p>
-        </div>
-      </section>
-
-      <div className="mt-5">
+      <div className="mt-8">
         {state.status === 'loading' && (
           <LoadingPanel message="正在读取真实 ELF 字节并解析节、段、符号、重定位与动态表…" />
         )}
-        {state.status === 'error' && (
-          <ErrorPanel
-            message={state.message}
-            action={
-              <button
-                type="button"
-                onClick={() => setSearchParams({ artifact: DEFAULT_ARTIFACT })}
-                className="rounded-lg border border-code/35 bg-code/10 px-3 py-1.5 text-[12px] text-code"
-              >
-                回到 hello_pie
-              </button>
-            }
-          />
-        )}
+        {state.status === 'error' && <ErrorPanel message={state.message} />}
         {state.status === 'ready' && (
           <Chapter02Lab
-            key={`${selectedPath}-${focus ?? ''}`}
+            key={focus ?? 'default'}
             manifest={state.manifest}
             sample={state.sample}
             artifact={state.artifact}
             bytes={state.bytes}
             elf={state.elf}
             focus={focus}
-            onClearFocus={() => setSearchParams({ artifact: selectedPath })}
-            onSwitchArtifact={selectArtifact}
+            onClearFocus={() => setSearchParams({})}
           />
         )}
       </div>
@@ -156,7 +68,6 @@ function Chapter02Lab({
   elf,
   focus,
   onClearFocus,
-  onSwitchArtifact,
 }: {
   manifest: SamplesManifest;
   sample: SampleFamily;
@@ -165,18 +76,8 @@ function Chapter02Lab({
   elf: ParsedElf;
   focus: string | null;
   onClearFocus: () => void;
-  onSwitchArtifact: (path: string) => void;
 }) {
   const fileSize = bytes.length;
-  const sourcePath = chapter02SourcePath(artifact.path);
-  const sourceState = useSampleSource(sourcePath);
-  const sourceFile = useMemo(
-    () =>
-      sourceState.status === 'ready'
-        ? buildChapter02SourceMap(artifact.path, elf, sourceState.text)
-        : null,
-    [artifact.path, elf, sourceState],
-  );
   const entryTracking = focus === 'entry';
   const entrySection = useMemo(() => {
     if (!entryTracking || elf.header.entry === 0n) return undefined;
@@ -266,13 +167,14 @@ function Chapter02Lab({
     };
   }, [elf, hoveredSymbol, selection]);
 
-  const relocationCount = elf.relocations.reduce(
-    (sum, section) => sum + section.entries.length,
-    0,
-  );
+  const relocationCount = elf.relocations.reduce((sum, section) => sum + section.entries.length, 0);
   const symbolCount = elf.symbolTables.reduce((sum, table) => sum + table.entries.length, 0);
   const stats = [
-    { label: '文件', value: artifact.path.split('/').pop() ?? artifact.path, sub: formatFileSize(artifact.size) },
+    {
+      label: '文件',
+      value: artifact.path.split('/').pop() ?? artifact.path,
+      sub: formatFileSize(artifact.size),
+    },
     {
       label: 'ELF 类型',
       value:
@@ -299,7 +201,7 @@ function Chapter02Lab({
       label: '动态 / 注释',
       value: `${elf.dynamic?.entries.length ?? 0} 动态项 · ${elf.notes.reduce((sum, note) => sum + note.entries.length, 0)} notes`,
       sub: elf.dynamic
-        ? `SONAME? ${elf.dynamic.entries.find((entry) => entry.tag === 14)?.string ?? '无'}`
+        ? `SONAME ${elf.dynamic.entries.find((entry) => entry.tag === 14)?.string ?? '无'}`
         : elf.header.type === 1
           ? 'ET_REL 无 .dynamic'
           : '无 .dynamic（静态）',
@@ -315,21 +217,32 @@ function Chapter02Lab({
             {sample.title}
           </span>
           <span className="rounded-full border border-code/25 bg-code/10 px-2.5 py-1 font-mono text-[10px] text-code">
-            {manifest.baseline.distro} · {manifest.baseline.tools.ld?.split(' ').slice(0, 3).join(' ')}
+            {manifest.baseline.distro} ·{' '}
+            {manifest.baseline.tools.ld?.split(' ').slice(0, 3).join(' ')}
           </span>
           <span className="rounded-full border border-line bg-ink/60 px-2.5 py-1 font-mono text-[10px] text-muted">
             SHA-256 {artifact.sha256.slice(0, 12)}…
           </span>
         </div>
         <p className="mt-3 max-w-4xl text-[13.5px] leading-6 text-muted">
-          {artifact.description}。所有数字都由浏览器端 <span className="font-mono text-paper/80">parseElf()</span>{' '}
-          从下面这 {artifact.size} 字节真实文件里实时解析，并把节、段、符号、重定位、动态项、注释与版本表逐项与 readelf 对照。
+          {artifact.description}。所有数字都由浏览器端{' '}
+          <span className="font-mono text-paper/80">parseElf()</span> 从下面这 {artifact.size}{' '}
+          字节真实文件里实时解析，并把节、段、符号、重定位、动态项、注释与版本表逐项与 readelf
+          对照。
         </p>
         <dl className="mt-5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
           {stats.map((item) => (
-            <div key={item.label} className="rounded-xl border border-line/80 bg-ink/45 px-3 py-2.5">
-              <dt className="font-mono text-[10px] uppercase tracking-wider text-muted">{item.label}</dt>
-              <dd className="mt-1 truncate font-mono text-[12.5px] font-semibold text-paper" title={item.value}>
+            <div
+              key={item.label}
+              className="rounded-xl border border-line/80 bg-ink/45 px-3 py-2.5"
+            >
+              <dt className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                {item.label}
+              </dt>
+              <dd
+                className="mt-1 truncate font-mono text-[12.5px] font-semibold text-paper"
+                title={item.value}
+              >
                 {item.value}
               </dd>
               <dd className="mt-0.5 truncate font-mono text-[10px] text-muted" title={item.sub}>
@@ -348,23 +261,30 @@ function Chapter02Lab({
               <Crosshair className="mt-0.5 h-4 w-4 shrink-0 text-rodata" aria-hidden="true" />
               {elf.header.entry === 0n ? (
                 <span>
-                  当前样本的 e_entry = 0（ET_REL 目标文件或共享库），没有可直接追踪的入口代码；已定位到{' '}
+                  当前样本的 e_entry = 0（ET_REL
+                  目标文件或共享库），没有可直接追踪的入口代码；已定位到{' '}
                   {defaultSection?.name ?? '第一个节'}。
                 </span>
               ) : entrySection ? (
                 <span>
-                  正在追踪 e_entry = <span className="font-mono">{hexPad(elf.header.entry, 16)}</span> → 落在{' '}
+                  正在追踪 e_entry ={' '}
+                  <span className="font-mono">{hexPad(elf.header.entry, 16)}</span> → 落在{' '}
                   <span className="font-mono text-rodata">{sectionDisplayName(entrySection)}</span>
                   {entryProgram && (
                     <>
-                      ，由 <span className="font-mono text-rodata">{programDisplayName(entryProgram)}</span>
+                      ，由{' '}
+                      <span className="font-mono text-rodata">
+                        {programDisplayName(entryProgram)}
+                      </span>
                       （{formatProgramFlags(entryProgram.flags).trim()}）映射
                     </>
                   )}
                   。视角透镜已切到 Segment，展示它覆盖的段与节。
                 </span>
               ) : (
-                <span>正在追踪 e_entry = {hexPad(elf.header.entry, 16)}；没有找到覆盖它的已分配节。</span>
+                <span>
+                  正在追踪 e_entry = {hexPad(elf.header.entry, 16)}；没有找到覆盖它的已分配节。
+                </span>
               )}
             </p>
             <button
@@ -378,30 +298,11 @@ function Chapter02Lab({
         )}
       </section>
 
-      {sourceFile && (
-        <SourceMap
-          eyebrow="源码去向"
-          title="案例源码 → 节 → 段：源码里的东西去了哪里"
-          description="显示与当前样本对应的真实源码；点击彩色源码行或右侧卡片，对照该段内容被汇编 / 链接到哪个节、落在哪个地址与段。切换上方样本时，这里的地址与段关系同步更新。"
-          files={[sourceFile]}
-          testId="ch02-source-map"
-        />
-      )}
-
       <OverviewSection elf={elf} artifactName={artifact.id} />
 
-      <LinkViewWalkthrough
-        elf={elf}
-        bytes={bytes}
-        onSelectSection={selectSectionFromWalkthrough}
-      />
+      <LinkViewWalkthrough elf={elf} bytes={bytes} onSelectSection={selectSectionFromWalkthrough} />
 
-      <LoadViewWalkthrough
-        elf={elf}
-        bytes={bytes}
-        onSelectSegment={selectSegmentFromWalkthrough}
-        onSwitchArtifact={onSwitchArtifact}
-      />
+      <LoadViewWalkthrough elf={elf} bytes={bytes} onSelectSegment={selectSegmentFromWalkthrough} />
 
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-map-title">
         <SectionHeading
@@ -409,7 +310,8 @@ function Chapter02Lab({
           title="文件地图：节、对齐空隙与 PT_LOAD 叠层"
           description={
             <>
-              色块按真实文件偏移与大小定位。点击任意色块、节列表行或 PT_LOAD 叠层条，选中对象会在下方视角透镜、符号追踪中保持联动。悬停符号表时，这里只高亮该符号的{' '}
+              色块按真实文件偏移与大小定位。点击任意色块、节列表行或 PT_LOAD
+              叠层条，选中对象会在下方视角透镜、符号追踪中保持联动。悬停符号表时，这里只高亮该符号的{' '}
               <span className="font-mono text-paper/80">st_name</span> 字符串字节与定义节。
             </>
           }
@@ -439,7 +341,7 @@ function Chapter02Lab({
       <section className="panel p-5 sm:p-6" aria-labelledby="ch02-bss-title">
         <SectionHeading
           eyebrow="06 · .bss"
-          title="文件里不存内容的数据段：.bss 的来历与作用"
+          title="文件里不存内容的节：.bss 的来历与作用"
           description=".bss 占内存地址，却不在文件里存一个字节。下面用当前样本的真实数字说明它的名字从哪里来、为什么这样设计，以及装载器如何为它预留并清零内存。"
           right={<Database className="h-4 w-4 text-bss" aria-hidden="true" />}
         />
@@ -479,7 +381,11 @@ function Chapter02Lab({
             数据与边界
           </span>
           <span className="max-w-4xl">
-            本页的链接 / 装载走查每一步都由当前样本的 ELF 头、节头表与程序头表实时计算；文件地图、视角透镜、符号与重定位都来自真实 ELF 字节，关联由真实地址与偏移推导，不硬编码映射。.bss 一节只读取真实节与程序头数据，不修改样本。重定位“打补丁”的计算过程在第 4 章，装载时间线与运行时基址在第 6 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
+            本页的链接 / 装载走查每一步都由当前样本的 ELF
+            头、节头表与程序头表实时计算；文件地图、视角透镜、符号与重定位都来自真实 ELF
+            字节，关联由真实地址与偏移推导，不硬编码映射。.bss
+            一节只读取真实节与程序头数据，不修改样本。重定位“打补丁”的计算过程在第 4
+            章，装载时间线与运行时基址在第 6 章，动态链接器如何解析 PLT/GOT 与 SONAME 链在第 7 章。
           </span>
         </div>
       </section>

@@ -1,31 +1,11 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, Layers } from 'lucide-react';
-import type { ElfHeader } from '../../core/elf';
 import { SectionHeading } from '../../components/Feedback';
 
 const SECTION_READERS = ['链接器 ld', '调试器 gdb', 'readelf / objdump'];
 const PROGRAM_READERS = ['内核 execve', '动态链接器 ld.so'];
 
-function formatOffset(value: bigint): string {
-  return value === 0n ? '0' : `0x${value.toString(16)}`;
-}
-
-function OffsetValue({ value }: { value: bigint }) {
-  if (value === 0n) return <>0（无）</>;
-  return (
-    <>
-      {formatOffset(value)}
-      <span className="text-muted"> ({value.toString()})</span>
-    </>
-  );
-}
-
-export function HeaderToTablesSection({ header, path }: { header: ElfHeader; path: string }) {
-  const phTableSize = header.phentsize * header.phnum;
-  const shTableSize = header.shentsize * header.shnum;
-  const hasProgramHeaders = header.phnum > 0;
-  const nextHref = `/ch/02?artifact=${encodeURIComponent(path)}`;
-
+export function HeaderToTablesSection() {
   return (
     <section
       className="panel p-5 sm:p-6"
@@ -33,7 +13,7 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
       data-testid="header-to-tables"
     >
       <SectionHeading
-        eyebrow="05 · From header to tables"
+        eyebrow="04 · From header to tables"
         title="头部之后：为什么还需要程序头表和节头表？"
         description={
           <>
@@ -80,11 +60,12 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
               </span>
             ))}
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
               <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">e_shoff</dt>
               <dd className="mt-1 break-all font-mono text-[11px] text-paper">
-                <OffsetValue value={header.shoff} />
+                8 B · 节头表的文件偏移
+                <span className="block text-[10px] text-muted">0 表示没有节头表</span>
               </dd>
             </div>
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
@@ -92,7 +73,8 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
                 e_shentsize × e_shnum
               </dt>
               <dd className="mt-1 break-all font-mono text-[11px] text-paper">
-                {header.shentsize} B × {header.shnum} = {shTableSize.toLocaleString('en-US')} B
+                64 B × 项数 = 整张表大小
+                <span className="block text-[10px] text-muted">ELF64 每项 64 B</span>
               </dd>
             </div>
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
@@ -100,7 +82,8 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
                 e_shstrndx
               </dt>
               <dd className="mt-1 break-all font-mono text-[11px] text-paper">
-                [{header.shstrndx}] <span className="text-muted">节名表索引</span>
+                节名表节索引
+                <span className="block text-[10px] text-muted">通常是 .shstrtab</span>
               </dd>
             </div>
           </dl>
@@ -138,11 +121,12 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
               </span>
             ))}
           </div>
-          <dl className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <dl className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
               <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">e_phoff</dt>
               <dd className="mt-1 break-all font-mono text-[11px] text-paper">
-                <OffsetValue value={header.phoff} />
+                8 B · 程序头表的文件偏移
+                <span className="block text-[10px] text-muted">0 表示没有程序头表</span>
               </dd>
             </div>
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
@@ -150,27 +134,24 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
                 e_phentsize × e_phnum
               </dt>
               <dd className="mt-1 break-all font-mono text-[11px] text-paper">
-                {header.phentsize} B × {header.phnum} = {phTableSize.toLocaleString('en-US')} B
+                56 B × 项数 = 整张表大小
+                <span className="block text-[10px] text-muted">ELF64 每项 56 B</span>
               </dd>
             </div>
             <div className="rounded-lg border border-line/70 bg-ink/50 px-2.5 py-2">
               <dt className="font-mono text-[9.5px] uppercase tracking-wider text-muted">e_phnum</dt>
-              <dd className="mt-1 break-all font-mono text-[11px] text-paper">{header.phnum} 项</dd>
+              <dd className="mt-1 break-all font-mono text-[11px] text-paper">
+                程序头表项数
+                <span className="block text-[10px] text-muted">0 表示没有程序头表</span>
+              </dd>
             </div>
           </dl>
-          {hasProgramHeaders ? (
-            <p className="mt-3 text-[11px] leading-5 text-muted">
-              当前样本的 {header.phnum}{' '}
-              个程序头，就是第 6 章装载时间线要逐项读取的段描述。
-            </p>
-          ) : (
-            <p
-              data-testid="no-program-headers-note"
-              className="mt-3 rounded-lg border border-data/25 bg-data/5 px-2.5 py-2 text-[11.5px] leading-5 text-data/90"
-            >
-              当前样本是 ET_REL（.o）：e_phoff = 0、e_phnum = 0，没有程序头表——目标文件还没有被链接成可直接执行的进程镜像。
-            </p>
-          )}
+          <p
+            data-testid="program-header-note"
+            className="mt-3 rounded-lg border border-data/25 bg-data/5 px-2.5 py-2 text-[11.5px] leading-5 text-data/90"
+          >
+            如果 e_phoff = 0 且 e_phnum = 0（例如 ET_REL 目标文件），就没有程序头表，还不能直接装载成进程镜像；ET_EXEC 与 ET_DYN 由程序头表描述各段。
+          </p>
           <p className="mt-auto pt-3 text-[11px] leading-5 text-muted">
             接下来会用到：第 2 章对照段与节 · 第 6 章按 PT_LOAD 装载并映射内存 · 第 7
             章由 PT_DYNAMIC 进入动态链接。
@@ -180,10 +161,10 @@ export function HeaderToTablesSection({ header, path }: { header: ElfHeader; pat
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-code/25 bg-code/5 px-4 py-3.5">
         <p className="max-w-2xl text-[12.5px] leading-6 text-paper/90">
-          一句话总结：ELF 头不描述代码或数据本身，它只告诉你两张表在哪里、各有多少项。下一章就打开这两张表，把同一个文件按“节”和“段”两种读法对照起来。
+          一句话总结：ELF 头不描述代码或数据本身，它只告诉你两张表在哪里、各有多少项。下一章就打开这两张表，把真实文件按“节”和“段”两种读法对照起来。
         </p>
         <Link
-          to={nextHref}
+          to="/ch/02"
           data-testid="bridge-to-ch02"
           className="inline-flex items-center gap-1.5 rounded-xl bg-code px-3.5 py-2 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#6ad4f5]"
         >

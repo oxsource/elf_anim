@@ -221,7 +221,7 @@ function HeroPreview() {
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
               <Link
-                to="/ch/02?artifact=hello%2Fhello_pie"
+                to="/ch/02"
                 className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-data/35 bg-data/10 px-3 py-2 text-[12px] font-medium text-data transition-colors hover:bg-data/15"
               >
                 第 2 章 · 打开文件地图

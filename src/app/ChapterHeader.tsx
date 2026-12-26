@@ -6,9 +6,10 @@ import { getChapter } from './chapters';
 type ChapterHeaderProps = {
   chapterId: string;
   note?: string;
+  badgeLabel?: string;
 };
 
-export function ChapterHeader({ chapterId, note }: ChapterHeaderProps) {
+export function ChapterHeader({ chapterId, note, badgeLabel = '真实 ELF 驱动' }: ChapterHeaderProps) {
   const chapter = getChapter(chapterId);
   if (!chapter) return null;
   const Icon = chapterIcons[chapter.id] ?? Compass;
@@ -42,7 +43,7 @@ export function ChapterHeader({ chapterId, note }: ChapterHeaderProps) {
           )}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-rodata/35 bg-rodata/10 px-3 py-1 font-mono text-[11px] text-rodata">
             <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-            真实 ELF 驱动
+            {badgeLabel}
           </span>
           <span className="mono-chip">
             <Compass className="h-3 w-3" aria-hidden="true" />

@@ -27,7 +27,7 @@ export const CHALLENGE_QUESTIONS: ChallengeQuestion[] = [
     id: 'q-section-segment',
     chapterId: '02',
     chapterLabel: '第 2 章 · 节、段与符号',
-    chapterHref: '/ch/02?artifact=hello%2Fhello_pie',
+    chapterHref: '/ch/02',
     timelineEventId: 'elf',
     prompt: '关于 section 与 segment，下面哪种说法正确？',
     options: [
@@ -44,7 +44,7 @@ export const CHALLENGE_QUESTIONS: ChallengeQuestion[] = [
     id: 'q-bss',
     chapterId: '02',
     chapterLabel: '第 2 章 · 节、段与符号',
-    chapterHref: '/ch/02?artifact=hello%2Fhello_pie',
+    chapterHref: '/ch/02',
     timelineEventId: 'elf',
     prompt: '为什么 .bss 通常不占文件空间？',
     options: [

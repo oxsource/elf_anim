@@ -409,7 +409,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(within(overview).getByTestId('overview-ch05-link')).toHaveAttribute('href', '/ch/05');
     expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=hello%2Fhello_pie',
+      '/ch/02',
     );
 
     const stages = within(overview).getByTestId('loader-stages');
@@ -618,7 +618,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(within(boundary).getByTestId('boundary-ch05-link')).toHaveAttribute('href', '/ch/05');
     expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute(
       'href',
-      '/ch/02?artifact=hello%2Fhello_pie',
+      '/ch/02',
     );
     const verify = within(boundary).getByTestId('boundary-verify');
     expect(verify).toHaveTextContent('readelf -lW tiny/tiny_flat');
