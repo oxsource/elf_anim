@@ -622,14 +622,14 @@ type Step<S> = {
 
 ## 9. 当前进展与下一步
 
-**v1.0 逐章评审进度（截至 2026-12-25 晚）**
+**v1.0 逐章评审进度（截至 2026-12-26）**
 
-- **已完成复审与修复**：序章、第 1 章、第 2 章、第 3 章、第 4 章、第 5 章、第 6 章。均按 `docs/CONSTITUTION.md` 先审事实与错误，再审结构与教学，最后审视觉与交互；对应本地提交为 `13103c6`、`8d73948`、`f09d0ff`、`8e5354e`、`baabdd2`、`6d58ea3`、`ae08433`（最新提交）。
-- **最近完成（第 6 章，`ae08433`）**：新增 `loadFacts.ts`、`OverviewSection.tsx`、`LoadWalkthrough.tsx`、`BoundarySection.tsx`、`Chapter06Summary.tsx`，把第 6 章重排为 `01 Overview → 02 逐行走查 → 03 装载时间线与内存剧场 → 04 页表走查与 TLB → 05 程序头表 → 06 视角透镜 → 07 PIE / no-PIE / ASLR → 08 初始栈与 auxv → 09 数据与边界 → 10 Wrap-up`；走查 6 步同步 03 的样本与时间线步骤，步骤卡固定高度 460 / 580 / 620 / 820px；清理 “golden facts” / “manifest” 等内部措辞，修正零填充与保护错误文案，移除 sr-only 的 `aria-labelledby` 占位，新增 `/ch/07` CTA。
-- **质量门禁**：`npm run lint`、`npm run typecheck`、`npm test`（36 个测试文件 / 241 个测试）、`npm run build` 全部通过；首屏 JS 约 182.75 KB gzip（≤200 KB 预算），`Chapter06Page` 约 50.73 KB gzip，Three.js 仍为独立懒加载 chunk。Headless Firefox 在 1440 / 1280 / 1024 / 768 / 640 / 500px 验证无页面 / 面板横向溢出，走查步骤高度逐断点恒定且无内部溢出，相邻章节与第 2 章深链回归正常。
-- **样本状态**：`public/samples/` 与 `public/samples/manifest.json` 未改动；`samples:verify` 本轮未重跑（本轮仅 UI / 文档改动）。
-- **Git 状态**：工作树干净；`main` 领先 `origin/main` 6 个提交，尚未推送（仅在用户明确要求时推送）。
-- **下一步（明天继续）**：按同一宪法与“总—分—总”模式 review 第 7 章《动态链接：第一次调用 puts 与 SONAME 链》：先核对真实 `greet` 家族、PLT/GOT、SONAME / 版本脚本与运行实验事实，再检查章节承接（第 6 章 ld.so 交接）、总览、固定高度走查、自由实验、数据与边界、小结与 `/ch/08` CTA，最后跑质量门禁与多宽度浏览器验证并更新 README / PLAN。之后依次推进第 8、9、10 章。
+- **已完成复审与修复**：序章、第 1–6 章；其中第 5 章按用户第二轮意见二次重构，第 1–4 章补齐“源码 → 节 → 段”映射。关键本地提交：`13103c6`、`8d73948`、`f09d0ff`、`8e5354e`、`baabdd2`、`6d58ea3`、`ae08433`、`19c0f0a`、`a556972`（最新）。
+- **最近完成（2026-12-26，`a556972`）**：第 5 章收束为“一份真实源码 `tiny.S` + 一份真实脚本 `link_flat.ld` → `tiny_flat`”，新增共享 `SourceMap`、`ScriptFlowDemo`、`ScriptExplorer`、`LayoutFlowPlayer`，版本脚本对照表与页脚标准规范下载收口；第 1–4 章补齐真实源码 → 节 / 段 / 地址映射；`docs/CONSTITUTION.md` 新增“案例源码必须贴出并对应到 ELF”的强制要求。详见上方对应条目。
+- **质量门禁**：`npm run lint`、`npm run typecheck`、`npm test`（37 个测试文件 / 250 个测试）、`npm run build` 全部通过；首屏 JS 约 189.21 KB gzip（≤200 KB 预算），`Chapter05Page` 约 25.82 KB gzip，Three.js 仍为独立懒加载 chunk。Headless Firefox 在 1440 / 1280 / 1024 / 768 / 640 / 500px 验证第 1–5 章无页面 / 面板横向溢出，第 5 章走查步骤卡高度逐断点恒定（570 / 710 / 740 / 980），源码行 / 卡片双向选中、走查 ↔ 脚本特性高亮同步、布局流程播放与 reduced-motion 均正常。
+- **样本状态**：`public/samples/` 与 `public/samples/manifest.json` 未改动；`samples:verify` 本轮未重跑（仅 UI / 文档改动）。
+- **Git 状态**：本次进度文档提交后工作树保持干净；`main` 领先 `origin/main` 9 个提交，尚未推送（仅在用户明确要求时推送）。
+- **下一步**：继续按宪法 review 第 7 章《动态链接：第一次调用 puts 与 SONAME 链》，并在后续章节复审时落实“案例源码 → 节 / 段”要求。
 
 **M0–M6 全部完成（2026-12-25，v1.0 正式版）**：M0 交付 Linux 验证环境、工程壳、首批真实样本、`manifest.json`、`verify.mjs` 与 CI；M1 交付完整只读 ELF 解析器、扩展 golden facts、序章、第 1–2 章交互、视角透镜、符号/重定位追踪与本地学习进度；M2 交付第 3–5 章交互（编译流水线四栏回放、静态链接工作台、链接脚本布局沙盘）、`calc` 弱/强符号与归档顺序情景、`tiny` 合并/溢出/LMA 变体；M3 交付第 6 章“装载与内存剧场”（`loaderModel` 纯函数装载模拟、execve 时间线、2D SVG 默认视图 + 懒加载 Three.js 3D 场景、4 级页表/TLB/缺页/保护错误实验室、section↔segment↔映射透镜、PIE/ASLR 四情景对比、auxv 与初始栈视图、路由级代码拆分）；M4 交付第 7 章“动态链接与 SONAME 链”（PLT/GOT 电话交换台、SONAME 档案链、真实 ld.so 搜索路径矩阵、符号版本实验、dlopen/LD_DEBUG/IFUNC 扩展卡片）与 greet 家族 10 个新 ELF + 1 个文本产物 + 23 条真实运行实验；M5 交付第 8 章“运行时接力”（`runtimeModel`、`RuntimeRelay` 时间线、`TlsLab` 双线程副本与 IE/GD 真实证据、vDSO/syscall 卡片与小测）与第 9 章“安全、调试与 ELF 家族”（`secModel`、`HardeningDashboard` 证据链、`StripLab` 与 `.gnu_debuglink` CRC32、`ElfFamilyGallery`、`SafetyCards`），以及 `greet_hardened` 与 `runtime` 家族 6 个新 ELF、778 项容器校验与 180 个前端测试（详见 2.3、5.1 与第 7 节进展）。M6 交付第 10 章“综合实验室”（`capstoneModel` 15 站总时间线、`LifeTimeline` 文件/地址空间/调用栈三联面板与 6 视角透镜、`FreeExplorer` 本地 ELF 上传/内置样本五透镜、`ChallengeMode` 13+2 挑战与 localStorage 进度、`CheatSheet` 命令速查与规范链接、Worker 本地解析）；未新增样本，778 项容器校验与 manifest 哈希保持不变；29 个测试文件 / 202 个前端测试通过；Headless Firefox 1440/500 与真实 1.01 MiB Worker 上传验证通过。当前 `npm run dev` 即可在真实产物上体验序章与第 1–10 章全部内容。
 
