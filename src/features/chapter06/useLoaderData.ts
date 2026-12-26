@@ -5,6 +5,7 @@ import {
   getSample,
   loadArtifactBytes,
   loadManifest,
+  loadSourceText,
   type SampleArtifact,
   type SamplesManifest,
 } from '../../data/samples';
@@ -35,6 +36,8 @@ export type LoaderData = {
   manifest: SamplesManifest;
   specs: LoaderArtifactSpec[];
   defaultId: string;
+  /** Real src/tiny/tiny.S text mapped to tiny_flat in 03 Source to ELF. */
+  sourceText: string;
 };
 
 export type LoaderDataState =
@@ -54,31 +57,13 @@ const SPEC_DEFINITIONS: SpecDefinition[] = [
     id: 'tiny_flat',
     sampleId: 'tiny',
     label: 'tiny_flat',
-    blurb: '静态 ET_EXEC · 3 LOAD',
-  },
-  {
-    id: 'tiny_merge',
-    sampleId: 'tiny',
-    label: 'tiny_merge',
-    blurb: '静态 ET_EXEC · 1 个 RWX LOAD',
+    blurb: '静态 ET_EXEC · 3 个 PT_LOAD',
   },
   {
     id: 'hello_pie',
     sampleId: 'hello',
     label: 'hello_pie',
-    blurb: '动态 PIE · ET_DYN + PT_INTERP',
-  },
-  {
-    id: 'hello_nopie',
-    sampleId: 'hello',
-    label: 'hello_nopie',
-    blurb: '动态 no-PIE · 固定 0x400000',
-  },
-  {
-    id: 'greet',
-    sampleId: 'greet',
-    label: 'greet',
-    blurb: 'glibc PIE + 版本脚本',
+    blurb: '动态 PIE · 4 个 PT_LOAD + PT_INTERP',
   },
 ];
 
@@ -140,10 +125,16 @@ export function useLoaderData(): LoaderDataState {
     (async () => {
       try {
         const manifest = await loadManifest();
-        const specs = await Promise.all(
-          SPEC_DEFINITIONS.map((definition) => loadSpec(manifest, definition)),
-        );
-        const data: LoaderData = { manifest, specs, defaultId: 'tiny_flat' };
+        const [specs, sourceText] = await Promise.all([
+          Promise.all(SPEC_DEFINITIONS.map((definition) => loadSpec(manifest, definition))),
+          loadSourceText('src/tiny/tiny.S'),
+        ]);
+        const data: LoaderData = {
+          manifest,
+          specs,
+          defaultId: 'tiny_flat',
+          sourceText,
+        };
         if (!cancelled) setState({ status: 'ready', data });
       } catch (error) {
         if (!cancelled) setState({ status: 'error', message: errorMessage(error) });

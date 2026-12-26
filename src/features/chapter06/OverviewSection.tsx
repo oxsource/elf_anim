@@ -1,65 +1,26 @@
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  BookOpen,
-  CircleDot,
-  FileCode2,
-  Link2,
-  ShieldAlert,
-} from 'lucide-react';
+import { ArrowRight, BookOpen, CircleDot, FileCode2, Link2 } from 'lucide-react';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
 import { hexPad } from '../../lib/format';
-import {
-  buildLoaderLayout,
-  type LoaderLayout,
-} from './loaderModel';
-import { buildRealSpecFacts, findRealSection, loadByIndex, runSummary } from './loadFacts';
+import { buildLoaderLayout } from './loaderModel';
+import { buildRealSpecFacts, findRealSection, runSummary } from './loadFacts';
 import type { LoaderData } from './useLoaderData';
 
 const fmtAddr = (value: bigint | number) => hexPad(value, 12);
 const fmtShort = (value: bigint | number) => hexPad(value);
 
-type Tone = 'code' | 'rodata' | 'data' | 'bss' | 'dyn' | 'symbols';
-
-const TONE_CHIPS: Record<Tone, string> = {
-  code: 'border-code/35 bg-code/10 text-code',
-  rodata: 'border-rodata/35 bg-rodata/10 text-rodata',
-  data: 'border-data/35 bg-data/10 text-data',
-  bss: 'border-dashed border-bss/45 bg-bss/10 text-bss',
-  dyn: 'border-dyn/35 bg-dyn/10 text-dyn',
-  symbols: 'border-line-strong bg-surface-2 text-paper/85',
-};
-
-const TONE_TEXT: Record<Tone, string> = {
-  code: 'text-code',
-  rodata: 'text-rodata',
-  data: 'text-data',
-  bss: 'text-bss',
-  dyn: 'text-dyn',
-  symbols: 'text-paper/90',
-};
-
 export function OverviewSection({ data }: { data: LoaderData }) {
-  const specPairs = data.specs.map((spec) => ({ spec, facts: buildRealSpecFacts(spec) }));
   const flatSpec = data.specs.find((spec) => spec.id === 'tiny_flat') ?? data.specs[0];
+  const pieSpec = data.specs.find((spec) => spec.id === 'hello_pie');
   const flatFacts = buildRealSpecFacts(flatSpec);
-  const flatLayout: LoaderLayout = buildLoaderLayout(flatSpec.loader, { aslr: false, seed: 1 });
-  const helloSpec = data.specs.find((spec) => spec.id === 'hello_pie');
-  const helloFacts = helloSpec ? buildRealSpecFacts(helloSpec) : undefined;
-  const flatLoad0 = loadByIndex(flatFacts, 0);
-  const flatLoad1 = loadByIndex(flatFacts, 1);
-  const flatLoad2 = loadByIndex(flatFacts, 2);
-  const flatLayoutLoad0 = flatLayout.loads.find((load) => load.index === 0);
-  const flatLayoutLoad1 = flatLayout.loads.find((load) => load.index === 1);
-  const flatLayoutLoad2 = flatLayout.loads.find((load) => load.index === 2);
+  const pieFacts = pieSpec ? buildRealSpecFacts(pieSpec) : undefined;
+  const flatLayout = buildLoaderLayout(flatSpec.loader, { aslr: false, seed: 1 });
   const flatBss = findRealSection(flatSpec.elf, '.bss');
+  const flatLoad2 = flatFacts.loads.find((load) => load.index === 2);
+  const bssSize = flatBss?.size ?? 0n;
+  const alignGap = flatLoad2 && flatLoad2.zeroFill > bssSize ? flatLoad2.zeroFill - bssSize : 0n;
   const binutilsVersion = data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '2.42';
   const nonAllocCount = flatLayout.sections.filter((section) => !section.alloc).length;
-  const atEntry = flatLayout.auxv.find((entry) => entry.name === 'AT_ENTRY');
-  const atPhent = flatLayout.auxv.find((entry) => entry.name === 'AT_PHENT');
-  const atPhnum = flatLayout.auxv.find((entry) => entry.name === 'AT_PHNUM');
-  const atPhdr = flatLayout.auxv.find((entry) => entry.name === 'AT_PHDR');
-  const atBase = flatLayout.auxv.find((entry) => entry.name === 'AT_BASE');
 
   const stages: Array<{
     badge: string;
@@ -68,176 +29,67 @@ export function OverviewSection({ data }: { data: LoaderData }) {
     io: string;
     note: string;
     elf: string;
-    tone: Tone;
+    tone: string;
   }> = [
     {
       badge: '第 1 步',
       name: '校验 ELF 头与程序头表',
       tool: 'execve（内核）',
       io: 'e_phoff / e_phnum → PT_LOAD / PT_INTERP',
-      note: '检查魔数、ELF64 小端、EM_X86_64 与 e_type；读取程序头表，数出 PT_LOAD 与其他程序头。此时还没有创建任何用户 VMA。',
+      note: '读魔数、ELF64 小端、EM_X86_64 与 e_type，数出 PT_LOAD 与其他程序头。此时还没有任何用户 VMA。',
       elf: 'e_type · e_entry · e_phoff · e_phnum · e_phentsize',
-      tone: 'code',
+      tone: 'border-code/35 bg-code/10 text-code',
     },
     {
       badge: '第 2 步',
       name: '决定装载偏置 load_bias',
       tool: 'execve（内核）',
       io: 'e_type → load_bias',
-      note: 'ET_EXEC 的 load_bias = 0，地址固定为 p_vaddr；ET_DYN（PIE）运行时地址 = load_bias + p_vaddr。ASLR 随机化 PIE 基址、解释器、栈与 vDSO。',
+      note: 'ET_EXEC 的 load_bias = 0；ET_DYN（PIE）运行时地址 = load_bias + p_vaddr。ASLR 随机化 PIE 基址、解释器、栈与 vDSO（教学模拟）。',
       elf: 'e_type · p_vaddr · 教学模拟 load_bias',
-      tone: 'data',
+      tone: 'border-data/35 bg-data/10 text-data',
     },
     {
       badge: '第 3 步',
       name: '逐 PT_LOAD 建立 VMA',
       tool: 'execve（内核）',
       io: 'p_offset / p_vaddr / p_filesz / p_memsz / p_flags → VMA',
-      note: '文件页按 p_offset 与 p_filesz 映射，p_memsz 超出 p_filesz 的部分零填充（.bss + 对齐间隙）；权限来自 p_flags，且 p_vaddr ≡ p_offset (mod p_align)。',
+      note: '文件页按 p_offset 与 p_filesz 映射；p_memsz 超出 p_filesz 的部分零填充（.bss + 对齐间隙），权限来自 p_flags。',
       elf: 'PT_LOAD 全部字段 · p_align',
-      tone: 'rodata',
+      tone: 'border-rodata/35 bg-rodata/10 text-rodata',
     },
     {
       badge: '第 4 步',
       name: 'PT_INTERP、初始栈与 auxv',
       tool: 'execve（内核）',
       io: 'PT_INTERP / e_entry → 寄存器 · argc / argv / envp / auxv',
-      note: '有 PT_INTERP 时先映射 ld.so 并跳到解释器入口；建立 2 页初始栈，写入 argc/argv/envp/auxv 与字符串，设置 rip / rsp / rdx。',
+      note: '有 PT_INTERP 时先映射 ld.so 并跳到解释器入口；建立 2 页初始栈，写入 argc / argv / envp / auxv 与字符串，并设置 rip / rsp / rdx。',
       elf: 'PT_INTERP · e_entry · e_phnum · e_phentsize',
-      tone: 'dyn',
+      tone: 'border-dyn/35 bg-dyn/10 text-dyn',
     },
     {
       badge: '第 5 步',
       name: '第一次取指：缺页与 TLB',
       tool: 'CPU + 内核缺页处理',
       io: 'e_entry → 4 级页表 → 物理帧 → TLB',
-      note: '首次取指 TLB 未命中，页表项缺失触发缺页异常；内核补齐页表页、分配物理帧并写 PTE，重试取指回填 TLB，同页下一条指令直接命中。',
+      note: '首次取指 TLB 未命中，页表项缺失触发缺页；内核补齐页表、分配物理帧并写 PTE，重试取指回填 TLB，同页下一条指令直接命中。',
       elf: 'e_entry 所在页 · 入口指令真实字节',
-      tone: 'bss',
+      tone: 'border-bss/45 bg-bss/10 text-bss',
     },
   ];
 
   const readItems = [
-    <>
-      ELF 头：<span className="font-mono text-paper/85">e_type</span>、
-      <span className="font-mono text-paper/85">e_entry</span>、
-      <span className="font-mono text-paper/85">e_phoff</span>、
-      <span className="font-mono text-paper/85">e_phnum</span>、
-      <span className="font-mono text-paper/85">e_phentsize</span>。
-    </>,
-    <>
-      程序头表：<span className="font-mono text-paper/85">PT_LOAD</span> 的{' '}
-      <span className="font-mono text-paper/85">p_offset / p_vaddr / p_filesz / p_memsz / p_flags / p_align</span>、
-      <span className="font-mono text-paper/85">PT_INTERP</span> 路径字符串、
-      <span className="font-mono text-paper/85">PT_GNU_STACK</span> flags，以及{' '}
-      <span className="font-mono text-paper/85">PT_PHDR / PT_DYNAMIC / PT_GNU_RELRO</span> 等。
-    </>,
-    <>
-      <span className="font-mono text-paper/85">PT_LOAD</span> 指向的真实文件页字节：例如{' '}
-      <span className="font-mono text-paper/85">tiny_flat</span> 的{' '}
-      <span className="font-mono text-paper/85">.text</span>（文件偏移 0x1000）与入口指令{' '}
-      <span className="font-mono text-paper/85">{flatFacts.entryBytes ?? '—'}</span>。
-    </>,
-    <>
-      不读节头表：<span className="font-mono text-paper/85">.symtab</span> /{' '}
-      <span className="font-mono text-paper/85">.strtab</span> /{' '}
-      <span className="font-mono text-paper/85">.debug_*</span> /{' '}
-      <span className="font-mono text-paper/85">.shstrtab</span> 只供链接器与调试器使用。
-    </>,
+    'ELF 头：e_type / e_entry / e_phoff / e_phnum / e_phentsize。',
+    '程序头表：PT_LOAD 的 p_offset / p_vaddr / p_filesz / p_memsz / p_flags / p_align、PT_INTERP 路径与 PT_GNU_STACK 等。',
+    'PT_LOAD 指向的真实文件页字节：如 tiny_flat 的 .text 与入口指令 48 c7 c0 01 00 00 00。',
+    '不读节头表：.symtab / .strtab / .debug_* / .shstrtab 只供链接器与调试器使用，不进入内存。',
   ];
 
   const writeItems = [
-    <>
-      每个 <span className="font-mono text-paper/85">PT_LOAD</span> 的 VMA：地址范围、权限（
-      <span className="font-mono text-paper/85">r-xp / r--p / rw-p</span>）、文件偏移与路径；对应{' '}
-      <span className="font-mono text-paper/85">/proc/&lt;pid&gt;/maps</span> 的一行。
-    </>,
-    <>
-      物理帧、页表项与 TLB（教学模拟）：首次取指时补齐{' '}
-      <span className="font-mono text-paper/85">PML4 → PDPT → PD → PT</span>，写入 Present / User / Writable / NX。
-    </>,
-    <>
-      初始栈：<span className="font-mono text-paper/85">argc</span>、<span className="font-mono text-paper/85">argv</span>、
-      <span className="font-mono text-paper/85">envp</span>、<span className="font-mono text-paper/85">auxv</span> 键值对与字符串（
-      <span className="font-mono text-paper/85">AT_ENTRY / AT_PHDR / AT_BASE / AT_RANDOM</span> 等）。
-    </>,
-    <>
-      CPU 寄存器：<span className="font-mono text-paper/85">rip</span>（e_entry 或解释器入口）、
-      <span className="font-mono text-paper/85">rsp</span>（指向 argc，16 字节对齐）、
-      <span className="font-mono text-paper/85">rdx</span>（静态为 0，动态为 rtld_fini 示意）。
-    </>,
-  ];
-
-  const placementCards: Array<{
-    tone: Tone;
-    title: string;
-    size: string;
-    detail: string;
-    note: string;
-    testId: string;
-  }> = [
-    {
-      tone: 'code',
-      title: '.text · LOAD[0]',
-      size: flatLayoutLoad0
-        ? `${fmtAddr(flatLayoutLoad0.mapStart)}–${fmtAddr(flatLayoutLoad0.mapEnd)} ${flatLayoutLoad0.perms}`
-        : '—',
-      detail: flatLoad0
-        ? `p_offset ${fmtShort(flatLoad0.offset)} · filesz ${fmtShort(flatLoad0.filesz)} / memsz ${fmtShort(flatLoad0.memsz)} · .text 42 B`
-        : '—',
-      note: `_start @ ${fmtShort(flatFacts.entry)} · 入口指令 ${flatFacts.entryBytes ?? '—'}（${flatFacts.entryMnemonic ?? '—'}）`,
-      testId: 'overview-output-load0',
-    },
-    {
-      tone: 'rodata',
-      title: '.rodata · LOAD[1]',
-      size: flatLayoutLoad1
-        ? `${fmtAddr(flatLayoutLoad1.mapStart)}–${fmtAddr(flatLayoutLoad1.mapEnd)} ${flatLayoutLoad1.perms}`
-        : '—',
-      detail: flatLoad1
-        ? `p_offset ${fmtShort(flatLoad1.offset)} · filesz ${fmtShort(flatLoad1.filesz)} / memsz ${fmtShort(flatLoad1.memsz)} · .rodata 16 B`
-        : '—',
-      note: '字符串 "hello from tiny\\n" 与 message 符号在只读文件页中；链接器视角的 .rodata 节随 LOAD[1] 映射。',
-      testId: 'overview-output-load1',
-    },
-    {
-      tone: 'data',
-      title: '.data + .bss · LOAD[2]',
-      size: flatLayoutLoad2
-        ? `${fmtAddr(flatLayoutLoad2.mapStart)}–${fmtAddr(flatLayoutLoad2.mapEnd)} ${flatLayoutLoad2.perms}`
-        : '—',
-      detail: flatLoad2
-        ? `p_offset ${fmtShort(flatLoad2.offset)} · filesz ${fmtShort(flatLoad2.filesz)} / memsz ${fmtShort(flatLoad2.memsz)} · 零填充 ${fmtShort(flatLoad2.zeroFill)}（72 B）`
-        : '—',
-      note: flatBss
-        ? `.bss ${fmtShort(flatBss.addr)} / ${fmtShort(flatBss.size)}（NOBITS）+ 8 B 对齐间隙；memsz 超出 filesz 的部分只在内存中清零`
-        : '零填充页只在内存中清零',
-      testId: 'overview-output-load2',
-    },
-    {
-      tone: 'bss',
-      title: '入口 · 初始栈 · auxv',
-      size: `e_entry ${fmtShort(flatFacts.entry)}（${flatFacts.entrySymbol}）`,
-      detail: `AT_ENTRY ${fmtAddr(atEntry?.value ?? 0n)} · AT_PHENT ${atPhent?.value.toString(10) ?? '—'} · AT_PHNUM ${atPhnum?.value.toString(10) ?? '—'}`,
-      note: `无 PT_INTERP → rip 直接指向主程序；rsp 16 字节对齐并指向 argc=1；AT_PHDR ${atPhdr?.value === 0n ? '0（无 PT_PHDR 且程序头表不在任何 PT_LOAD 内，教学记 0）' : fmtAddr(atPhdr?.value ?? 0n)} · AT_BASE ${atBase?.value === 0n ? '0' : fmtAddr(atBase?.value ?? 0n)}。`,
-      testId: 'overview-output-entry',
-    },
-    {
-      tone: 'symbols',
-      title: '不进入内存的节',
-      size: `${nonAllocCount} 个非 SHF_ALLOC 节`,
-      detail: '.symtab / .strtab / .shstrtab / .debug_* / .comment',
-      note: '节头表不参与装载；只有带 SHF_ALLOC 的节（.text / .rodata / .data / .bss 等）随 PT_LOAD 进入 VMA。',
-      testId: 'overview-output-nonalloc',
-    },
-    {
-      tone: 'dyn',
-      title: '真实运行结果',
-      size: runSummary(flatFacts),
-      detail: `${flatSpec.artifact.path} · ${flatSpec.artifact.size} B · ${flatFacts.typeName} · ${flatFacts.loads.length} 个 PT_LOAD`,
-      note: '同一份 tiny.o 经 link_flat.ld 链接；程序头、入口指令字节与运行输出都来自真实产物。',
-      testId: 'overview-output-run',
-    },
+    '每个 PT_LOAD 的 VMA：地址范围、权限（r-xp / r--p / rw-p）与文件偏移；对应 /proc/<pid>/maps 的一行。',
+    '物理帧、页表项与 TLB（教学模拟）：首次取指时补齐 PML4 → PDPT → PD → PT，写入 Present / User / Writable / NX。',
+    '初始栈：argc / argv / envp / auxv 与字符串；AT_ENTRY / AT_PHDR 等条目逐项标注来源。',
+    'CPU 寄存器：rip（e_entry 或解释器入口）、rsp（指向 argc，16 字节对齐）、rdx（静态 0，动态示意 rtld_fini）。',
   ];
 
   return (
@@ -248,8 +100,8 @@ export function OverviewSection({ data }: { data: LoaderData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：内核只看程序头，把 ELF 变成进程"
-        description="第 5 章的链接脚本决定了节的地址、文件偏移与 PT_LOAD；进入 execve 后，内核不再读节头，而是按 ELF 头与程序头建立 VMA、初始栈与寄存器，再让 CPU 从 e_entry 取第一条指令。先建立装载器读 / 写 ELF 的地图，再用五个真实 ELF 逐项验证。"
+        title="先看全貌：内核只看程序头，把 tiny_flat 装载成进程"
+        description="第 5 章用 link_flat.ld 为 tiny_flat 写好 3 个 PT_LOAD；进入 execve 后，内核不再读节头，而是按 ELF 头与程序头建立 VMA、初始栈与寄存器，再让 CPU 从 e_entry 取第一条指令。本章以 tiny_flat 为主路径，hello_pie 作为动态对照。"
         right={
           <span className="mono-chip">
             <BookOpen className="h-3 w-3" aria-hidden="true" />
@@ -270,7 +122,6 @@ export function OverviewSection({ data }: { data: LoaderData }) {
           <RealBadge>真实产物 · 程序头 / 节 / e_entry / 入口字节</RealBadge>
           <DemoBadge>教学模拟 · load_bias / 栈 / 页表 / 物理帧 / TLB</DemoBadge>
           <span className="mono-chip">参考实现 · auxv 与页表格式</span>
-          <span className="mono-chip">x86-64 · 4 KiB 页 · 4 级分页</span>
           <Link
             to="/ch/05"
             data-testid="overview-ch05-link"
@@ -287,51 +138,58 @@ export function OverviewSection({ data }: { data: LoaderData }) {
           <span className="font-mono text-paper/85">.rodata 0x401000 r--p</span>、
           <span className="font-mono text-paper/85">.data/.bss 0x402000 rw-p</span>（
           <span className="font-mono text-paper/85">filesz 0x8 / memsz 0x50</span>）。
-          <span className="font-mono text-paper/85">execve</span> 接手后，内核读 ELF 头（
-          <span className="font-mono text-paper/85">e_type / e_entry / e_phoff / e_phnum</span>）和程序头表，按{' '}
-          <span className="font-mono text-paper/85">p_offset / p_vaddr / p_filesz / p_memsz / p_flags / p_align</span>{' '}
-          建立 VMA；节头表不参与装载。
+          <span className="font-mono text-paper/85">execve</span> 接手后只读 ELF 头与程序头表，按
+          p_offset / p_vaddr / p_filesz / p_memsz / p_flags / p_align 建立
+          VMA；节头表不参与装载。动态对照 <span className="font-mono text-paper/85">hello_pie</span>{' '}
+          还带 <span className="font-mono text-paper/85">PT_INTERP</span>。
         </p>
-        <p className="mt-2 max-w-4xl text-[11.5px] leading-5 text-muted">
-          本章直接读取 5 个真实 ELF：<span className="font-mono text-paper/80">tiny_flat</span> /{' '}
-          <span className="font-mono text-paper/80">tiny_merge</span>（tiny 家族）、{' '}
-          <span className="font-mono text-paper/80">hello_pie</span> /{' '}
-          <span className="font-mono text-paper/80">hello_nopie</span>（hello 家族）与{' '}
-          <span className="font-mono text-paper/80">greet</span>（greet 家族）。程序头、权限、e_entry、节与入口指令字节都来自真实文件与
-          readelf / objdump 记录；load_bias、栈与 auxv 地址、页表项、物理帧和 TLB 是页内教学模拟，不执行机器码，也不是内核源码回放。
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Link
             to="/ch/02"
             data-testid="overview-ch02-link"
-            className="ml-2 font-medium text-code hover:underline"
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-code hover:underline"
           >
-            在第 2 章文件地图看 hello_pie →
+            在第 2 章文件地图复习节、段与符号
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
           </Link>
-        </p>
+          <span className="text-[11px] leading-5 text-muted">
+            全章使用 2 个真实 ELF：tiny_flat（静态主路径）与 hello_pie（动态对照），不重新链接
+            calc。
+          </span>
+        </div>
       </div>
 
       <div className="mt-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-[13.5px] font-semibold text-paper">
             装载流水线：execve 到第一次取指
-            <span className="ml-2 text-[11.5px] font-normal text-muted">每一步都落回 ELF 头 / 程序头 / 字节</span>
+            <span className="ml-2 text-[11.5px] font-normal text-muted">
+              每一步都落回 ELF 头 / 程序头 / 字节
+            </span>
           </h3>
-          <span className="font-mono text-[10px] text-muted">真实命令与复验方式见 09 数据与边界</span>
+          <span className="font-mono text-[10px] text-muted">02 用真实样本逐步演示</span>
         </div>
-        <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-5" data-testid="loader-stages">
+        <div
+          className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-5"
+          data-testid="loader-stages"
+        >
           {stages.map((stage) => (
             <article
               key={stage.badge}
               className="flex min-w-0 flex-col rounded-xl border border-line/75 bg-ink/45 p-3"
-              data-testid={`loader-stage-${stage.badge}`}
             >
               <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <span className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] ${TONE_CHIPS[stage.tone]}`}>
+                <span
+                  className={`rounded-md border px-1.5 py-0.5 font-mono text-[9.5px] ${stage.tone}`}
+                >
                   {stage.badge}
                 </span>
                 <span className="font-mono text-[9.5px] text-muted">{stage.tool}</span>
               </div>
               <h4 className="mt-2 text-[13px] font-semibold text-paper">{stage.name}</h4>
-              <p className="mt-1 break-words font-mono text-[10px] leading-4 text-paper/85">{stage.io}</p>
+              <p className="mt-1 break-words font-mono text-[10px] leading-4 text-paper/85">
+                {stage.io}
+              </p>
               <p className="mt-1.5 text-[11.5px] leading-5 text-muted">{stage.note}</p>
               <p className="mt-auto break-words pt-2 font-mono text-[9.5px] leading-4 text-code/85">
                 ELF：{stage.elf}
@@ -342,28 +200,34 @@ export function OverviewSection({ data }: { data: LoaderData }) {
       </div>
 
       <div className="mt-5 grid gap-3 lg:grid-cols-2">
-        <article className="rounded-2xl border border-line/80 bg-ink/50 p-4" data-testid="overview-read">
+        <article
+          className="rounded-2xl border border-line/80 bg-ink/50 p-4"
+          data-testid="overview-read"
+        >
           <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-code">
             <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
             内核装载器读什么？
           </p>
           <ul className="mt-2 space-y-1.5 text-[12px] leading-6 text-muted">
-            {readItems.map((item, index) => (
-              <li key={index} className="flex gap-1.5">
+            {readItems.map((item) => (
+              <li key={item} className="flex gap-1.5">
                 <span className="text-paper/90">·</span>
                 <span className="min-w-0 break-words">{item}</span>
               </li>
             ))}
           </ul>
         </article>
-        <article className="rounded-2xl border border-line/80 bg-ink/50 p-4" data-testid="overview-write">
+        <article
+          className="rounded-2xl border border-line/80 bg-ink/50 p-4"
+          data-testid="overview-write"
+        >
           <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-data">
             <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
             装载过程写什么？
           </p>
           <ul className="mt-2 space-y-1.5 text-[12px] leading-6 text-muted">
-            {writeItems.map((item, index) => (
-              <li key={index} className="flex gap-1.5">
+            {writeItems.map((item) => (
+              <li key={item} className="flex gap-1.5">
                 <span className="text-paper/90">·</span>
                 <span className="min-w-0 break-words">{item}</span>
               </li>
@@ -372,122 +236,150 @@ export function OverviewSection({ data }: { data: LoaderData }) {
         </article>
       </div>
 
-      <div className="mt-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[13.5px] font-semibold text-paper">
-            五个真实 ELF：三种类型，两种入口路径
-            <span className="ml-2 text-[11.5px] font-normal text-muted">真实程序头 / 入口字节 / 运行记录</span>
-          </h3>
-          <span className="font-mono text-[10px] text-muted">默认真实样本：tiny_flat</span>
+      <div
+        className="mt-4 rounded-xl border border-line/75 bg-ink/45 px-3.5 py-3"
+        data-testid="overview-flat-facts"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-paper/90">
+            <CircleDot className="h-3 w-3 text-code" aria-hidden="true" />
+            tiny_flat 的真实落点（link_flat.ld 输出）
+          </p>
+          <span className="font-mono text-[10px] text-muted">
+            {flatSpec.artifact.path} · {flatSpec.artifact.size} B · {flatFacts.typeName} ·{' '}
+            {flatFacts.loads.length} 个 PT_LOAD
+          </span>
         </div>
-        <div className="mt-2.5 grid gap-2 md:grid-cols-2 xl:grid-cols-3" data-testid="overview-specs">
-          {specPairs.map(({ spec, facts }) => (
-            <article
-              key={spec.id}
-              data-testid={`overview-spec-${spec.id}`}
-              className="min-w-0 rounded-xl border border-line/75 bg-ink/45 px-3 py-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <FileCode2
-                    className={`h-3.5 w-3.5 ${facts.isPie ? 'text-dyn' : facts.isDynamic ? 'text-data' : 'text-code'}`}
-                    aria-hidden="true"
-                  />
-                  <span className="font-mono text-[12px] font-semibold text-paper">{spec.label}</span>
-                </span>
-                <span
-                  className={`rounded-md border px-2 py-0.5 font-mono text-[9.5px] ${
-                    facts.isPie ? TONE_CHIPS.dyn : facts.isDynamic ? TONE_CHIPS.data : TONE_CHIPS.code
-                  }`}
+
+        <div className="mt-2 overflow-x-auto rounded-lg border border-line/60">
+          <table
+            className="w-full min-w-[680px] border-collapse text-left font-mono text-[10px]"
+            data-testid="overview-flat-loads"
+          >
+            <thead className="bg-surface-2/70 text-[9px] uppercase tracking-wider text-muted">
+              <tr>
+                <th className="px-2.5 py-2 font-medium">PT_LOAD</th>
+                <th className="px-2.5 py-2 font-medium">p_offset</th>
+                <th className="px-2.5 py-2 font-medium">p_vaddr</th>
+                <th className="px-2.5 py-2 font-medium">p_filesz</th>
+                <th className="px-2.5 py-2 font-medium">p_memsz</th>
+                <th className="px-2.5 py-2 font-medium">权限</th>
+                <th className="px-2.5 py-2 font-medium">运行时 VMA</th>
+              </tr>
+            </thead>
+            <tbody>
+              {flatLayout.loads.map((load) => (
+                <tr
+                  key={load.index}
+                  data-testid={`overview-load-${load.index}`}
+                  className="border-t border-line/35"
                 >
-                  {facts.typeName} · {facts.isPie ? 'PIE' : facts.isDynamic ? '动态非 PIE' : '静态'}
-                </span>
-              </div>
-              <p className="mt-1.5 break-words font-mono text-[10.5px] leading-5 text-paper/85">
-                {facts.loads.length} 个 PT_LOAD · {facts.interp ? 'PT_INTERP' : '无 PT_INTERP'} · e_entry{' '}
-                {fmtShort(facts.entry)}（{facts.entrySymbol}）
-              </p>
-              <p className="mt-1 break-words font-mono text-[10px] leading-4 text-muted">
-                {facts.interp ? `interp ${facts.interp}` : '静态直入 _start'} · 入口 {facts.entryBytes ?? '—'}{' '}
-                {facts.entryMnemonic ?? ''}
-              </p>
-              <p className="mt-1 break-words text-[11.5px] leading-5 text-muted">
-                {runSummary(facts)}
-                {facts.linkWarning ? ' · 真实 ld 警告：has a LOAD segment with RWX permissions' : ''}
-              </p>
-            </article>
-          ))}
+                  <td className="px-2.5 py-1.5 text-code">LOAD[{load.index}]</td>
+                  <td className="px-2.5 py-1.5 text-paper/85">{hexPad(load.offset)}</td>
+                  <td className="px-2.5 py-1.5 text-paper/85">{hexPad(load.vaddr)}</td>
+                  <td className="px-2.5 py-1.5 text-paper/85">{hexPad(load.filesz)}</td>
+                  <td className="px-2.5 py-1.5 text-paper/85">{hexPad(load.memsz)}</td>
+                  <td
+                    className={
+                      load.perms.includes('x')
+                        ? 'px-2.5 py-1.5 text-code'
+                        : load.perms.includes('w')
+                          ? 'px-2.5 py-1.5 text-data'
+                          : 'px-2.5 py-1.5 text-rodata'
+                    }
+                  >
+                    {load.perms}
+                  </td>
+                  <td className="px-2.5 py-1.5 text-paper/85">
+                    {fmtAddr(load.mapStart)}–{fmtAddr(load.mapEnd)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-1.5 font-mono text-[10px] leading-5">
+          <span className="rounded-md border border-code/35 bg-code/10 px-2 py-0.5 text-code">
+            e_entry {fmtShort(flatFacts.entry)}（{flatFacts.entrySymbol}）
+          </span>
+          <span className="rounded-md border border-rodata/35 bg-rodata/10 px-2 py-0.5 text-rodata">
+            入口 {flatFacts.entryBytes ?? '—'}（{flatFacts.entryMnemonic ?? '—'}）
+          </span>
+          <span className="rounded-md border border-dashed border-bss/45 bg-bss/10 px-2 py-0.5 text-bss">
+            .bss {fmtShort(flatBss?.addr ?? 0n)} / {fmtShort(flatBss?.size ?? 0n)} NOBITS · 零填充{' '}
+            {fmtShort(flatLoad2?.zeroFill ?? 0n)}（{flatLoad2?.zeroFill.toString(10) ?? '—'} B）
+          </span>
+          <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
+            {nonAllocCount} 个非 SHF_ALLOC 节不进入内存 · {runSummary(flatFacts)}
+          </span>
+        </div>
+        <p className="mt-2 text-[11.5px] leading-5 text-muted">
+          LOAD[0] 的{' '}
+          <span className="font-mono text-paper/80">
+            {hexPad(flatFacts.loads.find((load) => load.index === 0)?.filesz ?? 0n)}
+          </span>{' '}
+          B 是 <span className="font-mono text-paper/80">.text</span> 代码；LOAD[1] 的{' '}
+          <span className="font-mono text-paper/80">
+            {hexPad(flatFacts.loads.find((load) => load.index === 1)?.filesz ?? 0n)}
+          </span>{' '}
+          B 是 <span className="font-mono text-paper/80">.rodata</span> 字符串；LOAD[2] 的 p_filesz{' '}
+          <span className="font-mono text-paper/80">
+            {hexPad(flatFacts.loads.find((load) => load.index === 2)?.filesz ?? 0n)}
+          </span>{' '}
+          只覆盖 <span className="font-mono text-paper/80">.data</span>，p_memsz{' '}
+          <span className="font-mono text-paper/80">
+            {hexPad(flatFacts.loads.find((load) => load.index === 2)?.memsz ?? 0n)}
+          </span>{' '}
+          多出的零填充包含 {bssSize.toString(10)} B .bss 与 {alignGap.toString(10)} B
+          对齐间隙，不占文件字节。
+        </p>
       </div>
 
-      <div className="mt-5">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[13.5px] font-semibold text-paper">
-            输出落点：tiny_flat 的 VMA 与 ELF 字段
-            <span className="ml-2 text-[11.5px] font-normal text-muted">以真实 tiny_flat 为例</span>
-          </h3>
-          <span className="font-mono text-[10px] text-muted">
-            {flatSpec.artifact.path} · {flatSpec.artifact.size} B · e_entry {fmtShort(flatFacts.entry)}
-          </span>
-        </div>
-        <div className="mt-2.5 grid gap-2 md:grid-cols-2" data-testid="overview-output-sections">
-          {placementCards.map((item) => (
-            <article
-              key={item.title}
-              data-testid={item.testId}
-              className="min-w-0 rounded-xl border border-line/75 bg-ink/45 px-3 py-2.5"
+      {pieSpec && pieFacts && (
+        <div
+          className="mt-4 rounded-xl border border-dyn/30 bg-dyn/5 px-3.5 py-3"
+          data-testid="overview-dynamic"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-dyn">
+              <CircleDot className="h-3 w-3" aria-hidden="true" />
+              动态对照 · hello_pie（PIE / ET_DYN + PT_INTERP）
+            </p>
+            <Link
+              to="/ch/02?artifact=hello%2Fhello_pie"
+              data-testid="overview-hello-link"
+              className="inline-flex items-center gap-1 font-mono text-[10px] font-medium text-dyn hover:underline"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="inline-flex items-center gap-1.5">
-                  <FileCode2 className={`h-3.5 w-3.5 ${TONE_TEXT[item.tone]}`} aria-hidden="true" />
-                  <span className={`font-mono text-[12px] font-semibold ${TONE_TEXT[item.tone]}`}>
-                    {item.title}
-                  </span>
-                </span>
-                <span
-                  className={`rounded-md border px-2 py-0.5 font-mono text-[9.5px] ${TONE_CHIPS[item.tone]}`}
-                >
-                  {item.size}
-                </span>
-              </div>
-              <p className="mt-1.5 break-words font-mono text-[10.5px] leading-5 text-paper/85">
-                {item.detail}
-              </p>
-              <p className="mt-1 break-words text-[11.5px] leading-5 text-muted">{item.note}</p>
-            </article>
-          ))}
+              第 2 章看 hello_pie 文件地图
+              <ArrowRight className="h-3 w-3" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] leading-5">
+            <span className="rounded-md border border-dyn/35 bg-dyn/10 px-2 py-0.5 text-dyn">
+              {pieFacts.typeName} · {pieFacts.loads.length} 个 PT_LOAD · DF_1_PIE
+            </span>
+            <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
+              PT_INTERP {pieFacts.interp ?? '—'}
+            </span>
+            <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
+              e_entry {fmtShort(pieFacts.entry)}（{pieFacts.entrySymbol}）· 入口{' '}
+              {pieFacts.entryBytes ?? '—'}（{pieFacts.entryMnemonic ?? '—'}）
+            </span>
+            <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
+              {runSummary(pieFacts)}
+            </span>
+          </div>
+          <p className="mt-2 text-[11.5px] leading-5 text-muted">
+            同一份源码的 PIE 变体：内核先按{' '}
+            <span className="font-mono text-paper/80">load_bias + p_vaddr</span> 映射{' '}
+            {pieFacts.loads.length} 个 PT_LOAD，再把解释器映射到 AT_BASE，先跳到 ld.so 入口；ld.so
+            完成依赖库装载与重定位（第 7 章展开）后，把控制权交给主程序{' '}
+            <span className="font-mono text-paper/80">load_bias + {fmtShort(pieFacts.entry)}</span>
+            。02 可切换到 hello_pie 观察 14 步时间线与 ASLR。
+          </p>
         </div>
-        <p className="mt-3 flex items-start gap-2 rounded-xl border border-line/70 bg-ink/50 px-3.5 py-2.5 text-[12px] leading-6 text-muted">
-          <CircleDot className="mt-1 h-3 w-3 shrink-0 text-dyn" aria-hidden="true" />
-          <span>
-            动态样本多一步：
-            {helloFacts && helloSpec ? (
-              <>
-                <span className="font-mono text-paper/85">{helloSpec.label}</span> 是{' '}
-                <span className="font-mono text-paper/85">{helloFacts.typeName}</span> +{' '}
-                <span className="font-mono text-paper/85">PT_INTERP</span>{' '}
-                <span className="font-mono text-paper/85">{helloFacts.interp ?? '—'}</span>，内核按{' '}
-                <span className="font-mono text-paper/85">load_bias + p_vaddr</span> 映射 {helloFacts.loads.length} 个{' '}
-                <span className="font-mono text-paper/85">PT_LOAD</span>，再把解释器映射到{' '}
-                <span className="font-mono text-paper/85">AT_BASE</span>，先跳到解释器入口；ld.so 完成依赖库装载与重定位（第 7
-                章展开）后，才把控制权交给主程序{' '}
-                <span className="font-mono text-paper/85">load_bias + {fmtShort(helloFacts.entry)}</span>。
-              </>
-            ) : (
-              'ET_DYN + PT_INTERP 的样本会先加载解释器 ld.so，再交给主程序 e_entry。'
-            )}
-          </span>
-        </p>
-        <p className="mt-2 flex items-start gap-2 rounded-xl border border-data/30 bg-data/5 px-3.5 py-2.5 text-[12px] leading-6 text-muted">
-          <ShieldAlert className="mt-1 h-4 w-4 shrink-0 text-data" aria-hidden="true" />
-          <span>
-            <span className="font-mono text-paper/85">tiny_merge</span> 只有一个{' '}
-            <span className="font-mono text-paper/85">rwxp</span> 的 PT_LOAD：同一页同时可写与可执行，加载器仍按真实
-            p_flags 建 VMA，页表模型也会给出 W+X 的 PTE；这不是教学简化，而是真实 ELF 的权限（对应第 5 章 link_merge.ld 的 RWX
-            警告）。
-          </span>
-        </p>
-      </div>
+      )}
     </section>
   );
 }

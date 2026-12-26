@@ -109,9 +109,19 @@
 - `03 · Source to ELF` 复用共享 `SourceMap` 映射 `src/tiny/tiny.S` 的四段到真实 `tiny_flat` 节、地址、文件偏移与 `PT_LOAD`，点击源码行 / 卡片双向联动。
 - `04 · Linker script vs version script` 是 `ScriptContrastSection`：用两张对照卡与 5 行表格比较链接控制脚本（`link_flat.ld`，`-Wl,-T`，决定代码分段 / 节地址 / 文件偏移 / `PT_LOAD` / `p_flags` / `e_entry`）与版本脚本（`src/greet/greet.map`，`-Wl,--version-script`，决定 `GREET_1.0` 的 `greet` / `greet_version` 导出、其余 `local`，写入 `.gnu.version_d` / `.gnu.version_r`，不移动节地址或 `PT_LOAD`）；给出真实文件配对、`/ch/02` 与 `/ch/07` 深链及可展开的 `greet.map` 原文；不恢复旧数据与边界小节。`05 · Wrap-up` 用三张链路卡（源码 → 输入节、脚本 → 分段、ELF 输出）与 `/ch/06` CTA 收尾；不保留重复的落点图与三问清单。
 
+### 第 6 章（装载）
+
+- 小节顺序：`01 · Overview → 02 · Loading timeline & memory theater → 03 · Source to ELF → 04 · Page table & TLB → 05 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再单设逐行走查、程序头表、视角透镜、PIE / ASLR、初始栈与 auxv、数据与边界小节。
+- 全章只加载 2 个真实 ELF：`tiny_flat` 主路径与 `hello_pie` 动态对照（不再加载 `tiny_merge` / `hello_nopie` / `greet`，不保留五样本切换）；`useLoaderData` 同时读取真实 `src/tiny/tiny.S`。
+- `01 Overview` 承接第 5 章 `tiny_flat` 的 3 个 `PT_LOAD` 与 `link_flat.ld`，用 execve 五步卡（校验 → `load_bias` → 逐 `PT_LOAD` 建 VMA → `PT_INTERP` / 初始栈与 auxv → 首取指缺页与 TLB）、读 / 写卡、`tiny_flat` 真实程序头落点表与 `hello_pie` 动态对照（4 个 `PT_LOAD` + `PT_INTERP`、`e_entry 0x1060`、`f3 0f 1e fa`）建立全貌；提供 `/ch/05` 与 `/ch/02` 深链。
+- `02 · Loading timeline & memory theater` 是 `LoaderFlow`：固定 `tiny_flat` / `hello_pie` 样本切换 + ASLR / 种子；11 / 14 步时间线（`validate → bias → map-load → map-interp → stack → registers → fetch-fault → walk → tlb-fill → tlb-hit`）支持上一步 / 下一步 / 播放 / 重置、步骤点与键盘 `←/→/Home/End`；步骤卡逐断点固定高度；下方为默认 2D SVG 内存剧场，3D Three.js 由用户主动切换后懒加载（无 WebGL / reduced-motion / 失败时回退 2D）。3D 场景必须支持鼠标自由视角：左键拖动旋转、滚轮缩放、右键或 Shift + 左键拖动平移、方向键旋转与 `复位视角` 按钮，且相机变化时 DOM 投影标签同步更新。保留 `/proc/<pid>/maps` 风格视图、寄存器 / 快照卡，以及可展开的真实程序头表与初始栈 / auxv（`AT_*` 来源逐项标注）。
+- `03 · Source to ELF` 复用共享 `SourceMap`：映射真实 `src/tiny/tiny.S` 的 `.note.GNU-stack`（被 `/DISCARD/` 丢弃）、`.rodata`、`.data`、`.bss`、`.text` 到 `tiny_flat` 节、`PT_LOAD`、文件偏移与运行时 VA；点击源码行 / 卡片双向同步，`loaderSourceMap.ts` 从真实 ELF 推导。
+- `04 · Page table & TLB` 保留 `PageTableLab`：从时间线末帧继续，支持目标页、访问类型、TLB 命中 / 未命中、按需缺页（P=0）与保护错误（P=1），以及真实 VMA 权限与页表 / 帧 / TLB 表格。
+- `05 · Wrap-up` 用三张链路卡（校验与偏置 / 映射与初始栈 / 首取指与页表）收束；真实 / 教学模拟 / 参考实现边界、真实运行结果、`readelf` / `objdump` 复验命令、构建命令与 `/ch/07` CTA 放在小结内（不再单设 `Data & boundaries` 小节）。
+
 ### 通用交互与响应式
 
-- **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。
+- **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。3D 场景支持鼠标自由视角（左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移、方向键旋转与复位视角），相机变化时投影标签同步更新。
 - 桌面宽度 1440 / 1280 / 1024 / 768px 必须无页面级横向溢出，面板、列、图例与卡片均无横向溢出；500px 等窄屏至少不横向溢出（专项移动端交互可按用户要求暂缓，但不能破坏布局）。标签背景必须完整包住文字。
 - **源码映射组件**：优先复用 `src/components/SourceMap.tsx`（文件标签页 + 行号源码 + 落点卡片 + 行 / 卡片双向选中）；第 4 章 `03 · Source to ELF` 使用 `CalcLineageWorkbench`（按第 3 章联动形式，四栏为源码与输入对象 / 归档与符号决议 / 合并输入节与布局 / 应用重定位，数据由 `calcLineage.ts` 从真实产物与纯函数推导）；源码文本经 `loadSourceText()` / `useSampleSource()` 从 `public/samples/src/...` 读取，真实地址、大小、段字段由 ELF 解析结果或 manifest 推导，禁止把源码写死在组件里。
 - 键盘可达：按钮可聚焦、焦点样式可见、步骤按钮带 `aria-current`，滚动区域 / 地图带 `aria-label`；输入框、下拉框、文本域内不拦截全局按键。

@@ -87,7 +87,9 @@ export function MemoryTheater({
 
   const handle3DFail = (message: string) => {
     setMode('2d');
-    setFallbackReason(`3D 场景不可用（${message}），已自动切回 2D 视图；2D 与 3D 共享同一份 snapshot。`);
+    setFallbackReason(
+      `3D 场景不可用（${message}），已自动切回 2D 视图；2D 与 3D 共享同一份 snapshot。`,
+    );
   };
 
   const note = !webglChecked
@@ -95,7 +97,7 @@ export function MemoryTheater({
     : reducedMotion
       ? '系统开启了“减少动效”：保持 2D SVG 视图并禁用 3D 场景。2D 与 3D 共享同一份 snapshot，所有地址与数值完全一致。'
       : webglAvailable
-        ? '2D SVG 是默认视图；点击“3D 内存剧场”才会懒加载 Three.js 独立 chunk。所有数值来自同一份 snapshot，可随时切回 2D。'
+        ? '2D SVG 是默认视图；点击“3D 内存剧场”才会懒加载 Three.js 独立 chunk。3D 支持鼠标左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移与复位视角；所有数值来自同一份 snapshot，可随时切回 2D。'
         : '当前环境没有可用的 WebGL：自动使用 2D SVG 视图，分段映射、页表走查与地址数值与 3D 完全等价。';
 
   return (
@@ -123,9 +125,7 @@ export function MemoryTheater({
             onClick={() => setMode('2d')}
             className={clsx(
               'rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors',
-              mode === '2d'
-                ? 'bg-code/15 text-code'
-                : 'text-muted hover:text-paper',
+              mode === '2d' ? 'bg-code/15 text-code' : 'text-muted hover:text-paper',
             )}
           >
             2D 视图
@@ -149,10 +149,9 @@ export function MemoryTheater({
             }}
             className={clsx(
               'rounded-lg px-3 py-1.5 text-[12px] font-medium transition-colors',
-              mode === '3d'
-                ? 'bg-dyn/15 text-dyn'
-                : 'text-muted hover:text-paper',
-              (!webglAvailable || reducedMotion) && 'cursor-not-allowed opacity-45 hover:text-muted',
+              mode === '3d' ? 'bg-dyn/15 text-dyn' : 'text-muted hover:text-paper',
+              (!webglAvailable || reducedMotion) &&
+                'cursor-not-allowed opacity-45 hover:text-muted',
             )}
           >
             3D 内存剧场
@@ -162,7 +161,9 @@ export function MemoryTheater({
 
       <p className="text-[11.5px] leading-5 text-muted" data-testid="theater-mode-note">
         {note}
-        {webglAvailable && !reducedMotion && mode === '3d' ? ' 播放时间线时总线数据包才会动画；暂停后按需渲染。' : ''}
+        {webglAvailable && !reducedMotion && mode === '3d'
+          ? ' 左键拖动旋转 · 滚轮缩放 · 右键 / Shift 拖动平移；播放时间线时总线数据包才会动画，暂停后按需渲染。'
+          : ''}
       </p>
 
       <div data-testid="memory-theater" data-mode={mode}>

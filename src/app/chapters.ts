@@ -85,8 +85,13 @@ export const chapters: ChapterDefinition[] = [
     title: '装载：从文件到进程',
     question: '内核如何把段映射进地址空间？',
     summary:
-      '进入 Three.js“内存剧场”：看 execve 映射 PT_LOAD、建立栈与 auxv，跟随第一次取指走查页表，触发缺页与 TLB，并切换 PIE / ASLR。',
-    highlights: ['内存剧场', '4 级页表走查', '缺页与 TLB', 'ASLR / PIE 对比'],
+      '先看 tiny_flat 的 3 个 PT_LOAD 与 tiny.S 源码落点，再进入 2D / 3D 内存剧场：跟 execve 映射段、建立栈与 auxv，跟随第一次取指走查页表与 TLB；切换 hello_pie 对照 PIE / ASLR 与 ld.so 交接。',
+    highlights: [
+      'tiny_flat 装载时间线',
+      '3D 剧场自由视角',
+      '源码 → PT_LOAD',
+      '页表 / TLB 与 PIE 对照',
+    ],
     topic: '装载与内存剧场',
     lens: '装载器 / 运行时',
   },
