@@ -100,6 +100,15 @@
 - `05 · Relocation` 是 `RelocationFlow`：以 `R_X86_64_PLT32`（`start.o` 的 `main − 0x4`）、`R_X86_64_PC32`（`main.o` 的 `calc_accumulator − 0x4`）、`R_X86_64_64`（`main.o` 的 `.data` 绝对地址）三种经典类型各一条为例，三列并列；每列只保留 `汇编片段` 与 `代入公式` 两块，两块均使用 `rounded-xl border border-line/70 bg-ink/50` 内层框以保持清晰区分：① `汇编片段` 只显示附近 4 行真实汇编 / `.quad` 伪指令（地址 + 字节 + 指令，目标行整行背景高亮，`.text` 用 `bg-code/10`、`.data` 用 `bg-data/10`，目标字节同节色高亮），不显示对象 / 节 / 占位 / 说明；② `代入公式` 先显示单色规则 `S + A − P`（或 `S + A`），再用一行具体数值代入，最终结果用 `text-rodata` 独立颜色突出；S / A / P 不再分色。不再保留第三条结果块、逐条列表、应用按钮或单条补丁面板；顶部 `patch-summary` 汇总真实字节校验 8 / 8。数据来自 `data` / `patches` / `realChecks`。
 - `06 · Wrap-up` 只保留两张总结卡：`符号决议`（强覆盖弱、只有弱定义、重复强定义三类结果与真实退出码）与`重定位`（两种公式、8 条数量、`start.o` / `main.o` 的关键写入字节与 `8 / 8` 真实字节校验），并给出 `/ch/05` CTA；不再展示“输出 ELF 里的落点”六张卡、三条清单或旧布局对照数字。
 
+### 第 5 章（链接控制脚本）
+
+- 小节顺序：`01 · Overview → 02 · Linker script → 03 · Source to ELF → 04 · Linker script vs version script → 05 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再单设 `Walkthrough`、`Layout sandbox`、`Linker script vs version script` 或脚本特性浏览区。
+- 全章只围绕一份典型真实脚本 `src/tiny/link_flat.ld` 与一组真实产物 `tiny.S → tiny.o + link_flat.ld → tiny_flat`，不展示第二份脚本（不并列版本脚本 `greet.map`、`link_lma.ld` / `link_merge.ld` / `link_overflow.ld`）；`useTinyScriptData` 主流程只加载 tiny.o、tiny_flat、link_flat.ld、tiny.S 与真实 link_flat 命令；另加载 `src/greet/greet.map` 仅用于 04 版本脚本对照。
+- `01 Overview` 用承接第 4 章的桥接、真实读写卡与 `tiny_flat` 落点事实条建立全貌；不放源码映射、流程演示或脚本面板。
+- `02 · Linker script` 是 `ScriptLinkFlow`：三列联动动画（左：真实 `link_flat.ld` 全文可点击；中：`LayoutFlowDiagram` 位置计数器 / MEMORY 区域与输出节放置；右：真实 `tiny_flat` 的节与 `PT_LOAD` 行），顶部步骤标题 / 说明 / 脉冲连线（`script → 布局 → ELF`）、上一步 / 播放 / 下一步 / 复位、6 个步骤标签；步骤为 `起点 / MEMORY → .text → .rodata ALIGN(0x1000) → .data / .bss NOLOAD → PHDRS → ENTRY / /DISCARD/`，每一步由 `flowModel.ts` 的 `buildScriptLinkSteps` 从真实脚本行号与真实 ELF 数据推导，输出 `lineRanges / reveal / focusSections / focusSegments / effect`。点击脚本行、步骤标签、输出节 / PT_LOAD / 入口行都会同步步骤、脚本高亮（自动只在脚本滚动容器内把选中行居中）、区域块 revealed / active 与真实 ELF 行；播放自动步进，`prefers-reduced-motion` 下禁用播放并保留手动切换。右列始终用真实 `readelf -S -l` 字段核对（37 / 37），并明确教学模拟只预测布局子集。
+- `03 · Source to ELF` 复用共享 `SourceMap` 映射 `src/tiny/tiny.S` 的四段到真实 `tiny_flat` 节、地址、文件偏移与 `PT_LOAD`，点击源码行 / 卡片双向联动。
+- `04 · Linker script vs version script` 是 `ScriptContrastSection`：用两张对照卡与 5 行表格比较链接控制脚本（`link_flat.ld`，`-Wl,-T`，决定代码分段 / 节地址 / 文件偏移 / `PT_LOAD` / `p_flags` / `e_entry`）与版本脚本（`src/greet/greet.map`，`-Wl,--version-script`，决定 `GREET_1.0` 的 `greet` / `greet_version` 导出、其余 `local`，写入 `.gnu.version_d` / `.gnu.version_r`，不移动节地址或 `PT_LOAD`）；给出真实文件配对、`/ch/02` 与 `/ch/07` 深链及可展开的 `greet.map` 原文；不恢复旧数据与边界小节。`05 · Wrap-up` 用三张链路卡（源码 → 输入节、脚本 → 分段、ELF 输出）与 `/ch/06` CTA 收尾；不保留重复的落点图与三问清单。
+
 ### 通用交互与响应式
 
 - **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。

@@ -1,9 +1,7 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CircleDot, FileCode2, Link2 } from 'lucide-react';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
-import { SourceMap } from '../../components/SourceMap';
 import { hexPad } from '../../lib/format';
-import { buildTinySourceMap } from './flowModel';
 import {
   findRealSection,
   findTinyTextRelocation,
@@ -13,12 +11,11 @@ import {
   tinyTextPatchHex,
 } from './tinyFacts';
 import type { TinyScriptData } from './useTinyScriptData';
-import { ScriptFlowDemo } from './ScriptFlowDemo';
 
 const fmtAddr = (value: number | bigint) => hexPad(value, 8);
 
 export function OverviewSection({ data }: { data: TinyScriptData }) {
-  const flat = data.reals.flat;
+  const flat = data.flat;
   const flatText = findRealSection(flat.facts, '.text');
   const flatRodata = findRealSection(flat.facts, '.rodata');
   const flatData = findRealSection(flat.facts, '.data');
@@ -28,8 +25,9 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
   const inputReloc = findTinyTextRelocation(data.tinyObj.elf);
   const flatPatch = inputReloc ? tinyTextPatchHex(flat, Number(inputReloc.offset)) : '—';
   const ldVersion = data.manifest.baseline.tools.ld?.split(' ').slice(-1)[0] ?? '2.42';
-  const inputChip = data.input.map((section) => `${section.name} ${hexPad(section.size)}`).join(' · ');
-  const sourceFile = buildTinySourceMap(data);
+  const inputChip = data.input
+    .map((section) => `${section.name} ${hexPad(section.size)}`)
+    .join(' · ');
 
   return (
     <section
@@ -39,8 +37,8 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
     >
       <SectionHeading
         eyebrow="01 · Overview"
-        title="先看全貌：一份 tiny.S + 一份 link_flat.ld"
-        description="第 4 章把输入节合并并回填重定位；这一章用真实的 tiny.S 与链接脚本 link_flat.ld 回答：源码里的代码与数据去了哪个节、放到哪个地址、怎样组成 PT_LOAD。"
+        title="先看全貌：一份 tiny.S + 一份 link_flat.ld → tiny_flat"
+        description="第 4 章把输入节合并并回填重定位；这一章用真实 tiny.S 与一份典型链接脚本 link_flat.ld 回答：脚本怎样把代码、只读数据与可写数据分到不同的节、地址和 PT_LOAD。"
         right={
           <span className="mono-chip">
             <BookOpen className="h-3 w-3" aria-hidden="true" />
@@ -59,7 +57,7 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
             承接第 4 章
           </span>
           <RealBadge>真实产物 · tiny 家族</RealBadge>
-          <DemoBadge>教学模拟 · 布局沙盘</DemoBadge>
+          <DemoBadge>教学模拟 · 布局动画</DemoBadge>
           <Link
             to="/ch/04"
             data-testid="overview-ch04-link"
@@ -73,15 +71,14 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
           第 4 章 <span className="font-mono text-paper/85">calc</span> 的{' '}
           <span className="font-mono text-paper/85">.text 0x401000</span> /{' '}
           <span className="font-mono text-paper/85">.rodata 0x402000</span> /{' '}
-          <span className="font-mono text-paper/85">.data 0x403010</span>（默认脚本 +{' '}
-          <span className="font-mono text-paper/85">-z separate-code</span>）来自链接脚本。本章用独立的真实{' '}
-          <span className="font-mono text-paper/85">tiny</span> 家族：
+          <span className="font-mono text-paper/85">.data 0x403010</span> 来自 GNU ld
+          默认脚本。本章用独立的真实 <span className="font-mono text-paper/85">tiny</span> 家族：
           <span className="font-mono text-paper/85">src/tiny/tiny.S</span> →{' '}
           <span className="font-mono text-paper/85">tiny/tiny.o</span> +{' '}
           <span className="font-mono text-paper/85">src/tiny/link_flat.ld</span> →{' '}
-          <span className="font-mono text-paper/85">tiny/tiny_flat</span>，只讲清这一份脚本；它不是{' '}
-          <span className="font-mono text-paper/85">calc</span>，也不重新链接{' '}
-          <span className="font-mono text-paper/85">calc</span>。
+          <span className="font-mono text-paper/85">tiny/tiny_flat</span>
+          。全章只讲这一份典型脚本；它不是 <span className="font-mono text-paper/85">calc</span>
+          ，也不重新链接 <span className="font-mono text-paper/85">calc</span>。
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <span className="mono-chip">tiny.o：{inputChip}</span>
@@ -96,27 +93,19 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
         </div>
       </div>
 
-      <ScriptFlowDemo data={data} />
-
-      <div className="mt-5">
-        <SourceMap
-          eyebrow="Source map · tiny.S"
-          title="先看源码：tiny.S 的每一段去了哪个节、哪个段"
-          description="左边是真实 src/tiny/tiny.S；点击彩色源码行或右侧卡片，看它被汇编进哪个节、链接到哪个地址、由哪个 PT_LOAD 映射。地址与大小取自真实 tiny/tiny_flat。"
-          files={[sourceFile]}
-          testId="tiny-source-map"
-        />
-      </div>
-
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <article className="rounded-2xl border border-line/80 bg-ink/50 p-4" data-testid="overview-read">
+        <article
+          className="rounded-2xl border border-line/80 bg-ink/50 p-4"
+          data-testid="overview-read"
+        >
           <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-code">
             <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
             读：链接输入与这一份脚本
           </p>
           <ul className="mt-2 space-y-1.5 text-[12px] leading-5 text-muted">
             <li>
-              <span className="text-paper/90">·</span> <span className="font-mono text-paper/85">tiny.o</span> 四个输入节与一条重定位：
+              <span className="text-paper/90">·</span>{' '}
+              <span className="font-mono text-paper/85">tiny.o</span> 四个输入节与一条重定位：
               {inputReloc ? (
                 <span className="font-mono text-paper/85">
                   {tinyRelocationExpression(inputReloc)} @ {hexPad(inputReloc.offset)}
@@ -128,37 +117,57 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
             </li>
             <li>
               <span className="text-paper/90">·</span> 真实脚本{' '}
-              <span className="font-mono text-paper/85">-Wl,-T,src/tiny/link_flat.ld</span> 的五处关键语句：
-              <span className="font-mono text-paper/85">变量 .</span> / <span className="font-mono text-paper/85">MEMORY</span> /{' '}
-              <span className="font-mono text-paper/85">SECTIONS + ALIGN</span> / <span className="font-mono text-paper/85">PHDRS</span> /{' '}
+              <span className="font-mono text-paper/85">-Wl,-T,src/tiny/link_flat.ld</span>{' '}
+              的六组关键语句：
+              <span className="font-mono text-paper/85">变量 .</span> /{' '}
+              <span className="font-mono text-paper/85">MEMORY</span> /{' '}
+              <span className="font-mono text-paper/85">SECTIONS + ALIGN</span> /{' '}
+              <span className="font-mono text-paper/85">.data + .bss NOLOAD</span> /{' '}
+              <span className="font-mono text-paper/85">PHDRS</span> /{' '}
               <span className="font-mono text-paper/85">ENTRY + /DISCARD/</span>。
             </li>
             <li>
-              <span className="text-paper/90">·</span> 不读源码、不参与编译：<span className="font-mono text-paper/85">tiny.o</span> 在编译阶段已固定，脚本只在链接阶段生效。
+              <span className="text-paper/90">·</span> 脚本不读源码、不参与编译：
+              <span className="font-mono text-paper/85">tiny.o</span>{' '}
+              在编译阶段已固定，脚本只在链接阶段生效。
             </li>
           </ul>
         </article>
-        <article className="rounded-2xl border border-line/80 bg-ink/50 p-4" data-testid="overview-write">
+        <article
+          className="rounded-2xl border border-line/80 bg-ink/50 p-4"
+          data-testid="overview-write"
+        >
           <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-data">
             <FileCode2 className="h-3.5 w-3.5" aria-hidden="true" />
             写：tiny_flat 的字段
           </p>
           <ul className="mt-2 space-y-1.5 text-[12px] leading-5 text-muted">
             <li>
-              <span className="text-paper/90">·</span> 输出节头：<span className="font-mono text-paper/85">sh_addr</span> /{' '}
-              <span className="font-mono text-paper/85">sh_offset</span> / <span className="font-mono text-paper/85">sh_size</span>；
-              程序头：<span className="font-mono text-paper/85">PT_LOAD</span> 的 <span className="font-mono text-paper/85">p_vaddr</span> /{' '}
-              <span className="font-mono text-paper/85">p_paddr</span> / <span className="font-mono text-paper/85">p_flags</span> /{' '}
-              <span className="font-mono text-paper/85">p_filesz</span> / <span className="font-mono text-paper/85">p_memsz</span>。
+              <span className="text-paper/90">·</span> 输出节头：
+              <span className="font-mono text-paper/85">sh_addr</span> /{' '}
+              <span className="font-mono text-paper/85">sh_offset</span> /{' '}
+              <span className="font-mono text-paper/85">sh_size</span>； 程序头：
+              <span className="font-mono text-paper/85">PT_LOAD</span> 的{' '}
+              <span className="font-mono text-paper/85">p_vaddr</span> /{' '}
+              <span className="font-mono text-paper/85">p_paddr</span> /{' '}
+              <span className="font-mono text-paper/85">p_flags</span> /{' '}
+              <span className="font-mono text-paper/85">p_filesz</span> /{' '}
+              <span className="font-mono text-paper/85">p_memsz</span>。
             </li>
             <li>
-              <span className="text-paper/90">·</span> 入口 <span className="font-mono text-paper/85">e_entry</span>（{fmtAddr(flatText?.addr ?? 0)}）与{' '}
-              <span className="font-mono text-paper/85">/DISCARD/</span> 丢弃的 <span className="font-mono text-paper/85">.comment</span> /{' '}
-              <span className="font-mono text-paper/85">.note.GNU-stack</span> / <span className="font-mono text-paper/85">.eh_frame*</span>。
+              <span className="text-paper/90">·</span> 入口{' '}
+              <span className="font-mono text-paper/85">e_entry</span>（
+              {fmtAddr(flatText?.addr ?? 0)}）与{' '}
+              <span className="font-mono text-paper/85">/DISCARD/</span> 丢弃的{' '}
+              <span className="font-mono text-paper/85">.comment</span> /{' '}
+              <span className="font-mono text-paper/85">.note.GNU-stack</span> /{' '}
+              <span className="font-mono text-paper/85">.eh_frame*</span>。
             </li>
             <li>
-              <span className="text-paper/90">·</span> 重定位字节：同一输入重定位在 <span className="font-mono text-paper/85">tiny_flat</span> 写成{' '}
-              <span className="font-mono text-paper/85">{flatPatch}</span>，因为 <span className="font-mono text-paper/85">.rodata</span> 被脚本放在{' '}
+              <span className="text-paper/90">·</span> 重定位字节：同一输入重定位在{' '}
+              <span className="font-mono text-paper/85">tiny_flat</span> 写成{' '}
+              <span className="font-mono text-paper/85">{flatPatch}</span>，因为{' '}
+              <span className="font-mono text-paper/85">.rodata</span> 被脚本放在{' '}
               <span className="font-mono text-paper/85">{fmtAddr(flatRodata?.addr ?? 0)}</span>。
             </li>
           </ul>
@@ -192,13 +201,15 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
             .bss {fmtAddr(flatBss?.addr ?? 0)} · {hexPad(flatBss?.size ?? 0)} NOBITS
           </span>
           <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
-            {flatLoads.length} 个 PT_LOAD · RW filesz {hexPad(flatDataLoad?.filesz ?? 0)} / memsz {hexPad(flatDataLoad?.memsz ?? 0)}
+            {flatLoads.length} 个 PT_LOAD · RW filesz {hexPad(flatDataLoad?.filesz ?? 0)} / memsz{' '}
+            {hexPad(flatDataLoad?.memsz ?? 0)}
           </span>
           <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
             重定位 {flatPatch}
           </span>
           <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
-            真实运行 &quot;{flat.artifact.run?.stdout.trim() ?? '—'}&quot; · 退出码 {flat.artifact.run?.exitCode ?? '—'}
+            真实运行 &quot;{flat.artifact.run?.stdout.trim() ?? '—'}&quot; · 退出码{' '}
+            {flat.artifact.run?.exitCode ?? '—'}
           </span>
         </div>
       </div>

@@ -16,21 +16,9 @@ function renderAt(path: string) {
   );
 }
 
-function el<T extends Element>(selector: string): T {
-  const found = document.querySelector(selector);
-  if (!found) throw new Error(`missing element: ${selector}`);
-  return found as T;
-}
-
-function segmentRow(index: number): HTMLElement {
-  return el(`[data-segment-index="${index}"]`);
-}
-
-async function waitForSandbox() {
-  await screen.findByTestId('ch05-sim-status', {}, { timeout: 8000 });
-  expect(screen.getByTestId('layout-flow-player')).toBeInTheDocument();
-  expect(screen.getByTestId('sections-table')).toBeInTheDocument();
-  expect(screen.getByTestId('segments-table')).toBeInTheDocument();
+async function waitForChapter() {
+  await screen.findByTestId('script-link-flow', {}, { timeout: 8000 });
+  expect(screen.getByTestId('script-link-check')).toHaveTextContent('37 / 37');
   expect(screen.getByTestId('tiny-source-map')).toBeInTheDocument();
 }
 
@@ -45,57 +33,218 @@ afterEach(() => {
   resetSamplesCache();
 });
 
-describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
-  it('matches real tiny_flat readelf facts and renders sections, segments and flow lanes', async () => {
+describe('Chapter 05 · one real link_flat.ld script driving tiny_flat segments', () => {
+  it('renders the single-script overview, flow and real ELF facts without duplicate experiments', async () => {
     renderAt('/ch/05');
-    await waitForSandbox();
+    await waitForChapter();
 
-    expect(screen.getByText('真实产物 · tiny 家族')).toBeInTheDocument();
-    expect(screen.getByText('教学模拟 · 布局沙盘')).toBeInTheDocument();
-    expect(screen.getByTestId('ch05-real-check')).toHaveTextContent(
-      '✓ 与真实 tiny/tiny_flat 的 readelf -S -l 一致：37 / 37 项字段全部相等',
-    );
-    expect(screen.getByTestId('script-explorer')).toHaveTextContent('link_flat.ld');
-    expect(screen.getByTestId('script-explorer')).toHaveTextContent('MEMORY');
-    expect(screen.getByTestId('script-explorer')).toHaveTextContent('PHDRS');
-    expect(screen.queryByTestId('preset-lma')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('preset-merge')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('pairwise-compare')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('sandbox-controls')).not.toBeInTheDocument();
+    const overview = screen.getByTestId('layout-overview');
+    expect(overview).toHaveTextContent('01 · Overview');
+    const bridge = within(overview).getByTestId('overview-bridge');
+    expect(bridge).toHaveTextContent('承接第 4 章');
+    expect(bridge).toHaveTextContent('calc');
+    expect(bridge).toHaveTextContent('0x403010');
+    expect(bridge).toHaveTextContent('tiny.S');
+    expect(bridge).toHaveTextContent('link_flat.ld');
+    expect(bridge).toHaveTextContent('不是');
+    expect(within(bridge).getByText('真实产物 · tiny 家族')).toBeInTheDocument();
+    expect(within(bridge).getByText('教学模拟 · 布局动画')).toBeInTheDocument();
+    expect(within(overview).getByTestId('overview-ch04-link')).toHaveAttribute('href', '/ch/04');
+    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute('href', '/ch/02');
+    expect(within(overview).queryByTestId('script-flow-demo')).toBeNull();
+    expect(within(overview).queryByTestId('tiny-source-map')).toBeNull();
 
-    const textRow = el('[data-section-row=".text"]');
-    expect(textRow).toHaveTextContent('0x00400000');
-    expect(textRow).toHaveTextContent('0x2a');
-    const dataRow = el('[data-section-row=".data"]');
-    expect(dataRow).toHaveTextContent('0x00402000');
-    expect(dataRow).toHaveTextContent('0x00003000');
-    const bssRow = el('[data-section-row=".bss"]');
-    expect(bssRow).toHaveTextContent('0x00402010');
-    expect(bssRow).toHaveTextContent('NOBITS');
+    const read = within(overview).getByTestId('overview-read');
+    expect(read).toHaveTextContent('R_X86_64_PC32 .rodata − 0x4 @ 0x11');
+    expect(read).toHaveTextContent('-Wl,-T,src/tiny/link_flat.ld');
+    expect(read).toHaveTextContent('不读源码');
+    const write = within(overview).getByTestId('overview-write');
+    expect(write).toHaveTextContent('p_paddr');
+    expect(write).toHaveTextContent('e_entry');
+    expect(write).toHaveTextContent('/DISCARD/');
+    expect(write).toHaveTextContent('eb 0f 00 00');
+    const facts = within(overview).getByTestId('overview-flat-facts');
+    expect(facts).toHaveTextContent('.text 0x00400000');
+    expect(facts).toHaveTextContent('R-E LOAD[0]');
+    expect(facts).toHaveTextContent('3 个 PT_LOAD');
+    expect(facts).toHaveTextContent('重定位 eb 0f 00 00');
+    expect(facts).toHaveTextContent('hello from tiny');
+    expect(facts).toHaveTextContent('退出码 0');
 
-    expect(document.querySelectorAll('[data-segment-index]')).toHaveLength(3);
-    expect(segmentRow(0)).toHaveTextContent('R-E');
-    expect(segmentRow(0)).toHaveTextContent('0x001000');
-    expect(segmentRow(0)).toHaveTextContent('0x00400000');
-    expect(segmentRow(2)).toHaveTextContent('RW-');
-    expect(segmentRow(2)).toHaveTextContent('0x003000');
-    expect(segmentRow(2)).toHaveTextContent('0x000008');
-    expect(segmentRow(2)).toHaveTextContent('0x000050');
-
-    const romLane = screen.getByTestId('lane-ROM');
-    expect(romLane.querySelector('[data-lane-block=".text"]')).toHaveTextContent('0x00400000');
-    expect(romLane.querySelector('[data-lane-block=".rodata"]')).toHaveTextContent('0x00401000');
-    const ramLane = screen.getByTestId('lane-RAM');
-    expect(ramLane.querySelector('[data-lane-block=".data"]')).toHaveTextContent('0x00402000');
-    expect(ramLane.querySelector('[data-lane-block=".bss"]')).toHaveTextContent('0x00402010');
-    expect(screen.getByTestId('sandbox-command')).toHaveTextContent('-Wl,-T,src/tiny/link_flat.ld');
+    expect(screen.queryByTestId('layout-walkthrough')).toBeNull();
+    expect(screen.queryByTestId('layout-sandbox')).toBeNull();
+    expect(screen.queryByTestId('script-explorer')).toBeNull();
+    expect(screen.getByTestId('script-contrast')).toBeInTheDocument();
+    expect(screen.getByTestId('version-script-source')).toBeInTheDocument();
+    expect(screen.queryByTestId('preset-lma')).toBeNull();
+    expect(screen.queryByTestId('preset-merge')).toBeNull();
+    expect(document.body).not.toHaveTextContent('link_merge.ld');
+    expect(document.body).not.toHaveTextContent('link_lma.ld');
+    expect(document.body).not.toHaveTextContent('link_overflow.ld');
+    expect(screen.queryByTestId('layout-boundary')).toBeNull();
   });
 
-  it('shows real tiny.S source with clickable line ↔ section / segment mapping', async () => {
+  it('links script lines, step tabs, lane reveal and real tiny_flat section / PT_LOAD rows', async () => {
     renderAt('/ch/05');
-    await waitForSandbox();
+    await waitForChapter();
+
+    const flow = screen.getByTestId('script-link-flow');
+    expect(flow).toHaveTextContent('步骤 1 / 6 · 起点 / MEMORY');
+    expect(screen.getByTestId('script-link-title')).toHaveTextContent(
+      '起点与区域：`. = 0x400000`，MEMORY 划出 ROM / RAM',
+    );
+    expect(screen.getByTestId('script-link-note')).toHaveTextContent('MEMORY');
+    expect(screen.getByTestId('script-link-note')).toHaveTextContent('位置计数器');
+    expect(screen.getByTestId('script-link-rail')).toHaveTextContent('link_flat.ld 语句');
+    expect(screen.getByTestId('script-link-rail')).toHaveTextContent('tiny_flat 节 / PT_LOAD');
+    expect(screen.getByTestId('script-link-tab-regions')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('script-link-tab-text')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('script-link-script')).toHaveTextContent('MEMORY');
+    expect(document.querySelectorAll('[data-script-line]')).toHaveLength(52);
+    expect(document.querySelectorAll('[data-active="true"]').length).toBeGreaterThan(0);
+    expect(document.querySelector('[data-script-line="14"]')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    expect(document.querySelector('[data-script-line="28"]')).not.toHaveAttribute('data-active');
+
+    const romLane = screen.getByTestId('script-link-lane-ROM');
+    const ramLane = screen.getByTestId('script-link-lane-RAM');
+    expect(romLane.querySelector('[data-lane-block=".text"]')).toHaveAttribute(
+      'data-revealed',
+      'false',
+    );
+    expect(ramLane.querySelector('[data-lane-block=".data"]')).toHaveAttribute(
+      'data-revealed',
+      'false',
+    );
+    expect(screen.getByTestId('script-link-elf-text')).toHaveAttribute('data-revealed', 'false');
+    expect(screen.getByTestId('script-link-load-0')).toHaveAttribute('data-revealed', 'false');
+    expect(screen.getByTestId('script-link-entry')).toHaveAttribute('data-revealed', 'false');
+
+    // Click a script line -> its step, lane, ELF row and PT_LOAD reveal together.
+    fireEvent.click(document.querySelector('[data-script-line="29"]')!);
+    expect(flow).toHaveTextContent('步骤 2 / 6 · .text');
+    expect(screen.getByTestId('script-link-tab-text')).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('[data-script-line="29"]')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    expect(romLane.querySelector('[data-lane-block=".text"]')).toHaveAttribute(
+      'data-revealed',
+      'true',
+    );
+    expect(romLane.querySelector('[data-lane-block=".text"]')).toHaveAttribute(
+      'data-lane-id',
+      'ROM',
+    );
+    expect(romLane.querySelector('[data-lane-block=".rodata"]')).toHaveAttribute(
+      'data-revealed',
+      'false',
+    );
+    expect(screen.getByTestId('script-link-elf-text')).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-elf-text')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('script-link-elf-text')).toHaveTextContent('0x00400000');
+    expect(screen.getByTestId('script-link-elf-text')).toHaveTextContent('PT_LOAD[0] R-E');
+    expect(screen.getByTestId('script-link-load-0')).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-load-1')).toHaveAttribute('data-revealed', 'false');
+
+    // Step tab syncs back to the corresponding script lines.
+    fireEvent.click(screen.getByTestId('script-link-tab-rodata'));
+    expect(flow).toHaveTextContent('步骤 3 / 6 · .rodata ALIGN');
+    expect(document.querySelector('[data-script-line="32"]')).toHaveAttribute(
+      'data-active',
+      'true',
+    );
+    expect(screen.getByTestId('script-link-elf-rodata')).toHaveTextContent('0x00401000');
+    expect(screen.getByTestId('script-link-elf-rodata')).toHaveTextContent('PT_LOAD[1] R--');
+    expect(romLane.querySelector('[data-lane-block=".rodata"]')).toHaveAttribute(
+      'data-revealed',
+      'true',
+    );
+    expect(screen.getByTestId('script-link-load-1')).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-load-1')).toHaveTextContent('filesz 0x10 / memsz 0x10');
+
+    // Click the output rows in both directions.
+    fireEvent.click(screen.getByTestId('script-link-elf-bss'));
+    expect(flow).toHaveTextContent('步骤 4 / 6 · .data / .bss');
+    expect(screen.getByTestId('script-link-tab-data-bss')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('script-link-elf-bss')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('script-link-elf-bss')).toHaveTextContent('0x00402010');
+    expect(screen.getByTestId('script-link-elf-bss')).toHaveTextContent('NOBITS');
+    expect(screen.getByTestId('script-link-load-2')).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-load-2')).toHaveTextContent('filesz 0x8 / memsz 0x50');
+    expect(screen.getByTestId('script-link-effect')).toHaveTextContent('filesz 0x8 / memsz 0x50');
+
+    fireEvent.click(screen.getByTestId('script-link-load-1'));
+    expect(flow).toHaveTextContent('步骤 5 / 6 · PHDRS');
+    expect(screen.getByTestId('script-link-title')).toHaveTextContent('显式写定 3 个 PT_LOAD');
+    expect(screen.getByTestId('script-link-load-0')).toHaveTextContent('R-E');
+    expect(screen.getByTestId('script-link-load-1')).toHaveTextContent('R--');
+    expect(screen.getByTestId('script-link-load-2')).toHaveTextContent('RW-');
+    expect(screen.getByTestId('script-link-tab-phdrs')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(screen.getByTestId('script-link-entry'));
+    expect(flow).toHaveTextContent('步骤 6 / 6 · ENTRY / DISCARD');
+    expect(screen.getByTestId('script-link-entry')).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-entry')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('script-link-entry')).toHaveTextContent('e_entry');
+    expect(screen.getByTestId('script-link-entry')).toHaveTextContent('eb 0f 00 00');
+    expect(screen.getByTestId('script-link-entry')).toHaveTextContent('hello from tiny');
+    expect(screen.getByTestId('script-link-effect')).toHaveTextContent('readelf 37 / 37');
+  });
+
+  it('steps with manual controls, play/pause and reduced-motion behavior', async () => {
+    renderAt('/ch/05');
+    await waitForChapter();
+
+    fireEvent.click(screen.getByTestId('script-link-next'));
+    expect(screen.getByTestId('script-link-step')).toHaveTextContent('步骤 2 / 6');
+    expect(screen.getByTestId('script-link-prev')).toBeEnabled();
+    fireEvent.click(screen.getByTestId('script-link-prev'));
+    expect(screen.getByTestId('script-link-step')).toHaveTextContent('步骤 1 / 6');
+    expect(screen.getByTestId('script-link-prev')).toBeDisabled();
+
+    fireEvent.click(screen.getByTestId('script-link-play'));
+    expect(screen.getByTestId('script-link-play')).toHaveTextContent('暂停');
+    fireEvent.click(screen.getByTestId('script-link-play'));
+    expect(screen.getByTestId('script-link-play')).toHaveTextContent('播放');
+    fireEvent.click(screen.getByTestId('script-link-tab-entry-discard'));
+    expect(screen.getByTestId('script-link-step')).toHaveTextContent('步骤 6 / 6');
+    fireEvent.click(screen.getByTestId('script-link-reset'));
+    expect(screen.getByTestId('script-link-step')).toHaveTextContent('步骤 1 / 6');
+  });
+
+  it('respects prefers-reduced-motion by disabling autoplay while keeping manual steps', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    }));
+    renderAt('/ch/05');
+    await waitForChapter();
+
+    expect(screen.getByTestId('script-link-play')).toBeDisabled();
+    expect(screen.getByTestId('script-link-reduced')).toHaveTextContent('减少动效');
+    fireEvent.click(screen.getByTestId('script-link-tab-rodata'));
+    expect(screen.getByTestId('script-link-step')).toHaveTextContent('步骤 3 / 6');
+    expect(
+      screen.getByTestId('script-link-lane-ROM').querySelector('[data-lane-block=".rodata"]'),
+    ).toHaveAttribute('data-revealed', 'true');
+    expect(screen.getByTestId('script-link-elf-rodata')).toHaveAttribute('data-revealed', 'true');
+  });
+
+  it('maps real tiny.S source lines and cards to tiny_flat sections and segments', async () => {
+    renderAt('/ch/05');
+    await waitForChapter();
 
     const map = screen.getByTestId('tiny-source-map');
+    expect(map).toHaveTextContent('03 · Source to ELF');
     expect(map).toHaveTextContent('src/tiny/tiny.S');
     expect(map).toHaveTextContent('.section .rodata');
     expect(map).toHaveTextContent('message:');
@@ -117,27 +266,25 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(within(map).getByTestId('tiny-source-map-item-scratch')).toHaveTextContent(
       '.bss 0x00402010 · 0x40（64 B，NOBITS）',
     );
-    expect(within(map).getByTestId('tiny-source-map-item-scratch')).toHaveTextContent(
-      'filesz 0x8 / memsz 0x50',
-    );
     expect(within(map).getByTestId('tiny-source-map-item-start')).toHaveTextContent(
       '.text 0x00400000 · 0x2a（42 B）· e_entry',
     );
-    expect(within(map).getByTestId('tiny-source-map-item-start')).toHaveTextContent(
-      'PT_LOAD[0] R-E · 文件偏移 0x1000 · 入口 0x00400000',
-    );
     expect(within(map).getByTestId('tiny-source-map-detail')).toHaveTextContent('R_X86_64_PC32');
 
-    // Clicking a mapping card highlights its source lines and updates the detail.
     fireEvent.click(within(map).getByTestId('tiny-source-map-item-magic'));
-    expect(el('[data-source-line="11"]')).toHaveAttribute('data-source-item', 'magic');
-    expect(el('[data-source-line="11"]')).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('[data-source-line="11"]')).toHaveAttribute(
+      'data-source-item',
+      'magic',
+    );
+    expect(document.querySelector('[data-source-line="11"]')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(within(map).getByTestId('tiny-source-map-detail')).toHaveTextContent(
       '88 77 66 55 44 33 22 11',
     );
 
-    // Clicking a source line selects the corresponding mapping card.
-    fireEvent.click(el('[data-source-line="22"]'));
+    fireEvent.click(document.querySelector('[data-source-line="22"]')!);
     expect(within(map).getByTestId('tiny-source-map-item-start')).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -146,308 +293,63 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
     expect(within(map).getByTestId('tiny-source-map-detail')).toHaveTextContent('exit');
   });
 
-  it('annotates the single real link_flat.ld script and syncs feature highlight with the walkthrough', async () => {
+  it('contrasts linker control scripts with version scripts using real files', async () => {
     renderAt('/ch/05');
-    await waitForSandbox();
+    await waitForChapter();
 
-    const explorer = screen.getByTestId('script-explorer');
-    expect(explorer).toHaveTextContent('变量 `.` 与 MEMORY 区域');
-    expect(explorer).toHaveTextContent('SECTIONS 与 ALIGN(0x1000)');
-    expect(explorer).toHaveTextContent('.data 与 .bss (NOLOAD)');
-    expect(explorer).toHaveTextContent('PHDRS 段与权限');
-    expect(explorer).toHaveTextContent('ENTRY 与 /DISCARD/');
-    expect(screen.getByTestId('script-feature-layout-vars')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('script-feature-detail')).toHaveTextContent('MEMORY');
-    expect(screen.getByTestId('script-feature-detail')).toHaveTextContent('37 / 37');
-    expect(explorer).toHaveTextContent('ENTRY(_start)');
-    expect(explorer).toHaveTextContent('/DISCARD/');
+    const contrast = screen.getByTestId('script-contrast');
+    expect(contrast).toHaveTextContent('04 · Linker script vs version script');
+    expect(contrast).toHaveTextContent('链接脚本 ≠ 版本脚本');
+    expect(contrast).toHaveTextContent('一个管布局，一个管符号导出');
+    expect(screen.queryByTestId('layout-boundary')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('script-feature-sections-align'));
-    expect(screen.getByTestId('script-feature-sections-align')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('script-feature-detail')).toHaveTextContent('.rodata 0x00401000');
-    expect(el('[data-script-line="32"]')).toHaveAttribute('aria-pressed', 'true');
-    expect(el('[data-script-line="27"]')).toHaveAttribute('aria-pressed', 'false');
+    const linkCard = within(contrast).getByTestId('script-contrast-link');
+    expect(linkCard).toHaveTextContent('Linker control script');
+    expect(linkCard).toHaveTextContent('-Wl,-T,src/tiny/link_flat.ld');
+    expect(linkCard).toHaveTextContent('3 个 PT_LOAD');
+    expect(linkCard).toHaveTextContent('不改：tiny.o 的节内容');
+    const versionCard = within(contrast).getByTestId('script-contrast-version');
+    expect(versionCard).toHaveTextContent('Version script');
+    expect(versionCard).toHaveTextContent('-Wl,--version-script=greet.map');
+    expect(versionCard).toHaveTextContent('GREET_1.0');
+    expect(versionCard).toHaveTextContent('greet_version');
+    expect(versionCard).toHaveTextContent('不改：节地址、PT_LOAD');
 
-    const walkthrough = screen.getByTestId('layout-walkthrough');
-    const stepGroup = within(walkthrough).getByRole('group', { name: '链接脚本走查步骤' });
-    const clickStep = (pattern: RegExp) => {
-      fireEvent.click(within(stepGroup).getByRole('button', { name: pattern }));
-    };
-
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 1 / 6 步');
-    expect(screen.getByTestId('walkthrough-input-visual')).toHaveTextContent('tiny.S → tiny.o');
-    expect(screen.getByTestId('walkthrough-input-sections')).toHaveTextContent(
-      '.text 0x2a · .rodata 0x10',
-    );
-    expect(screen.getByTestId('walkthrough-input-reloc')).toHaveTextContent(
-      'R_X86_64_PC32 .rodata − 0x4',
-    );
-    expect(screen.getByTestId('walkthrough-input-output')).toHaveTextContent(
-      '13864 B · 3 个 PT_LOAD',
-    );
-
-    clickStep(/^2\. 变量\/区域$/);
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 2 / 6 步');
-    expect(screen.getByTestId('script-feature-layout-vars')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('walkthrough-memory-rom')).toHaveTextContent(
-      'ORIGIN 0x00400000 · LENGTH 0x2000',
-    );
-    expect(screen.getByTestId('walkthrough-memory-ram')).toHaveTextContent(
-      'ORIGIN 0x00402000 · LENGTH 0x2000',
-    );
-    expect(screen.getByTestId('walkthrough-variable-dot')).toHaveTextContent(
-      '. = 0x400000 → . = 0x402000',
-    );
-    expect(
-      screen.getByTestId('walkthrough-lane-ROM').querySelector('[data-lane-block=".text"]'),
-    ).toHaveAttribute('data-revealed', 'false');
-
-    clickStep(/^3\. 节\/对齐$/);
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 3 / 6 步');
-    expect(screen.getByTestId('script-feature-sections-align')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(el('[data-script-line="32"]')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('walkthrough-text')).toHaveTextContent('0x00400000 · 0x2a（42 B）');
-    expect(screen.getByTestId('walkthrough-rodata')).toHaveTextContent('0x00401000 · 0x10（16 B）');
-    expect(screen.getByTestId('walkthrough-sections-output')).toHaveTextContent('37 / 37 项一致');
-    const stepRom = screen.getByTestId('walkthrough-lane-ROM');
-    expect(stepRom.querySelector('[data-lane-block=".text"]')).toHaveAttribute(
-      'data-revealed',
-      'true',
-    );
-    expect(stepRom.querySelector('[data-lane-block=".rodata"]')).toHaveAttribute(
-      'data-revealed',
-      'true',
-    );
-    expect(
-      screen.getByTestId('walkthrough-lane-RAM').querySelector('[data-lane-block=".data"]'),
-    ).toHaveAttribute('data-revealed', 'false');
-
-    clickStep(/^4\. 数据\/\.bss$/);
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 4 / 6 步');
-    expect(screen.getByTestId('script-feature-data-bss')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('walkthrough-data')).toHaveTextContent('0x00402000 · 0x8（8 B）');
-    expect(screen.getByTestId('walkthrough-bss')).toHaveTextContent('0x00402010 · 0x40（64 B）');
-    expect(screen.getByTestId('walkthrough-rw-load')).toHaveTextContent('filesz 0x8 / memsz 0x50');
-    expect(screen.getByTestId('walkthrough-rw-load')).toHaveTextContent('零填充 0x48');
-
-    clickStep(/^5\. PHDRS$/);
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 5 / 6 步');
-    expect(screen.getByTestId('script-feature-phdrs')).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByTestId('walkthrough-phdrs')).toHaveTextContent('3 个 PT_LOAD');
-    expect(screen.getByTestId('walkthrough-phdrs-rw')).toHaveTextContent('filesz 0x8 · memsz 0x50');
-    expect(screen.getByTestId('walkthrough-phdrs-check')).toHaveTextContent('37 / 37 项一致');
-
-    clickStep(/^6\. 入口\/丢弃$/);
-    expect(screen.getByTestId('layout-walkthrough-step')).toHaveTextContent('第 6 / 6 步');
-    expect(screen.getByTestId('script-feature-entry-discard')).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByTestId('walkthrough-entry')).toHaveTextContent('e_entry 0x00400000');
-    expect(screen.getByTestId('walkthrough-discard')).toHaveTextContent('.note.GNU-stack');
-    expect(screen.getByTestId('walkthrough-run')).toHaveTextContent('hello from tiny · 退出码 0');
-    expect(screen.getByTestId('walkthrough-run')).toHaveTextContent('eb 0f 00 00');
-  });
-
-  it('steps through the animated layout flow and respects reduced-motion for autoplay', async () => {
-    renderAt('/ch/05');
-    await waitForSandbox();
-
-    expect(screen.getByTestId('layout-flow-step')).toHaveTextContent('第 1 / 6 步');
-    expect(screen.getByTestId('layout-flow-script')).toHaveTextContent('. = 0x400000');
-    expect(
-      screen.getByTestId('lane-ROM').querySelector('[data-lane-block=".text"]'),
-    ).toHaveAttribute('data-revealed', 'false');
-
-    fireEvent.click(screen.getByTestId('layout-flow-next'));
-    expect(screen.getByTestId('layout-flow-step')).toHaveTextContent('第 2 / 6 步');
-    expect(screen.getByTestId('layout-flow-script')).toHaveTextContent('.text :');
-    expect(
-      screen.getByTestId('lane-ROM').querySelector('[data-lane-block=".text"]'),
-    ).toHaveAttribute('data-revealed', 'true');
-    expect(
-      screen.getByTestId('lane-ROM').querySelector('[data-lane-block=".rodata"]'),
-    ).toHaveAttribute('data-revealed', 'false');
-
-    fireEvent.click(screen.getByTestId('layout-flow-dot-4'));
-    expect(screen.getByTestId('layout-flow-step')).toHaveTextContent('第 5 / 6 步');
-    expect(screen.getByTestId('layout-flow-note')).toHaveTextContent('.bss (NOLOAD)');
-    fireEvent.click(screen.getByTestId('layout-flow-play'));
-    expect(screen.getByTestId('layout-flow-play')).toHaveTextContent('暂停');
-    fireEvent.click(screen.getByTestId('layout-flow-play'));
-  });
-
-  it('respects prefers-reduced-motion by disabling autoplay while keeping manual steps', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('prefers-reduced-motion'),
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }));
-    renderAt('/ch/05');
-    await waitForSandbox();
-
-    expect(screen.getByTestId('script-flow-play')).toBeDisabled();
-    expect(screen.getByTestId('script-flow-reduced')).toHaveTextContent('减少动效');
-    expect(screen.getByTestId('layout-flow-play')).toBeDisabled();
-    expect(screen.getByTestId('layout-flow-reduced')).toHaveTextContent('减少动效');
-
-    fireEvent.click(screen.getByTestId('script-flow-stage-1'));
-    expect(screen.getByTestId('script-flow-detail')).toHaveTextContent('链接开始');
-    fireEvent.click(screen.getByTestId('layout-flow-next'));
-    expect(screen.getByTestId('layout-flow-step')).toHaveTextContent('第 2 / 6 步');
-    expect(
-      screen.getByTestId('lane-ROM').querySelector('[data-lane-block=".text"]'),
-    ).toHaveAttribute('data-revealed', 'true');
-  });
-
-  it('contrasts linker control scripts with version scripts in a comparison table', async () => {
-    renderAt('/ch/05');
-    await waitForSandbox();
-
-    const contrast = screen
-      .getByRole('heading', {
-        name: /链接控制脚本 ≠ 版本脚本/,
-      })
-      .closest('section');
-    if (!contrast) throw new Error('missing contrast section');
-    const table = within(contrast).getByTestId('version-script-table');
-    expect(table).toBeInTheDocument();
+    const table = within(contrast).getByTestId('script-contrast-table');
     expect(table).toHaveTextContent('对比维度');
-    expect(table).toHaveTextContent('Linker control script');
-    expect(table).toHaveTextContent('Version script');
+    expect(table).toHaveTextContent('命令行选项');
     expect(table).toHaveTextContent('-Wl,-T,src/tiny/link_flat.ld');
     expect(table).toHaveTextContent('-Wl,--version-script=greet.map');
+    expect(table).toHaveTextContent('MEMORY');
     expect(table).toHaveTextContent('GREET_1.0');
-    expect(table).toHaveTextContent('greet_version');
     expect(table).toHaveTextContent('.gnu.version_d / .gnu.version_r');
-    expect(table).toHaveTextContent('src/greet/greet.map');
+    expect(table).toHaveTextContent('src/tiny/link_flat.ld → tiny/tiny_flat');
+    expect(table).toHaveTextContent('src/greet/greet.map → greet/libgreet.so.1');
     expect(contrast.querySelector('a[href="/ch/02"]')).not.toBeNull();
     expect(contrast.querySelector('a[href="/ch/07"]')).not.toBeNull();
+
     const source = within(contrast).getByTestId('version-script-source');
     expect(source).toHaveTextContent('GREET_1.0 {');
     expect(source).toHaveTextContent('greet_version;');
     expect(source).toHaveTextContent('local:');
+    expect(source).toHaveTextContent('*;');
   });
 
-  it('frames the chapter with overview flow, source map, single-script walkthrough, boundary and wrap-up', async () => {
+  it('wraps up with a compact summary and next-chapter CTA', async () => {
     renderAt('/ch/05');
-    await waitForSandbox();
-
-    const overview = screen.getByTestId('layout-overview');
-    expect(overview).toHaveTextContent('01 · Overview');
-    const bridge = within(overview).getByTestId('overview-bridge');
-    expect(bridge).toHaveTextContent('承接第 4 章');
-    expect(bridge).toHaveTextContent('0x403010');
-    expect(bridge).toHaveTextContent('tiny.S');
-    expect(bridge).toHaveTextContent('link_flat.ld');
-    expect(bridge).toHaveTextContent('不是');
-    expect(within(bridge).getByText('真实产物 · tiny 家族')).toBeInTheDocument();
-    expect(within(bridge).getByText('教学模拟 · 布局沙盘')).toBeInTheDocument();
-    expect(within(overview).getByTestId('overview-ch04-link')).toHaveAttribute('href', '/ch/04');
-    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute('href', '/ch/02');
-
-    const flow = within(overview).getByTestId('script-flow-demo');
-    expect(flow).toHaveTextContent('脚本不参与这一步');
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent(
-      '编译：tiny.S → tiny.o',
-    );
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent('脚本不改编译结果');
-    fireEvent.click(within(flow).getByTestId('script-flow-stage-1'));
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent(
-      '链接开始：tiny.o + link_flat.ld',
-    );
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent(
-      '-Wl,-T,src/tiny/link_flat.ld',
-    );
-    fireEvent.click(within(flow).getByTestId('script-flow-stage-2'));
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent('位置计数器逐节前移');
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent('.text 0x00400000');
-    fireEvent.click(within(flow).getByTestId('script-flow-stage-3'));
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent('tiny_flat 13864 B');
-    expect(within(flow).getByTestId('script-flow-detail')).toHaveTextContent(
-      '重定位补丁 eb 0f 00 00',
-    );
-    fireEvent.click(within(flow).getByTestId('script-flow-play'));
-    expect(within(flow).getByTestId('script-flow-play')).toHaveTextContent('暂停');
-    fireEvent.click(within(flow).getByTestId('script-flow-play'));
-
-    const read = within(overview).getByTestId('overview-read');
-    expect(read).toHaveTextContent('R_X86_64_PC32 .rodata − 0x4 @ 0x11');
-    expect(read).toHaveTextContent('-Wl,-T,src/tiny/link_flat.ld');
-    expect(read).toHaveTextContent('不读源码');
-    const write = within(overview).getByTestId('overview-write');
-    expect(write).toHaveTextContent('p_paddr');
-    expect(write).toHaveTextContent('e_entry');
-    expect(write).toHaveTextContent('/DISCARD/');
-    expect(write).toHaveTextContent('eb 0f 00 00');
-    const flatFacts = within(overview).getByTestId('overview-flat-facts');
-    expect(flatFacts).toHaveTextContent('.text 0x00400000');
-    expect(flatFacts).toHaveTextContent('R-E LOAD[0]');
-    expect(flatFacts).toHaveTextContent('3 个 PT_LOAD');
-    expect(flatFacts).toHaveTextContent('重定位 eb 0f 00 00');
-    expect(flatFacts).toHaveTextContent('hello from tiny');
-    expect(flatFacts).toHaveTextContent('退出码 0');
-
-    const boundary = screen.getByTestId('layout-boundary');
-    expect(boundary).toHaveTextContent('05 · Data & boundaries');
-    const truth = within(boundary).getByTestId('boundary-truth');
-    expect(truth).toHaveTextContent('tiny/tiny.o');
-    expect(truth).toHaveTextContent('src/tiny/link_flat.ld');
-    expect(truth).toHaveTextContent('tiny/tiny_flat');
-    expect(truth).toHaveTextContent('37 / 37');
-    expect(truth).toHaveTextContent('不在浏览器里运行 GNU ld');
-    expect(truth).toHaveTextContent('link_overflow.ld');
-    expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute('href', '/ch/02');
-    const verify = within(boundary).getByTestId('boundary-verify');
-    expect(verify).toHaveTextContent('readelf -SW tiny/tiny.o');
-    expect(verify).toHaveTextContent('readelf -lW tiny/tiny_flat');
-    expect(verify).toHaveTextContent('objdump -dr -M intel tiny/tiny.o');
-    expect(verify).toHaveTextContent('./tiny/tiny_flat');
-    expect(within(boundary).getByTestId('boundary-runs')).toHaveTextContent('tiny_flat → 退出码 0');
-    expect(within(boundary).getByTestId('boundary-runs')).toHaveTextContent('hello from tiny');
-    const scenarios = within(boundary).getByTestId('boundary-scenarios');
-    expect(scenarios).toHaveTextContent('has a LOAD segment with RWX permissions');
-    expect(scenarios).toHaveTextContent('overflowed by 112 bytes');
-    expect(scenarios).toHaveTextContent('collect2: error: ld returned 1 exit status');
-    const commands = within(boundary).getByTestId('build-commands');
-    expect(commands.querySelectorAll('li')).toHaveLength(2);
-    expect(commands).toHaveTextContent('-o public/samples/tiny/tiny.o');
-    expect(commands).toHaveTextContent('-Wl,-T,public/samples/src/tiny/link_flat.ld');
+    await waitForChapter();
 
     const summary = screen.getByTestId('chapter-summary');
-    expect(summary).toHaveTextContent('06 · Wrap-up');
-    expect(summary).toHaveTextContent('tiny.S 的四段源码变成四个输入节');
-    expect(summary).toHaveTextContent('变量 .、MEMORY、ALIGN 与 PHDRS 写定布局');
-    expect(summary).toHaveTextContent('13864 B · 3 个 PT_LOAD · e_entry 0x00400000');
+    expect(summary).toHaveTextContent('05 · Wrap-up');
+    expect(summary).toHaveTextContent('tiny.S 的四段 → tiny.o 的四个输入节');
+    expect(summary).toHaveTextContent('一份 link_flat.ld 写定代码如何分段');
+    expect(summary).toHaveTextContent('tiny_flat：节头、程序头与运行都可复验');
+    expect(summary).toHaveTextContent('13864 B');
+    expect(summary).toHaveTextContent('3 个 PT_LOAD');
     expect(summary).toHaveTextContent('eb 0f 00 00');
-    const placement = within(summary).getByTestId('summary-placement');
-    expect(placement).toHaveTextContent('源码 → 脚本 → ELF');
-    expect(placement).toHaveTextContent('message → .rodata');
-    expect(placement).toHaveTextContent('scratch → .bss（NOBITS）');
-    expect(placement).toHaveTextContent('MEMORY → ROM / RAM 区域');
-    expect(placement).toHaveTextContent('.text 0x00400000 / .rodata 0x00401000');
-    const checklist = within(summary).getByTestId('summary-checklist');
-    expect(checklist).toHaveTextContent('源码去了哪里？');
-    expect(checklist).toHaveTextContent('链接脚本改什么？');
-    expect(checklist).toHaveTextContent('为什么 .data 在 0x402000？');
-    expect(checklist).toHaveTextContent('0x403010');
+    expect(summary).toHaveTextContent('37 / 37');
+    expect(within(summary).queryByTestId('summary-placement')).toBeNull();
+    expect(within(summary).queryByTestId('summary-checklist')).toBeNull();
     const cta = screen.getByTestId('summary-to-ch06');
     expect(cta).toHaveAttribute('href', '/ch/06');
     expect(cta).toHaveTextContent('下一章：装载 · 从文件到进程');
@@ -455,7 +357,7 @@ describe('Chapter 05 · single linker script and source-to-ELF mapping', () => {
 
   it('does not repeat specification downloads in the site footer', async () => {
     renderAt('/ch/05');
-    await waitForSandbox();
+    await waitForChapter();
 
     expect(screen.queryByTestId('footer-spec-downloads')).not.toBeInTheDocument();
     expect(screen.queryByTestId('footer-spec-gabi41')).not.toBeInTheDocument();

@@ -10,7 +10,6 @@ import {
   type SampleArtifact,
   type SampleFamily,
   type SampleReadelfContexts,
-  type SampleScenario,
   type SamplesManifest,
 } from '../../data/samples';
 import {
@@ -29,21 +28,20 @@ export type TinyRealArtifact = {
   readelf: SampleReadelfContexts;
 };
 
-export type TinyPresetId = 'default' | 'flat' | 'lma' | 'merge';
-
 export type TinyScriptData = {
   manifest: SamplesManifest;
   sample: SampleFamily;
   tinyObj: { artifact: SampleArtifact; elf: ParsedElf; bytes: Uint8Array };
   input: TinyInputSection[];
-  reals: Record<TinyPresetId, TinyRealArtifact>;
-  scripts: Record<'flat' | 'lma' | 'merge' | 'overflow', string>;
-  /** Real tiny.S source text, mapped to sections in the overview and walkthrough. */
+  /** The one real output ELF used throughout the chapter. */
+  flat: TinyRealArtifact;
+  /** The one real linker control script: src/tiny/link_flat.ld. */
+  script: string;
+  /** Real tiny.S source text, mapped to sections in 03 Source to ELF. */
   sourceText: string;
-  /** Real greet.map, shown only to contrast version scripts with linker control scripts. */
+  /** Real greet.map, used only to contrast version scripts with linker control scripts. */
   versionScript?: string;
-  overflowScenario?: SampleScenario;
-  commands: Partial<Record<'default' | 'flat' | 'lma' | 'merge' | 'overflow', string>>;
+  command?: string;
 };
 
 export type TinyScriptDataState =
@@ -63,8 +61,7 @@ async function loadRealArtifact(sample: SampleFamily, id: string): Promise<TinyR
   const parsed = parseElf(bytes);
   if (!parsed.ok) throw new Error(`解析 ${artifact.path} 失败：${parsed.error.message}`);
   const rawFacts = artifact.facts as
-    | { programHeaders?: RealProgramHeaderFact[]; sections?: RealSectionFact[] }
-    | undefined;
+    { programHeaders?: RealProgramHeaderFact[]; sections?: RealSectionFact[] } | undefined;
   if (!rawFacts?.programHeaders || !rawFacts.sections || !artifact.readelf) {
     throw new Error(`${artifact.path} 缺少 readelf 记录`);
   }
@@ -92,51 +89,26 @@ export function useTinyScriptData(): TinyScriptDataState {
         const objParsed = parseElf(objBytes);
         if (!objParsed.ok) throw new Error(`解析 tiny.o 失败：${objParsed.error.message}`);
 
-        const [defaultArtifact, flatArtifact, lmaArtifact, mergeArtifact, scriptFlat, scriptLma, scriptMerge, scriptOverflow, sourceText, versionScript] =
-          await Promise.all([
-            loadRealArtifact(sample, 'tiny_default'),
-            loadRealArtifact(sample, 'tiny_flat'),
-            loadRealArtifact(sample, 'tiny_lma'),
-            loadRealArtifact(sample, 'tiny_merge'),
-            loadArtifactText('src/tiny/link_flat.ld'),
-            loadArtifactText('src/tiny/link_lma.ld'),
-            loadArtifactText('src/tiny/link_merge.ld'),
-            loadArtifactText('src/tiny/link_overflow.ld'),
-            loadSourceText('src/tiny/tiny.S'),
-            loadArtifactText('src/greet/greet.map').catch(() => undefined),
-          ]);
-
-        const commands: TinyScriptData['commands'] = {};
-        const findCommand = (needle: string) =>
-          sample.build.commands.find((command) => command.includes(needle));
-        commands.default = findCommand('-o public/samples/tiny/tiny_default');
-        commands.flat = findCommand('link_flat.ld');
-        commands.lma = findCommand('link_lma.ld');
-        commands.merge = findCommand('link_merge.ld');
-        const overflowScenario = sample.scenarios?.find((scenario) => scenario.id === 'overflow');
-        commands.overflow = overflowScenario?.command;
+        const [flat, script, sourceText, versionScript] = await Promise.all([
+          loadRealArtifact(sample, 'tiny_flat'),
+          loadArtifactText('src/tiny/link_flat.ld'),
+          loadSourceText('src/tiny/tiny.S'),
+          loadArtifactText('src/greet/greet.map').catch(() => undefined),
+        ]);
+        const command = sample.build.commands.find((candidate) =>
+          candidate.includes('link_flat.ld'),
+        );
 
         const data: TinyScriptData = {
           manifest,
           sample,
           tinyObj: { artifact: objArtifact, elf: objParsed.value, bytes: objBytes },
           input: extractTinyInput(objParsed.value),
-          reals: {
-            default: defaultArtifact,
-            flat: flatArtifact,
-            lma: lmaArtifact,
-            merge: mergeArtifact,
-          },
-          scripts: {
-            flat: scriptFlat,
-            lma: scriptLma,
-            merge: scriptMerge,
-            overflow: scriptOverflow,
-          },
+          flat,
+          script,
           sourceText,
           ...(versionScript ? { versionScript } : {}),
-          overflowScenario,
-          commands,
+          ...(command ? { command } : {}),
         };
         if (!cancelled) setState({ status: 'ready', data });
       } catch (error) {
