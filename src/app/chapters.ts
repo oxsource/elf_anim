@@ -123,8 +123,8 @@ export const chapters: ChapterDefinition[] = [
     title: '安全、调试与 ELF 家族',
     question: 'RELRO / NX / PIE 如何从字段看出来？',
     summary:
-      '用证据链解释加固徽章，做 strip 与独立调试信息实验，并在家族图鉴中对比 ET_REL、ET_EXEC、ET_DYN 等真实对象。',
-    highlights: ['加固仪表盘', 'strip 实验室', 'Build ID 与调试信息', 'ELF 家族图鉴'],
+      '先看全貌，再用证据链解释加固徽章，对同一个 runtime 的四个变体做 strip 与 .gnu_debuglink 实验，并在家族图鉴中对比 ET_REL、ET_EXEC、ET_DYN 与调试文件。',
+    highlights: ['加固仪表盘', 'strip 实验室', 'ELF 家族图鉴', '工具安全提醒'],
     topic: '运行时与安全',
     lens: '安全 / 调试器',
   },

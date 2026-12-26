@@ -105,7 +105,7 @@ export function HardeningDashboard({ data }: { data: SecData }) {
   return (
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="hardening-dashboard" aria-label="加固仪表盘">
       <SectionHeading
-        eyebrow="Hardening dashboard"
+        eyebrow="02 · Hardening dashboard"
         title="加固仪表盘"
         description="选择真实产物，再点开任意徽章：查看对应的 ELF 字段、原始字节、符号 / 重定位项与 readelf 原文。所有判断只基于解析出的真实数据，都是启发式，不等同于专业安全评估或实际运行时状态。"
         right={<RealBadge>真实 ELF · 字段 / 原始字节 / 符号 / 重定位 / readelf</RealBadge>}

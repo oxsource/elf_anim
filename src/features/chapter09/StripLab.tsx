@@ -20,7 +20,7 @@ export function StripLab({ data }: { data: SecData }) {
   return (
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="strip-lab" aria-label="strip 实验室">
       <SectionHeading
-        eyebrow="Strip lab"
+        eyebrow="03 · Strip lab"
         title="strip 实验室"
         description="四个文件来自同一个 runtime 二进制：strip --strip-all 删掉符号表与调试节；objcopy --only-keep-debug 把调试信息抽成 runtime.debug；strip --strip-debug 后由 objcopy --add-gnu-debuglink 写入文件名 + 补齐 + CRC32。三者运行输出都与原版一致。"
         right={

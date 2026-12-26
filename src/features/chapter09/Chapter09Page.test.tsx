@@ -263,7 +263,52 @@ describe('Chapter 09 · hardening dashboard, strip lab and ELF family gallery', 
     expect(text('safety-ldd')).toContain('LD_TRACE_LOADED_OBJECTS');
     expect(text('safety-ldd')).toContain('readelf -d');
     expect(text('safety-untrusted')).toContain('不执行任何机器码');
-    expect(text('chapter09-page')).toContain('第 10 章 · 综合实验室');
     expect(text('chapter09-page')).not.toMatch(/\bM[0-6]\b/);
+  });
+
+  it('shows numbering, overview and wrap-up built from real artifacts', async () => {
+    renderAt('/ch/09');
+    await waitForChapter();
+
+    expect(screen.getByRole('heading', { name: '先看全貌' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '加固仪表盘' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'strip 实验室' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'ELF 家族图鉴' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '工具安全提醒' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '小结' })).toBeInTheDocument();
+    expect(screen.getByText('01 · Overview')).toBeInTheDocument();
+    expect(screen.getByText('02 · Hardening dashboard')).toBeInTheDocument();
+    expect(screen.getByText('03 · Strip lab')).toBeInTheDocument();
+    expect(screen.getByText('04 · ELF family')).toBeInTheDocument();
+    expect(screen.getByText('05 · Tool safety')).toBeInTheDocument();
+    expect(screen.getByText('06 · Wrap-up')).toBeInTheDocument();
+
+    const overview = text('hardening-overview');
+    expect(overview).toContain('16 个 ELF');
+    expect(overview).toContain('9 个加固样本 · 8 项检查');
+    expect(overview).toContain('partial RELRO');
+    expect(text('overview-bridge')).toContain('承接第 8 章');
+    expect(screen.getByTestId('overview-ch08-link')).toHaveAttribute('href', '/ch/08');
+    expect(screen.getByTestId('overview-ch07-link')).toHaveAttribute('href', '/ch/07');
+    expect(text('overview-global-flow')).toContain('从 ELF 字段到家族图鉴');
+    expect(text('flow-fields')).toContain('PT_GNU_RELRO');
+    expect(text('flow-badges')).toContain('通过 4 / 注意 3 / 信息 1');
+    expect(text('flow-strip')).toContain('runtime.debug');
+    expect(text('flow-strip')).toContain('e9 29 af 53');
+    expect(text('overview-facts')).toContain('加固矩阵 9 × 8');
+    expect(text('overview-samples')).toContain('启发式');
+    expect(text('overview-samples')).toContain('ET_CORE');
+
+    const summary = text('chapter-summary');
+    expect(summary).toContain('9 个真实产物 × 8 项检查');
+    expect(summary).toContain('partial RELRO');
+    expect(summary).toContain('e9 29 af 53');
+    expect(summary).toContain('libcalc.a');
+    expect(screen.getByTestId('summary-verify')).toHaveTextContent('readelf -lW greet/greet_lazy');
+    expect(screen.getByTestId('build-commands')).toHaveTextContent('6 条');
+    expect(screen.getByTestId('build-commands')).toHaveTextContent('strip --strip-all');
+    const cta = screen.getByTestId('summary-to-ch10');
+    expect(cta).toHaveAttribute('href', '/ch/10');
+    expect(cta).toHaveTextContent('下一章：综合实验室');
   });
 });

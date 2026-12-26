@@ -137,6 +137,17 @@
 - `03 · TLS` 标题 `TLS 与线程副本`：上半展示真实 PT_TLS / `.tdata` / `.tbss` / STT_TLS 与 `fs:` 字节及双线程独立副本教学模拟；下半 `IE vs GD` 用真实 `libtls.so.1` / `runtime_tls` 的 `DTPMOD64` / `DTPOFF64` / `TPOFF64` 与 `__tls_get_addr@plt` 证据，GD 子块使用三级标题而非嵌套 `SectionHeading`；窄屏卡片必须换行且无内部横向溢出。
 - `04 · Wrap-up` 标题 `小结`：三张链路卡（START & TLS / INIT & FINI / TLS IE vs GD）、真实产物与参考实现边界、复验命令、可折叠的真实构建命令与 `/ch/09` CTA；不恢复 vDSO / 小测或独立的旧数据边界块。
 
+### 第 9 章（安全、调试与 ELF 家族）
+
+- 小节顺序：`01 · Overview → 02 · Hardening dashboard → 03 · Strip lab → 04 · ELF family → 05 · Tool safety → 06 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再保留无编号面板或顶部独立说明面板。
+- 全章沿用既有真实产物：greet 家族 7 个（`greet_lazy`、`greet`、`greet_norelro`、`greet_nopie`、`greet_hardened`、`libgreet.so.1`、`ifunc_demo`）、tiny 家族 2 个（`tiny_merge`、`tiny_flat`）、runtime 家族 4 个（`runtime`、`runtime_stripped`、`runtime_debuglink`、`runtime.debug`）与家族图鉴 9 个真实 ELF + `calc/libcalc.a` 归档；不新增样本或 manifest 字段。
+- `01 · Overview` 标题 `先看全貌`，承接第 8 章进程退出并回链 `/ch/08`、`/ch/07`；三卡全局概念图（磁盘 ELF 字段 → 加固徽章与证据链 → strip 变体与家族图鉴）显示从真实数据推导的数量（样本数 / 检查项 / `.symtab` 与 `.debug_*` 变化 / debuglink 字节），下方读证据卡、样本分工与边界卡、真实事实 chip，不保留旧的顶部说明面板；所有数字由 `overviewModel.ts` 纯函数从真实报告 / 变体 / 家族卡片推导，不手写字面地址或计数。
+- `02 · Hardening dashboard` 标题 `加固仪表盘`：9 产物 × 8 检查矩阵 + 证据链（字段 / 原始字节 / 符号 / 重定位 / readelf 原文）；徽章判断为启发式、不是完整安全评估。
+- `03 · Strip lab` 标题 `strip 实验室`：同一个 `runtime` 的四个真实变体对比 `.symtab` / `.dynsym` / `.debug_*` 与 `.gnu_debuglink`（文件名 + 补齐 + 小端 CRC32，实算比对）；strip 后运行输出不变；真实构建命令来自 manifest。
+- `04 · ELF family` 标题 `ELF 家族图鉴`：9 个真实 ELF 与 `libcalc.a`（`ar t` / `nm -s`，明确不是 ELF）对比；ET_CORE / `.ko` / eBPF 只做扩展阅读，不放伪造样本。
+- `05 · Tool safety` 标题 `工具安全提醒`：`readelf / objdump / nm` 静态读取、`ldd` 在 glibc 上的执行风险与 `readelf -d` 替代、不可信样本处理顺序。
+- `06 · Wrap-up` 标题 `小结`：三张链路卡（HARDENING / STRIP / FAMILY）、真实产物与参考实现边界、复验命令、可折叠的真实构建命令与 `/ch/10` CTA；加深链页脚已移除，由 Overview 回链承担。
+
 ### 通用交互与响应式
 
 - **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。3D 场景支持鼠标自由视角（左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移、方向键旋转与复位视角），相机变化时投影标签同步更新。

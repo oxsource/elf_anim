@@ -31,7 +31,7 @@ export function SafetyCards() {
   return (
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="security-cards" aria-label="工具安全提醒">
       <SectionHeading
-        eyebrow="Tool safety"
+        eyebrow="05 · Tool safety"
         title="工具安全提醒"
         description="加固徽章与家族图鉴都依赖静态读取；下面三张卡片说明常用工具的行为边界与不可信样本的处理顺序。"
       />
