@@ -30,7 +30,7 @@ function ThreadCard({
   return (
     <div
       data-testid={testId}
-      className={`rounded-xl border p-3 transition-colors ${
+      className={`min-w-0 rounded-xl border p-3 transition-colors ${
         active ? 'border-bss/50 bg-bss/10' : 'border-line bg-ink/45'
       }`}
     >
@@ -40,25 +40,31 @@ function ThreadCard({
       </div>
       <ol className="mt-2.5 space-y-1.5 font-mono text-[11px]">
         <li className="rounded-lg border border-line/70 bg-surface/60 px-2.5 py-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-muted">tp + 0x0（%fs）</span>
-            <span className="text-paper/85">TCB（线程控制块）</span>
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words text-muted">tp + 0x0（%fs）</span>
+            <span className="min-w-0 break-words text-paper/85">TCB（线程控制块）</span>
           </div>
           <p className="mt-0.5 text-[10px] text-muted">FS 基址指向这里；地址随 ASLR 变化，仅示意</p>
         </li>
         <li className="rounded-lg border border-bss/35 bg-bss/5 px-2.5 py-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-bss">{zeroTp} · tls_zero</span>
-            <span data-testid={zeroTestId} className="text-[13px] font-semibold text-paper">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words text-bss">{zeroTp} · tls_zero</span>
+            <span
+              data-testid={zeroTestId}
+              className="shrink-0 text-[13px] font-semibold text-paper"
+            >
               {state.zero}
             </span>
           </div>
           <p className="mt-0.5 text-[10px] text-muted">offset 4 in .tbss（零初始化）</p>
         </li>
         <li className="rounded-lg border border-bss/35 bg-bss/5 px-2.5 py-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-bss">{counterTp} · tls_counter</span>
-            <span data-testid={counterTestId} className="text-[13px] font-semibold text-paper">
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+            <span className="min-w-0 break-words text-bss">{counterTp} · tls_counter</span>
+            <span
+              data-testid={counterTestId}
+              className="shrink-0 text-[13px] font-semibold text-paper"
+            >
               0x{state.counter.toString(16)}
             </span>
           </div>
@@ -118,8 +124,8 @@ export function TlsLab({ data }: { data: RuntimeData }) {
   return (
     <section className="panel overflow-hidden p-5 sm:p-6" data-testid="tls-lab" aria-label="TLS 实验室">
       <SectionHeading
-        eyebrow="Thread-local storage"
-        title="TLS 实验室"
+        eyebrow="03 · TLS"
+        title="TLS 与线程副本"
         description="真实读取 runtime 的 PT_TLS、.tdata 初值、.tbss 大小与 STT_TLS 符号偏移，并核对 main 里的 fs: 指令字节；再用两个教学线程观察为什么一个线程的修改不会影响另一个线程。最后用 libtls.so.1 + runtime_tls 对照 global-dynamic TLS 的真实 GOT 重定位。"
         right={
           <>
@@ -130,7 +136,10 @@ export function TlsLab({ data }: { data: RuntimeData }) {
       />
 
       <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-        <div className="rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-layout">
+        <div
+          className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
+          data-testid="tls-layout"
+        >
           <p className="font-mono text-[10px] uppercase tracking-wider text-muted">真实 TLS 模板（runtime · initial-exec）</p>
           <dl className="mt-2 grid grid-cols-2 gap-1.5 font-mono text-[11px]">
             <div className="rounded-lg border border-line/70 bg-surface/55 px-2.5 py-1.5">
@@ -184,14 +193,17 @@ export function TlsLab({ data }: { data: RuntimeData }) {
           </div>
         </div>
 
-        <div className="rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-threads">
+        <div
+          className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
+          data-testid="tls-threads"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-mono text-[10px] uppercase tracking-wider text-muted">双线程模型（教学模拟）</p>
             <span className="rounded-full border border-dyn/35 bg-dyn/10 px-2 py-0.5 font-mono text-[10px] text-dyn">
               %fs 基址为示意，不写死地址
             </span>
           </div>
-          <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
+          <div className="mt-2.5 grid min-w-0 gap-2.5 sm:grid-cols-2">
             <ThreadCard
               label="线程 A · 主线程示意"
               fsLabel="FS_A（示意）"
@@ -256,14 +268,28 @@ export function TlsLab({ data }: { data: RuntimeData }) {
       </div>
 
       <div className="mt-4 rounded-2xl border border-line bg-surface/55 p-4" data-testid="tls-gd-card">
-        <SectionHeading
-          eyebrow="IE vs GD · real evidence"
-          title="initial-exec vs global-dynamic"
-          description="runtime 的 main 用固定 fs 偏移（initial-exec / static TLS）；而共享库 libtls.so.1 编译为 -fPIC -ftls-model=global-dynamic，函数里真实调用 __tls_get_addr@plt，GOT 槽由 R_X86_64_DTPMOD64 / DTPOFF64 重定位。注意：在 PIE 可执行文件里直接加 -ftls-model=global-dynamic 会被 GNU ld 松弛成本地访问，所以 GD 的正例放在共享库。"
-          right={<RealBadge>真实 ELF · libtls.so.1 + runtime_tls</RealBadge>}
-        />
-        <div className="mt-4 grid gap-3 lg:grid-cols-2">
-          <div className="rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-gd-info">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-code">
+              IE vs GD · real evidence
+            </p>
+            <h3 className="mt-1.5 text-[16px] font-semibold leading-snug text-paper">
+              initial-exec vs global-dynamic
+            </h3>
+            <p className="mt-1.5 max-w-4xl text-[12.5px] leading-5 text-muted">
+              runtime 的 main 用固定 fs 偏移（initial-exec / static TLS）；而共享库 libtls.so.1 编译为
+              -fPIC -ftls-model=global-dynamic，函数里真实调用 __tls_get_addr@plt，GOT 槽由
+              R_X86_64_DTPMOD64 / DTPOFF64 重定位。注意：在 PIE 可执行文件里直接加
+              -ftls-model=global-dynamic 会被 GNU ld 松弛成本地访问，所以 GD 的正例放在共享库。
+            </p>
+          </div>
+          <RealBadge>真实 ELF · libtls.so.1 + runtime_tls</RealBadge>
+        </div>
+        <div className="mt-4 grid min-w-0 gap-3 lg:grid-cols-2">
+          <div
+            className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
+            data-testid="tls-gd-info"
+          >
             <p className="font-mono text-[11px] font-semibold text-rodata">libtls.so.1 · 共享库（global-dynamic）</p>
             <p className="mt-1 font-mono text-[10.5px] leading-5 text-muted">
               PT_TLS {gd.lib.ptTls ? `${hexPad(gd.lib.ptTls.vaddr)} · filesz ${gd.lib.ptTls.filesz} · memsz ${gd.lib.ptTls.memsz} · align ${gd.lib.ptTls.align}` : '—'} · .tdata {gd.lib.tdata?.bytesHex ?? '—'} ·
@@ -311,7 +337,10 @@ export function TlsLab({ data }: { data: RuntimeData }) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-line/80 bg-ink/45 p-3" data-testid="tls-gd-consumer">
+          <div
+            className="min-w-0 rounded-xl border border-line/80 bg-ink/45 p-3"
+            data-testid="tls-gd-consumer"
+          >
             <p className="font-mono text-[11px] font-semibold text-data">runtime_tls · 消费者（{consumerTls.path}）</p>
             <p className="mt-1 break-words font-mono text-[10.5px] leading-5 text-muted">
               DT_NEEDED {gd.consumer.needed.join('、')} · RUNPATH {gd.consumer.runpath ?? '—'}

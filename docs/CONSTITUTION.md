@@ -128,6 +128,15 @@
 - `03 · SONAME & versions` 的标题简化为 `DT_NEEDED`，用同一组样本串起三条静态链：① 构建期 `DT_SONAME → -lgreet / libgreet.so 符号链接 → greet_lazy 的 DT_NEEDED`；② 运行期 `DT_NEEDED → DT_RUNPATH=$ORIGIN → greet/libgreet.so.1` 的搜索顺序（固定静态行，不提供候选库切换；缓存 / 默认目录标参考实现，附真实运行记录与可展开的 `LD_DEBUG=bindings` 节选）；③ `greet_lazy` 的 VERNEED `GREET_1.0` ↔ `libgreet.so.1` 的 VERDEF `GREET_1.0`、`greet@@GREET_1.0` / `greet_version@@GREET_1.0` 地址、`.gnu.version` 行与可展开的 `greet.map` 原文。不提供第二份版本脚本、错误候选库或版本实验切换。
 - `04 · Wrap-up` 只保留三张链路卡（PLT/GOT、SONAME/RUNPATH、VERNEED↔VERDEF）与 `/ch/08` CTA；**不得恢复**“真实产物与参考实现的边界”“真实运行与复验”两块，也不展示复验命令 / 运行输出框 / 构建命令区。全章无 3D。
 
+### 第 8 章（运行时接力）
+
+- 小节顺序：`01 · Overview → 02 · Call stack → 03 · TLS → 04 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再设无编号的运行时 / TLS / GD 面板、vDSO 快慢路径、运行时小测或单步调试控件。
+- 全章加载 4 个真实产物：`runtime`、`runtime_order`、`libtls.so.1`、`runtime_tls`；不新增样本或 manifest 字段。`runtime` 为 18 个执行点主时间线（initial-exec TLS、构造 / 析构、单 atexit），`runtime_order` 为 21 个执行点对照（优先级 ctor / dtor 与两个 atexit LIFO、无 PT_TLS），`libtls.so.1` + `runtime_tls` 提供 GD TLS 的真实 GOT / PLT 证据。
+- `01 · Overview` 标题 `先看全貌`，承接第 7 章 ld.so 回填 GOT 的交接；用三卡全局概念图（磁盘 ELF → libc 启动与 TLS → main 与退出）显示真实 `e_entry 0x10a0`、`_start`、`GOT __libc_start_main 0x3fd8`、`.init_array 0x3d98`、`.fini_array 0x3da8`、`PT_TLS 0x3d94`、`fs-8` / `fs-4`、`DT_INIT 0x1000` / `DT_FINI 0x1274` 与 5 行真实 stdout；下方读证据卡与样本分工 / 边界卡，不恢复旧的顶部 intro 面板。
+- `02 · Call stack` 标题 `调用堆栈`：不提供单步调试 / 播放 / 步骤点 / 固定高度步骤卡，改为类似 Android Profiler Call Chart 的静态横向时间线（`CallTimelineChart` / `callTimelineModel.ts`）。横轴为逻辑执行点（`runtime` 18 个、`runtime_order` 21 个，明确不是采样耗时或毫秒），纵轴为调用深度（外层调用在上、栈顶在下）；`buildCallTimeline` 将相邻同帧合并为横条，真实 ELF / libc 参考 / 内核分色，横条标签按下划线断行并在 `title` 提供完整帧名 / 地址 / 备注；图下带阶段色带与步骤号。`runtime_order` 用第二张时间线展示优先级构造 / atexit LIFO / 倒序析构。图表容器 `overflow-x-auto` + 最小宽度 760px，窄屏只在自身容器内横向滚动，不造成页面溢出；不做火焰图，不伪造采样频率或耗时。
+- `03 · TLS` 标题 `TLS 与线程副本`：上半展示真实 PT_TLS / `.tdata` / `.tbss` / STT_TLS 与 `fs:` 字节及双线程独立副本教学模拟；下半 `IE vs GD` 用真实 `libtls.so.1` / `runtime_tls` 的 `DTPMOD64` / `DTPOFF64` / `TPOFF64` 与 `__tls_get_addr@plt` 证据，GD 子块使用三级标题而非嵌套 `SectionHeading`；窄屏卡片必须换行且无内部横向溢出。
+- `04 · Wrap-up` 标题 `小结`：三张链路卡（START & TLS / INIT & FINI / TLS IE vs GD）、真实产物与参考实现边界、复验命令、可折叠的真实构建命令与 `/ch/09` CTA；不恢复 vDSO / 小测或独立的旧数据边界块。
+
 ### 通用交互与响应式
 
 - **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。3D 场景支持鼠标自由视角（左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移、方向键旋转与复位视角），相机变化时投影标签同步更新。

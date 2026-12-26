@@ -1259,6 +1259,7 @@ export function buildRuntimeTimeline(facts: RuntimeFacts, runStdout: string): Ru
         { fn: entry.displayName, kind: 'binary', addr: rva(entry.functionVa) },
         { fn: '_dl_fini', kind: 'libc', note: '参考实现' },
         { fn: '__run_exit_handlers', kind: 'libc', note: '参考实现' },
+        ...libcFrames(),
       ],
       registers: { rip: rva(entry.functionVa) },
       ...(fnCode
@@ -1301,6 +1302,7 @@ export function buildRuntimeTimeline(facts: RuntimeFacts, runStdout: string): Ru
         { fn: '_fini', kind: 'binary', addr: rva(fini.value) },
         { fn: '_dl_fini', kind: 'libc', note: '参考实现' },
         { fn: '__run_exit_handlers', kind: 'libc', note: '参考实现' },
+        ...libcFrames(),
       ],
       registers: { rip: rva(fini.value), rsp: 'rsp 16 字节对齐（_fini 内再 sub rsp,8）' },
       code: {

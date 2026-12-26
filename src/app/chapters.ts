@@ -112,8 +112,8 @@ export const chapters: ChapterDefinition[] = [
     title: '运行时接力：从 _start 到退出',
     question: 'main 前后发生了什么？TLS 在哪里？',
     summary:
-      '单步调用栈与寄存器：_start → __libc_start_main → init_array → main → exit → fini_array；并排观察两个线程各自的 TLS 副本与 vDSO 路径。',
-    highlights: ['调用栈时间线', 'init / fini 与 atexit', '双线程 TLS 对比', 'vDSO'],
+      '沿真实 runtime 走完 _start → __libc_start_main → TLS → init_array → main → exit → atexit → fini_array → _exit，再用 runtime_order 对照优先级与 atexit LIFO，并在 TLS 实验室对比 initial-exec 与 global-dynamic 的真实 GOT 证据。',
+    highlights: ['调用堆栈时间线', 'init / fini 与 atexit 顺序', '双线程 TLS 对比', 'IE / GD 真实证据'],
     topic: '运行时与安全',
     lens: '运行时 / 进程',
   },

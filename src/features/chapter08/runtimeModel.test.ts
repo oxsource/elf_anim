@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseElf } from '../../core/elf';
 import type { SamplesManifest } from '../../data/samples';
+import { buildCallTimeline } from './callTimelineModel';
 import {
   buildRuntimeTimeline,
   extractGdTlsFacts,
@@ -283,6 +284,88 @@ describe('runtime relay timeline matches the real recorded stdout', () => {
     expect(byId.get('fini-3')?.newOutput).toEqual(['[dtor default] before priority dtors']);
     expect(byId.get('fini-1')?.newOutput).toEqual(['[dtor 102] second priority']);
     expect(byId.get('fini-0')?.newOutput).toEqual(['[dtor 101] first priority']);
+  });
+});
+
+describe('call timeline chart data', () => {
+  it('merges consecutive frames into depth-aligned intervals for runtime', () => {
+    const timeline = buildRuntimeTimeline(runtimeFacts, runStdout('runtime'));
+    const chart = buildCallTimeline(timeline.steps);
+    expect(chart.total).toBe(18);
+    expect(chart.rows).toBe(5);
+    expect(chart.phases).toEqual([
+      { phase: 'entry', start: 0, span: 3 },
+      { phase: 'libc', start: 3, span: 2 },
+      { phase: 'init', start: 5, span: 3 },
+      { phase: 'main', start: 8, span: 4 },
+      { phase: 'exit', start: 12, span: 1 },
+      { phase: 'atexit', start: 13, span: 1 },
+      { phase: 'fini', start: 14, span: 3 },
+      { phase: 'kernel', start: 17, span: 1 },
+    ]);
+    expect(chart.bars.find((bar) => bar.row === 0 && bar.fn === '_start')).toMatchObject({
+      start: 0,
+      span: 17,
+      kind: 'binary',
+    });
+    expect(chart.bars.find((bar) => bar.fn === '__libc_start_main')).toMatchObject({
+      row: 1,
+      start: 3,
+      span: 14,
+      kind: 'libc',
+    });
+    expect(chart.bars.find((bar) => bar.fn === 'call_init')).toMatchObject({
+      row: 2,
+      start: 5,
+      span: 3,
+    });
+    expect(chart.bars.find((bar) => bar.fn === 'before_main')).toMatchObject({
+      row: 3,
+      start: 7,
+      span: 1,
+    });
+    expect(chart.bars.find((bar) => bar.fn === '__run_exit_handlers')).toMatchObject({
+      row: 2,
+      start: 13,
+      span: 4,
+    });
+    expect(chart.bars.find((bar) => bar.fn === 'after_main')).toMatchObject({
+      row: 4,
+      start: 14,
+      span: 1,
+    });
+    expect(chart.bars.find((bar) => bar.fn === '_exit(0)')).toMatchObject({
+      row: 0,
+      start: 17,
+      span: 1,
+      kind: 'kernel',
+    });
+  });
+
+  it('preserves runtime_order ctor / atexit / dtor call order in the timeline', () => {
+    const timeline = buildRuntimeTimeline(orderFacts, runStdout('runtime_order'));
+    const chart = buildCallTimeline(timeline.steps);
+    expect(chart.total).toBe(21);
+    expect(chart.rows).toBe(5);
+    expect(chart.bars.filter((bar) => bar.row === 3).map((bar) => [bar.fn, bar.start])).toEqual([
+      ['_init', 4],
+      ['ctor_first', 5],
+      ['ctor_second', 6],
+      ['frame_dummy', 7],
+      ['ctor_default', 8],
+      ['on_exit_second', 13],
+      ['on_exit_first', 14],
+      ['_dl_fini', 15],
+    ]);
+    expect(chart.bars.filter((bar) => bar.row === 4).map((bar) => [bar.fn, bar.start])).toEqual([
+      ['dtor_default', 15],
+      ['__do_global_dtors_aux', 16],
+      ['dtor_second', 17],
+      ['dtor_first', 18],
+      ['_fini', 19],
+    ]);
+    expect(chart.bars.find((bar) => bar.fn === '_start')).toMatchObject({ row: 0, start: 0, span: 20 });
+    expect(chart.bars.find((bar) => bar.fn === '_exit(0)')).toMatchObject({ row: 0, start: 20, span: 1 });
   });
 });
 
