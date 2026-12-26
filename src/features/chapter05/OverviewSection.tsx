@@ -100,7 +100,7 @@ export function OverviewSection({ data }: { data: TinyScriptData }) {
 
       <div className="mt-5">
         <SourceMap
-          eyebrow="源码去向 · tiny.S"
+          eyebrow="Source map · tiny.S"
           title="先看源码：tiny.S 的每一段去了哪个节、哪个段"
           description="左边是真实 src/tiny/tiny.S；点击彩色源码行或右侧卡片，看它被汇编进哪个节、链接到哪个地址、由哪个 PT_LOAD 映射。地址与大小取自真实 tiny/tiny_flat。"
           files={[sourceFile]}

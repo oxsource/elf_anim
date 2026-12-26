@@ -60,7 +60,7 @@ export const CHALLENGE_QUESTIONS: ChallengeQuestion[] = [
   {
     id: 'q-hello-o-reloc',
     chapterId: '03',
-    chapterLabel: '第 3 章 · 编译流水线',
+    chapterLabel: '第 3 章 · 编译',
     chapterHref: '/ch/03?artifact=hello%2Fhello.o',
     timelineEventId: 'object',
     prompt: '在 hello.o 的 .rela.text 里，对 puts 的调用留下哪条重定位？',

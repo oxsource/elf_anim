@@ -74,7 +74,10 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     await waitFor(() =>
       expect(screen.getByTestId('theater-mode-note')).toHaveTextContent('没有可用的 WebGL'),
     );
-    expect(document.querySelector('[data-testid="memory-theater"]')).toHaveAttribute('data-mode', '2d');
+    expect(document.querySelector('[data-testid="memory-theater"]')).toHaveAttribute(
+      'data-mode',
+      '2d',
+    );
 
     // Step 2: bias.
     fireEvent.click(screen.getByTestId('step-next'));
@@ -266,7 +269,10 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(el('[data-testid="lens-section-.data"]')).toHaveTextContent('0x000000402000');
     expect(el('[data-testid="lens-section-.bss"]')).toHaveTextContent('NOBITS');
     expect(el('[data-testid="lens-section-.bss"]')).toHaveTextContent('0x000000402010');
-    expect(el('[data-2d-mapping="load-2"]')).toHaveAttribute('aria-label', expect.stringContaining('rw-p'));
+    expect(el('[data-2d-mapping="load-2"]')).toHaveAttribute(
+      'aria-label',
+      expect.stringContaining('rw-p'),
+    );
 
     // Clicking a section shows sh_addr → runtime VA → page detail.
     fireEvent.click(el('[data-testid="lens-section-.bss"]'));
@@ -328,7 +334,9 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     fireEvent.click(within(lab).getByTestId('page-access-button'));
     expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('缺页异常（P=0）');
     expect(within(lab).getByTestId('page-lab-result')).toHaveTextContent('物理地址');
-    expect(within(lab).getByTestId('walk-before-summary')).toHaveTextContent('PT 处表项不存在（P=0）');
+    expect(within(lab).getByTestId('walk-before-summary')).toHaveTextContent(
+      'PT 处表项不存在（P=0）',
+    );
     expect(within(lab).getByTestId('walk-step-PT')).toHaveTextContent('✓ 叶表项');
     expect(within(lab).getByTestId('walk-step-PT')).toHaveTextContent('→ 帧 #3');
     expect(within(lab).getByTestId('frames-table').querySelectorAll('tbody tr')).toHaveLength(4);
@@ -404,13 +412,14 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(bridge).toHaveTextContent('承接第 5 章');
     expect(bridge).toHaveTextContent('tiny_flat');
     expect(bridge).toHaveTextContent('节头表不参与装载');
-    expect(within(bridge).getByText('真实产物 · 程序头 / 节 / e_entry / 入口字节')).toBeInTheDocument();
-    expect(within(bridge).getByText('教学模拟 · load_bias / 栈 / 页表 / 物理帧 / TLB')).toBeInTheDocument();
+    expect(
+      within(bridge).getByText('真实产物 · 程序头 / 节 / e_entry / 入口字节'),
+    ).toBeInTheDocument();
+    expect(
+      within(bridge).getByText('教学模拟 · load_bias / 栈 / 页表 / 物理帧 / TLB'),
+    ).toBeInTheDocument();
     expect(within(overview).getByTestId('overview-ch05-link')).toHaveAttribute('href', '/ch/05');
-    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute(
-      'href',
-      '/ch/02',
-    );
+    expect(within(overview).getByTestId('overview-ch02-link')).toHaveAttribute('href', '/ch/02');
 
     const stages = within(overview).getByTestId('loader-stages');
     expect(stages).toHaveTextContent('校验 ELF 头与程序头表');
@@ -502,7 +511,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
 
     // 02 Walkthrough: six steps; each step syncs the 03 sample and timeline step.
     const walkthrough = screen.getByTestId('load-walkthrough');
-    expect(walkthrough).toHaveTextContent('02 · 逐行走查');
+    expect(walkthrough).toHaveTextContent('02 · Walkthrough');
     expect(screen.getByTestId('load-walkthrough-step')).toHaveTextContent('第 1 / 6 步');
     expect(screen.getByTestId('walkthrough-input-elf')).toHaveTextContent(
       'ET_EXEC · e_entry 0x400000',
@@ -513,12 +522,8 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(screen.getByTestId('walkthrough-input-phdrs')).toHaveTextContent(
       '3 个 PT_LOAD · 无 PT_INTERP',
     );
-    expect(screen.getByTestId('walkthrough-input-entry')).toHaveTextContent(
-      '_start · 0x400000',
-    );
-    expect(screen.getByTestId('walkthrough-input-entry')).toHaveTextContent(
-      '48 c7 c0 01 00 00 00',
-    );
+    expect(screen.getByTestId('walkthrough-input-entry')).toHaveTextContent('_start · 0x400000');
+    expect(screen.getByTestId('walkthrough-input-entry')).toHaveTextContent('48 c7 c0 01 00 00 00');
 
     const stepGroup = within(walkthrough).getByRole('group', { name: '装载走查步骤' });
     const clickStep = (pattern: RegExp) => {
@@ -530,9 +535,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(screen.getByTestId('artifact-tiny_flat')).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId('step-counter')).toHaveTextContent('步骤 2 / 11');
     expect(stepTitle()).toContain('决定装载偏置');
-    expect(screen.getByTestId('walkthrough-bias-flat')).toHaveTextContent(
-      'ET_EXEC · load_bias 0',
-    );
+    expect(screen.getByTestId('walkthrough-bias-flat')).toHaveTextContent('ET_EXEC · load_bias 0');
     expect(screen.getByTestId('walkthrough-bias-pie')).toHaveTextContent('0x555555554000');
 
     clickStep(/^3\. 映射$/);
@@ -574,9 +577,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(screen.getByTestId('walkthrough-fetch-fault')).toHaveTextContent(
       'TLB 未命中 · PML4 缺失（P=0）',
     );
-    expect(screen.getByTestId('walkthrough-fetch-instr')).toHaveTextContent(
-      '48 c7 c0 01 00 00 00',
-    );
+    expect(screen.getByTestId('walkthrough-fetch-instr')).toHaveTextContent('48 c7 c0 01 00 00 00');
     expect(screen.getByTestId('walkthrough-fetch-instr')).toHaveTextContent('文件偏移 0x1000');
     expect(screen.getByTestId('walkthrough-fetch-walk')).toHaveTextContent('4 个页表页 + 帧 #2');
     expect(screen.getByTestId('walkthrough-fetch-tlb')).toHaveTextContent(
@@ -595,17 +596,13 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(screen.getByTestId('walkthrough-pie-interp')).toHaveTextContent(
       '/lib64/ld-linux-x86-64.so.2',
     );
-    expect(screen.getByTestId('walkthrough-pie-instr')).toHaveTextContent(
-      'f3 0f 1e fa · endbr64',
-    );
-    expect(screen.getByTestId('walkthrough-pie-entry')).toHaveTextContent(
-      'load_bias + 0x1060',
-    );
+    expect(screen.getByTestId('walkthrough-pie-instr')).toHaveTextContent('f3 0f 1e fa · endbr64');
+    expect(screen.getByTestId('walkthrough-pie-entry')).toHaveTextContent('load_bias + 0x1060');
     expect(screen.getByTestId('walkthrough-pie-entry')).toHaveTextContent('0x555555555060');
 
     // 09 Boundary: truth, verify commands, real runs, facts table and build commands.
     const boundary = screen.getByTestId('load-boundary');
-    expect(boundary).toHaveTextContent('09 · 数据与边界');
+    expect(boundary).toHaveTextContent('09 · Data & boundaries');
     const truth = within(boundary).getByTestId('boundary-truth');
     expect(truth).toHaveTextContent('5 个真实 ELF');
     expect(truth).toHaveTextContent('tiny_flat / tiny_merge');
@@ -616,10 +613,7 @@ describe('Chapter 06 · loading timeline and memory theater', () => {
     expect(truth).toHaveTextContent('tiny_lma');
     expect(truth).toHaveTextContent('第 7 章');
     expect(within(boundary).getByTestId('boundary-ch05-link')).toHaveAttribute('href', '/ch/05');
-    expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute(
-      'href',
-      '/ch/02',
-    );
+    expect(within(boundary).getByTestId('boundary-ch02-link')).toHaveAttribute('href', '/ch/02');
     const verify = within(boundary).getByTestId('boundary-verify');
     expect(verify).toHaveTextContent('readelf -lW tiny/tiny_flat');
     expect(verify).toHaveTextContent('readelf -lW hello/hello_pie');

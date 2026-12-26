@@ -1,13 +1,6 @@
 import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import clsx from 'clsx';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Pause,
-  Play,
-  RotateCcw,
-  Shuffle,
-} from 'lucide-react';
+import { ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Shuffle } from 'lucide-react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import {
   DemoBadge,
@@ -47,9 +40,7 @@ const AUXV_SOURCE_META: Record<AuxvSource, { label: string; className: string }>
 
 function hasDf1Pie(spec: LoaderArtifactSpec): boolean {
   const entries = spec.elf.dynamic?.entries ?? [];
-  return entries.some(
-    (entry) => entry.tag === 0x6ffffffb && (entry.value & 0x08000000n) !== 0n,
-  );
+  return entries.some((entry) => entry.tag === 0x6ffffffb && (entry.value & 0x08000000n) !== 0n);
 }
 
 export function Chapter06Page() {
@@ -220,14 +211,15 @@ function LoaderLab({ data }: { data: LoaderData }) {
         <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3.5 sm:px-5">
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-0">
-              <p className="eyebrow">03 · 装载时间线与内存剧场</p>
+              <p className="eyebrow">03 · Loading timeline & memory theater</p>
               <h2 className="mt-1.5 text-lg font-semibold leading-snug text-paper">
                 装载时间线 · {current.label}
               </h2>
               <p className="mt-1.5 max-w-3xl text-[13px] leading-6 text-muted">
-                按 execve 的真实步骤逐步查看：校验 ELF 头与程序头表 → 决定 load_bias → 逐 PT_LOAD 映射 →
-                PT_INTERP / 初始栈 / 寄存器 → 第一次取指缺页 → 页表走查与 TLB 回填。程序头、权限、e_entry
-                与入口指令字节来自真实 ELF；load_bias、栈地址、页表、物理帧与 TLB 为教学模拟。
+                按 execve 的真实步骤逐步查看：校验 ELF 头与程序头表 → 决定 load_bias → 逐 PT_LOAD
+                映射 → PT_INTERP / 初始栈 / 寄存器 → 第一次取指缺页 → 页表走查与 TLB
+                回填。程序头、权限、e_entry 与入口指令字节来自真实
+                ELF；load_bias、栈地址、页表、物理帧与 TLB 为教学模拟。
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -266,11 +258,7 @@ function LoaderLab({ data }: { data: LoaderData }) {
               data-testid="step-play"
               disabled={reducedMotion}
               onClick={togglePlay}
-              title={
-                reducedMotion
-                  ? '已开启减少动效，禁用自动播放'
-                  : '自动播放（约 1.6 秒 / 步）'
-              }
+              title={reducedMotion ? '已开启减少动效，禁用自动播放' : '自动播放（约 1.6 秒 / 步）'}
               className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-ink/50 px-3 py-1.5 text-[12px] text-paper transition-colors hover:border-data/40 hover:text-data disabled:cursor-not-allowed disabled:opacity-40"
             >
               {playing ? (
@@ -297,11 +285,7 @@ function LoaderLab({ data }: { data: LoaderData }) {
             </span>
           </div>
 
-          <div
-            className="mt-3 flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="时间线步骤"
-          >
+          <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="时间线步骤">
             {timeline.steps.map((item, index) => (
               <button
                 key={item.id}
@@ -442,7 +426,10 @@ function SampleControls({
   onReseed: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-line/70 bg-ink/45 p-3.5 sm:p-4" data-testid="sample-controls">
+    <div
+      className="rounded-xl border border-line/70 bg-ink/45 p-3.5 sm:p-4"
+      data-testid="sample-controls"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">样本与 ASLR</p>
         <span className="font-mono text-[10px] text-muted">
@@ -531,7 +518,9 @@ function SampleControls({
           onClick={onReseed}
           className={clsx(
             'inline-flex items-center gap-1.5 rounded-xl border border-line bg-ink/50 px-3 py-1.5 text-[12px] transition-colors',
-            aslr ? 'text-paper hover:border-code/40 hover:text-code' : 'cursor-not-allowed text-muted/50',
+            aslr
+              ? 'text-paper hover:border-code/40 hover:text-code'
+              : 'cursor-not-allowed text-muted/50',
           )}
         >
           <Shuffle className="h-3.5 w-3.5" aria-hidden="true" />
@@ -592,12 +581,8 @@ function MapsTable({
   return (
     <div className="min-w-0" data-testid="maps-table">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-[13px] font-semibold text-paper">
-          /proc/&lt;pid&gt;/maps 风格视图
-        </h3>
-        <span className="font-mono text-[10px] text-muted">
-          当前步骤已建立的 VMA · 点击行聚焦
-        </span>
+        <h3 className="text-[13px] font-semibold text-paper">/proc/&lt;pid&gt;/maps 风格视图</h3>
+        <span className="font-mono text-[10px] text-muted">当前步骤已建立的 VMA · 点击行聚焦</span>
       </div>
       <div className="mt-2 overflow-x-auto rounded-xl border border-line/70 bg-ink/45">
         <div className="min-w-[560px] font-mono text-[10px]">
@@ -730,7 +715,7 @@ function ProgramHeaderSection({
     <section className="panel overflow-hidden" aria-label="程序头表：内核只看这些段">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="05 · 程序头表"
+          eyebrow="05 · Program headers"
           title="真实程序头表：内核只看这些段"
           description="readelf -l 的全部 p_type；PT_LOAD 的运行时范围 = load_bias + p_vaddr。点击任意 PT_LOAD 行可切换视角透镜与剧场高亮。"
           right={<RealBadge>真实产物 · readelf -l</RealBadge>}
@@ -836,7 +821,8 @@ function ProgramHeaderSection({
         </table>
       </div>
       <p className="border-t border-line/60 px-4 py-2.5 text-[11px] leading-5 text-muted sm:px-5">
-        真实字段：<span className="font-mono">p_offset / p_vaddr / p_filesz / p_memsz / p_align</span>{' '}
+        真实字段：
+        <span className="font-mono">p_offset / p_vaddr / p_filesz / p_memsz / p_align</span>{' '}
         与权限；运行时范围使用当前 load_bias（教学模拟）。没有 PT_INTERP
         的静态样本不会加载解释器；PT_GNU_RELRO 的只读保护由 ld.so 在重定位后完成（第 7 章）。
       </p>
@@ -874,8 +860,14 @@ function SegmentLens({
   const realRows: Array<{ label: string; value: string }> = [
     { label: 'p_offset', value: hexPad(lensSegment.offset) },
     { label: 'p_vaddr', value: hexPad(lensSegment.vaddr) },
-    { label: 'p_filesz', value: `${hexPad(lensSegment.filesz)}（${lensSegment.filesz.toString(10)} B）` },
-    { label: 'p_memsz', value: `${hexPad(lensSegment.memsz)}（${lensSegment.memsz.toString(10)} B）` },
+    {
+      label: 'p_filesz',
+      value: `${hexPad(lensSegment.filesz)}（${lensSegment.filesz.toString(10)} B）`,
+    },
+    {
+      label: 'p_memsz',
+      value: `${hexPad(lensSegment.memsz)}（${lensSegment.memsz.toString(10)} B）`,
+    },
     { label: 'p_flags', value: `${lensSegment.perms}（flags=${lensSegment.flags}）` },
     { label: 'p_align', value: hexPad(lensSegment.align) },
   ];
@@ -884,12 +876,10 @@ function SegmentLens({
     <section className="panel overflow-hidden" aria-label="视角透镜：Section ↔ Segment ↔ Mapping">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="06 · 视角透镜：Section ↔ Segment ↔ Mapping"
+          eyebrow="06 · Perspective lens"
           title="视角透镜：Section ↔ Segment ↔ Mapping"
           description="同一个对象，链接器看节（sh_addr），装载器看段（PT_LOAD），CPU 看映射后的页。切换段或点选节，三处高亮始终保持同步。"
-          right={
-            <span className="mono-chip">load_bias {hexPad(layout.loadBias, 12)}</span>
-          }
+          right={<span className="mono-chip">load_bias {hexPad(layout.loadBias, 12)}</span>}
         />
       </div>
 
@@ -915,7 +905,11 @@ function SegmentLens({
               )}
             >
               <span className={active ? 'text-data' : ''}>LOAD[{load.index}]</span>{' '}
-              <span className={load.flags & 1 ? 'text-code' : load.flags & 2 ? 'text-data' : 'text-rodata'}>
+              <span
+                className={
+                  load.flags & 1 ? 'text-code' : load.flags & 2 ? 'text-data' : 'text-rodata'
+                }
+              >
                 {load.perms}
               </span>{' '}
               {hexPad(load.mapStart, 12)}
@@ -937,7 +931,10 @@ function SegmentLens({
           </div>
           <dl className="mt-2.5 grid gap-x-4 gap-y-1.5 font-mono text-[10.5px] sm:grid-cols-2">
             {realRows.map((row) => (
-              <div key={row.label} className="flex items-baseline justify-between gap-2 border-b border-line/30 pb-1">
+              <div
+                key={row.label}
+                className="flex items-baseline justify-between gap-2 border-b border-line/30 pb-1"
+              >
                 <dt className="text-muted">{row.label}</dt>
                 <dd className="text-right text-paper/90">{row.value}</dd>
               </div>
@@ -978,7 +975,9 @@ function SegmentLens({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-[13px] font-semibold text-paper">这个段里的真实节</h3>
-            <span className="font-mono text-[10px] text-muted">sh_addr + load_bias = 运行时 VA</span>
+            <span className="font-mono text-[10px] text-muted">
+              sh_addr + load_bias = 运行时 VA
+            </span>
           </div>
           <div className="mt-2 max-h-80 overflow-auto rounded-xl border border-line/70 bg-ink/45">
             <table
@@ -1085,7 +1084,8 @@ function SegmentLens({
             ) : (
               <>
                 <span className="text-paper/90">已选 {selectedSection.name}</span>：没有 SHF_ALLOC
-                标志，不属于任何 PT_LOAD —— 它只供链接器 / 调试器读取，装载器不会把它映射进内存，因此没有运行时地址。
+                标志，不属于任何 PT_LOAD —— 它只供链接器 /
+                调试器读取，装载器不会把它映射进内存，因此没有运行时地址。
               </>
             )
           ) : (
@@ -1173,25 +1173,42 @@ function PieAslrCompare({
   if (!pieSpec || !nopieSpec) return null;
 
   const realRows: Array<{ label: string; pie: string; nopie: string }> = [
-    { label: 'e_type', pie: `${pieSpec.elf.header.type} · ET_DYN`, nopie: `${nopieSpec.elf.header.type} · ET_EXEC` },
+    {
+      label: 'e_type',
+      pie: `${pieSpec.elf.header.type} · ET_DYN`,
+      nopie: `${nopieSpec.elf.header.type} · ET_EXEC`,
+    },
     {
       label: 'DF_1_PIE',
       pie: hasDf1Pie(pieSpec) ? '置位（0x08000000）' : '未置位',
       nopie: hasDf1Pie(nopieSpec) ? '置位' : '未置位',
     },
-    { label: 'PT_INTERP', pie: pieSpec.loader.interp ?? '—', nopie: nopieSpec.loader.interp ?? '—' },
-    { label: '真实 e_entry', pie: hexPad(pieSpec.elf.header.entry), nopie: hexPad(nopieSpec.elf.header.entry) },
+    {
+      label: 'PT_INTERP',
+      pie: pieSpec.loader.interp ?? '—',
+      nopie: nopieSpec.loader.interp ?? '—',
+    },
+    {
+      label: '真实 e_entry',
+      pie: hexPad(pieSpec.elf.header.entry),
+      nopie: hexPad(nopieSpec.elf.header.entry),
+    },
     {
       label: '首个 PT_LOAD p_vaddr',
       pie: hexPad(pieSpec.elf.programHeaders.find((program) => program.type === 1)?.vaddr ?? 0n),
-      nopie: hexPad(nopieSpec.elf.programHeaders.find((program) => program.type === 1)?.vaddr ?? 0n),
+      nopie: hexPad(
+        nopieSpec.elf.programHeaders.find((program) => program.type === 1)?.vaddr ?? 0n,
+      ),
     },
   ];
 
   const scenarioRows: Array<{ label: string; get: (layout: LoaderLayout) => string }> = [
     { label: '主程序 load_bias', get: (layout) => hexPad(layout.loadBias, 12) },
     { label: '运行时 e_entry', get: (layout) => hexPad(layout.entry.va, 12) },
-    { label: '解释器 AT_BASE', get: (layout) => (layout.interp ? hexPad(layout.interp.base, 12) : '—') },
+    {
+      label: '解释器 AT_BASE',
+      get: (layout) => (layout.interp ? hexPad(layout.interp.base, 12) : '—'),
+    },
     { label: '栈顶 stack top', get: (layout) => hexPad(layout.stack.top, 12) },
     { label: 'vDSO 基址', get: (layout) => hexPad(layout.vdso.start, 12) },
     { label: '首次取指页', get: (layout) => hexPad(layout.entry.pageVa, 12) },
@@ -1217,19 +1234,41 @@ function PieAslrCompare({
         <div data-testid="real-pie-facts" className="space-y-3">
           <div className="grid gap-2.5 md:grid-cols-2">
             {[
-              { id: 'pie', title: 'hello_pie', badge: 'ET_DYN · PIE', tone: 'border-code/35 bg-code/10 text-code', values: realRows.map((row) => ({ label: row.label, value: row.pie })) },
-              { id: 'nopie', title: 'hello_nopie', badge: 'ET_EXEC · no-PIE', tone: 'border-data/35 bg-data/10 text-data', values: realRows.map((row) => ({ label: row.label, value: row.nopie })) },
+              {
+                id: 'pie',
+                title: 'hello_pie',
+                badge: 'ET_DYN · PIE',
+                tone: 'border-code/35 bg-code/10 text-code',
+                values: realRows.map((row) => ({ label: row.label, value: row.pie })),
+              },
+              {
+                id: 'nopie',
+                title: 'hello_nopie',
+                badge: 'ET_EXEC · no-PIE',
+                tone: 'border-data/35 bg-data/10 text-data',
+                values: realRows.map((row) => ({ label: row.label, value: row.nopie })),
+              },
             ].map((card) => (
               <div key={card.id} className="rounded-xl border border-line/70 bg-ink/45 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-[12px] font-semibold text-paper">{card.title}</span>
-                  <span className={clsx('rounded-md border px-2 py-0.5 font-mono text-[9.5px]', card.tone)}>
+                  <span className="font-mono text-[12px] font-semibold text-paper">
+                    {card.title}
+                  </span>
+                  <span
+                    className={clsx(
+                      'rounded-md border px-2 py-0.5 font-mono text-[9.5px]',
+                      card.tone,
+                    )}
+                  >
                     {card.badge}
                   </span>
                 </div>
                 <dl className="mt-2 space-y-1 font-mono text-[10.5px]">
                   {card.values.map((row) => (
-                    <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-line/30 pb-1">
+                    <div
+                      key={row.label}
+                      className="flex items-baseline justify-between gap-3 border-b border-line/30 pb-1"
+                    >
                       <dt className="shrink-0 text-muted">{row.label}</dt>
                       <dd className="break-all text-right text-paper/85">{row.value}</dd>
                     </div>
@@ -1262,7 +1301,9 @@ function PieAslrCompare({
 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-[13px] font-semibold text-paper">四种情景的运行时地址（教学模拟）</h3>
+            <h3 className="text-[13px] font-semibold text-paper">
+              四种情景的运行时地址（教学模拟）
+            </h3>
             <span className="font-mono text-[10px] text-muted">地址随种子与 ASLR 开关实时重算</span>
           </div>
           <div className="mt-2 overflow-x-auto rounded-xl border border-line/70 bg-ink/45">
@@ -1279,7 +1320,16 @@ function PieAslrCompare({
                       data-testid={`scenario-${scenario.id}`}
                       className="px-3 py-2 align-bottom font-medium"
                     >
-                      <span className={clsx('block text-[11px]', scenario.id === 'pie-aslr' ? 'text-code' : scenario.id === 'pie-noaslr' ? 'text-rodata' : 'text-paper')}>
+                      <span
+                        className={clsx(
+                          'block text-[11px]',
+                          scenario.id === 'pie-aslr'
+                            ? 'text-code'
+                            : scenario.id === 'pie-noaslr'
+                              ? 'text-rodata'
+                              : 'text-paper',
+                        )}
+                      >
                         {scenario.label}
                       </span>
                       <span className="mt-0.5 block text-[9px] font-normal leading-3.5 text-muted">
@@ -1315,8 +1365,8 @@ function PieAslrCompare({
               运行时 e_entry 固定在 0x401050；ASLR 只改变解释器、栈与 vDSO，不移动主程序。
             </li>
             <li>
-              <span className="text-paper/85">PIE + ASLR 关：</span>e_type=ET_DYN，
-              使用固定教学基址 0x555555554000，运行时 e_entry = 基址 + 0x1060。
+              <span className="text-paper/85">PIE + ASLR 关：</span>e_type=ET_DYN， 使用固定教学基址
+              0x555555554000，运行时 e_entry = 基址 + 0x1060。
             </li>
             <li>
               <span className="text-paper/85">PIE + ASLR 开：</span>换一个种子，主程序基址、入口、
@@ -1324,7 +1374,8 @@ function PieAslrCompare({
             </li>
             <li>
               <span className="text-paper/85">边界：</span>随机范围与 PRNG 是教学简化；真实 Linux
-              的布局由 randomize_va_space、mmap_rnd_bits、stack 随机化与架构代码决定，不同内核 / 发行版会不同。
+              的布局由 randomize_va_space、mmap_rnd_bits、stack 随机化与架构代码决定，不同内核 /
+              发行版会不同。
             </li>
           </ul>
         </div>
@@ -1339,7 +1390,7 @@ function AuxvSection({ layout }: { layout: LoaderLayout }) {
     <section className="panel overflow-hidden" aria-label="初始栈与 auxv">
       <div className="px-4 pt-4 sm:px-5 sm:pt-5">
         <SectionHeading
-          eyebrow="08 · 初始栈与 auxv"
+          eyebrow="08 · Initial stack & auxv"
           title="初始栈与 auxv：内核交给用户态的初始状态"
           description="execve 建立初始栈：rsp 指向 argc，后面依次是 argv 指针、envp 指针与 auxv 键值对。AT_ENTRY / AT_PHENT / AT_PHNUM 由真实 ELF 字段与当前 load_bias 推出，其余地址与辅助值按下方来源标签区分。"
           right={
@@ -1390,7 +1441,9 @@ function AuxvSection({ layout }: { layout: LoaderLayout }) {
                         {entry.name}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5 font-mono text-code">
-                        {entry.format === 'dec' ? entry.value.toString(10) : hexPad(entry.value, 12)}
+                        {entry.format === 'dec'
+                          ? entry.value.toString(10)
+                          : hexPad(entry.value, 12)}
                       </td>
                       <td className="whitespace-nowrap px-3 py-1.5">
                         <span
@@ -1423,7 +1476,8 @@ function AuxvSection({ layout }: { layout: LoaderLayout }) {
               stack VMA：{hexPad(stack.start, 12)}–{hexPad(stack.end, 12)}（2 页）
             </span>
             <span>
-              rsp % 16 = {(stack.rsp % 16n).toString(10)} · {stack.rsp % 16n === 0n ? '✓ 对齐' : '✗ 未对齐'}
+              rsp % 16 = {(stack.rsp % 16n).toString(10)} ·{' '}
+              {stack.rsp % 16n === 0n ? '✓ 对齐' : '✗ 未对齐'}
             </span>
             <span>
               argc = {stack.argv.length} · argv[0] = {stack.argv[0]}

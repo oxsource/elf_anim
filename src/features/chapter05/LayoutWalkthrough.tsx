@@ -352,7 +352,7 @@ export function LayoutWalkthrough({
       data-testid="layout-walkthrough"
     >
       <SectionHeading
-        eyebrow="02 · 逐行走查"
+        eyebrow="02 · Walkthrough"
         title="跟着 tiny 走一遍：一份源码 + 一份脚本"
         description="先看 tiny.S 的源码去向，再按 link_flat.ld 的五处关键语句 —— 位置计数器变量 .、MEMORY 区域、SECTIONS 与 ALIGN(0x1000)、.data 与 .bss NOLOAD、PHDRS / ENTRY / DISCARD —— 逐项对照真实 tiny_flat。步骤切换会同步 03 脚本对应的特性高亮。"
         right={

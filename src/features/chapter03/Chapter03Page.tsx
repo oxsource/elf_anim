@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import clsx from 'clsx';
-import { ExternalLink, FlaskConical, GitCompareArrows, MousePointerClick } from 'lucide-react';
+import { ExternalLink, MousePointerClick } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChapterHeader } from '../../app/ChapterHeader';
-import { DemoBadge, ErrorPanel, LoadingPanel, RealBadge, SectionHeading } from '../../components/Feedback';
+import {
+  DemoBadge,
+  ErrorPanel,
+  LoadingPanel,
+  RealBadge,
+  SectionHeading,
+} from '../../components/Feedback';
 import { hexPad, hexRaw } from '../../lib/format';
-import { BoundarySection } from './BoundarySection';
 import { Chapter03Summary } from './Chapter03Summary';
-import { CompileWalkthrough, type WalkthroughSyncTarget } from './CompileWalkthrough';
+import { ElfLayoutSection } from './ElfLayoutSection';
 import { OverviewSection } from './OverviewSection';
 import {
   mapSourceToPreprocessed,
@@ -20,14 +25,21 @@ import {
   type SourceLineMapping,
 } from './pipelineModel';
 import { revealInContainer } from './scrollSync';
-import { usePipelineData, type PipelineData, type PipelineObjectData, type PipelineOpt } from './usePipelineData';
+import {
+  usePipelineData,
+  type PipelineData,
+  type PipelineObjectData,
+  type PipelineOpt,
+} from './usePipelineData';
 
 function relocationWidth(type: string): number {
   if (type === 'R_X86_64_64') return 8;
   return 4;
 }
 
-function instructionDisplayBytes(instruction: DisasmInstruction): Array<{ byte: string; index: number; relocation: boolean }> {
+function instructionDisplayBytes(
+  instruction: DisasmInstruction,
+): Array<{ byte: string; index: number; relocation: boolean }> {
   const relocationRanges = instruction.relocations.map((relocation) => {
     const start = relocation.offset - instruction.address;
     return { start, end: start + relocationWidth(relocation.type) };
@@ -49,7 +61,7 @@ export function Chapter03Page() {
     <article className="mx-auto max-w-6xl">
       <ChapterHeader
         chapterId="03"
-        note="样本是独立的编译流水线 src/pipeline/pipeline.c 与 GCC 13 真实生成的 pipeline.i / pipeline_O0.s / pipeline_O2.s / pipeline_O0.o / pipeline_O2.o；第 10 章“Hello 的一生”使用 src/hello/hello.c。页面只读取并解析这些产物，不在浏览器里编译 C。"
+        note="样本是独立的编译样本 src/pipeline/pipeline.c 与 GCC 13 真实生成的 pipeline.i / pipeline_O0.s / pipeline_O2.s / pipeline_O0.o / pipeline_O2.o；第 10 章“Hello 的一生”使用 src/hello/hello.c。页面只读取并解析这些产物，不在浏览器里编译 C。"
       />
 
       <div className="mt-8">
@@ -100,12 +112,11 @@ function PipelineLab({ data }: { data: PipelineData }) {
     return map;
   }, [pairs]);
 
-  const visibleLines = useMemo(() => visibleAssemblyLines(assembly, showDebug), [assembly, showDebug]);
+  const visibleLines = useMemo(
+    () => visibleAssemblyLines(assembly, showDebug),
+    [assembly, showDebug],
+  );
   const hiddenAsmLineCount = assembly.lines.length - visibleLines.length;
-
-  const selectedInstruction =
-    selectedDisasmIndex !== null ? disasm.instructions[selectedDisasmIndex] : undefined;
-  const selectedSource = mapping[selectedLine - 1];
 
   const disasmBySourceLine = useMemo(() => {
     const set = new Set<number>();
@@ -114,11 +125,6 @@ function PipelineLab({ data }: { data: PipelineData }) {
     }
     return set;
   }, [disasm, selectedLine]);
-
-  const relatedInstructions = useMemo(
-    () => disasm.instructions.filter((instruction) => instruction.sourceLine === selectedLine),
-    [disasm, selectedLine],
-  );
 
   const asmLineNumbersBySource = useMemo(() => {
     const set = new Set<number>();
@@ -162,14 +168,6 @@ function PipelineLab({ data }: { data: PipelineData }) {
     bumpFocus();
   };
 
-  const syncFromWalkthrough = (target: WalkthroughSyncTarget) => {
-    // The walkthrough always demonstrates -O0, so keep its instruction index in sync with the -O0 object.
-    setOpt('O0');
-    setSelectedLine(target.line);
-    setSelectedDisasmIndex(target.disasmIndex);
-    bumpFocus();
-  };
-
   const asmArtifactPath = `pipeline/pipeline_${opt}.s`;
   const gccVersion = data.manifest.baseline.tools.gcc?.split(' ').slice(-1)[0] ?? '13';
 
@@ -177,23 +175,15 @@ function PipelineLab({ data }: { data: PipelineData }) {
     <div className="space-y-5">
       <OverviewSection data={data} />
 
-      <CompileWalkthrough
-        object={data.objects.O0}
-        mapping={mapping}
-        preprocessedSize={data.preprocessedArtifact.size}
-        onSync={syncFromWalkthrough}
-      />
-
-      <section className="space-y-3" aria-label="四栏联动" data-testid="pipeline-workbench">
+      <section className="space-y-3" aria-label="源码对照" data-testid="pipeline-workbench">
         <div className="panel overflow-hidden p-5 sm:p-6" aria-label="真实产物回放声明">
           <SectionHeading
-            eyebrow="03 · 四栏联动"
-            title="四栏联动：点一行 C，追到 .s 与 .o 字节"
-            description="四栏分别读取真实 pipeline.i、pipeline_O0/2.s 与 .o；点击任意一行或指令，四栏按真实行号与字节映射同步定位。选中项会自动滚入各列视野；.o 列可跳到第 2 章文件地图继续对照。"
+            eyebrow="02 · Source linkage"
+            title="点一行 C，追到 .s 与 .o 字节"
+            description="点击任意源码行或指令，按真实行号与字节映射同步定位；选中项自动滚入视野，.o 列可跳到第 2 章文件地图继续对照。"
             right={
               <span className="mono-chip">
-                <MousePointerClick className="h-3 w-3" aria-hidden="true" />
-                -{opt} · L{selectedLine}
+                <MousePointerClick className="h-3 w-3" aria-hidden="true" />-{opt} · L{selectedLine}
               </span>
             }
           />
@@ -205,7 +195,11 @@ function PipelineLab({ data }: { data: PipelineData }) {
             <span className="mono-chip">src/pipeline/pipeline.c · 同一个翻译单元</span>
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="优化级别">
+          <div
+            className="mt-4 flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="优化级别"
+          >
             {(['O0', 'O2'] as const).map((level) => (
               <button
                 key={level}
@@ -252,7 +246,9 @@ function PipelineLab({ data }: { data: PipelineData }) {
           >
             <span>当前行 L{selectedLine}</span>
             <span>· 展开差异 {expandedLines.length} 行</span>
-            <span>· -{opt} 文本节 {stats.textSectionNames.join(' + ')}</span>
+            <span>
+              · -{opt} 文本节 {stats.textSectionNames.join(' + ')}
+            </span>
             <span>· 指令 {stats.instructionCount} 条</span>
             <span>· 文本重定位 {stats.relocationCount} 条</span>
           </p>
@@ -296,22 +292,10 @@ function PipelineLab({ data }: { data: PipelineData }) {
             focusTick={focusTick}
           />
         </div>
-
-        <SelectionPanel
-          opt={opt}
-          selectedLine={selectedLine}
-          selectedSource={selectedSource}
-          expandedLines={expandedLines}
-          selectedInstruction={selectedInstruction}
-          relatedInstructions={relatedInstructions}
-          onSelectInstruction={selectDisasmInstruction}
-          asmRelatedCount={asmLineNumbersBySource.size}
-          objRelatedCount={disasmBySourceLine.size}
-        />
       </section>
 
-      <ComparePanel data={data} />
-      <BoundarySection data={data} />
+      <ElfLayoutSection data={data} />
+
       <Chapter03Summary data={data} />
     </div>
   );
@@ -331,16 +315,25 @@ function SourceColumn({
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const container = scrollRef.current;
-    revealInContainer(container, container?.querySelector<HTMLElement>('[data-active="true"]') ?? null);
+    revealInContainer(
+      container,
+      container?.querySelector<HTMLElement>('[data-active="true"]') ?? null,
+    );
   }, [selectedLine, focusTick]);
 
   return (
-    <section className="panel flex min-w-0 flex-col overflow-hidden" data-testid="col-source" aria-label="C 源码">
+    <section
+      className="panel flex min-w-0 flex-col overflow-hidden"
+      data-testid="col-source"
+      aria-label="C 源码"
+    >
       <header className="border-b border-line/70 bg-surface-2/60 px-3 py-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">C 源码</p>
         <p className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
           <span>src/pipeline/pipeline.c</span>
-          <span className="rounded border border-line bg-ink/60 px-1.5 py-0.5 text-[9.5px]">原始输入</span>
+          <span className="rounded border border-line bg-ink/60 px-1.5 py-0.5 text-[9.5px]">
+            原始输入
+          </span>
         </p>
       </header>
       <div
@@ -359,9 +352,7 @@ function SourceColumn({
               onClick={() => onSelectLine(item.lineNumber)}
               className={clsx(
                 'flex w-full items-start gap-2 rounded-md px-1.5 py-0.5 text-left transition-colors',
-                active
-                  ? 'bg-code/15 ring-1 ring-inset ring-code/45'
-                  : 'hover:bg-surface-2/70',
+                active ? 'bg-code/15 ring-1 ring-inset ring-code/45' : 'hover:bg-surface-2/70',
                 item.classification === 'blank' && !active && 'opacity-55',
               )}
             >
@@ -412,7 +403,10 @@ function PreprocessedColumn({
   artifactSize: number;
   focusTick: number;
 }) {
-  const mappingByLine = useMemo(() => new Map(mapping.map((item) => [item.lineNumber, item])), [mapping]);
+  const mappingByLine = useMemo(
+    () => new Map(mapping.map((item) => [item.lineNumber, item])),
+    [mapping],
+  );
   const selected = mappingByLine.get(selectedLine);
   const alignedLines = entries.filter(
     (entry): entry is Extract<PreprocessedEntry, { kind: 'line' }> =>
@@ -421,11 +415,18 @@ function PreprocessedColumn({
   const scrollRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const container = scrollRef.current;
-    revealInContainer(container, container?.querySelector<HTMLElement>('[data-active="true"]') ?? null);
+    revealInContainer(
+      container,
+      container?.querySelector<HTMLElement>('[data-active="true"]') ?? null,
+    );
   }, [selectedLine, raw, focusTick]);
 
   return (
-    <section className="panel flex min-w-0 flex-col overflow-hidden" data-testid="col-preprocessed" aria-label="预处理输出 .i">
+    <section
+      className="panel flex min-w-0 flex-col overflow-hidden"
+      data-testid="col-preprocessed"
+      aria-label="预处理输出 .i"
+    >
       <header className="border-b border-line/70 bg-surface-2/60 px-3 py-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">预处理 .i</p>
         <p className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
@@ -436,7 +437,10 @@ function PreprocessedColumn({
         </p>
       </header>
 
-      <div className="border-b border-line/60 bg-ink/35 px-3 py-2 font-mono text-[10.5px] leading-5" data-testid="preprocess-transform">
+      <div
+        className="border-b border-line/60 bg-ink/35 px-3 py-2 font-mono text-[10.5px] leading-5"
+        data-testid="preprocess-transform"
+      >
         {selected ? (
           <>
             <p className="flex items-center gap-1.5 text-[9.5px] uppercase tracking-wider text-muted">
@@ -510,8 +514,12 @@ function PreprocessedColumn({
                   data-preprocessed-row={
                     entry.file.endsWith('pipeline.c') ? entry.sourceLine : undefined
                   }
-                  data-active={entry.file.endsWith('pipeline.c') && entry.sourceLine === selectedLine}
-                  onClick={() => entry.file.endsWith('pipeline.c') && onSelectLine(entry.sourceLine)}
+                  data-active={
+                    entry.file.endsWith('pipeline.c') && entry.sourceLine === selectedLine
+                  }
+                  onClick={() =>
+                    entry.file.endsWith('pipeline.c') && onSelectLine(entry.sourceLine)
+                  }
                   className={clsx(
                     'flex w-full items-start gap-2 rounded-md px-1.5 py-0.5 text-left',
                     entry.file.endsWith('pipeline.c') && entry.sourceLine === selectedLine
@@ -605,7 +613,11 @@ function AssemblyColumn({
   }, [selectedDisasmIndex, relatedLineNumbers, showDebug, focusTick]);
 
   return (
-    <section className="panel flex min-w-0 flex-col overflow-hidden" data-testid="col-assembly" aria-label="汇编输出 .s">
+    <section
+      className="panel flex min-w-0 flex-col overflow-hidden"
+      data-testid="col-assembly"
+      aria-label="汇编输出 .s"
+    >
       <header className="border-b border-line/70 bg-surface-2/60 px-3 py-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">编译 .s</p>
         <p className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
@@ -623,13 +635,14 @@ function AssemblyColumn({
           const lineNo = line.lineNumber;
           if (line.kind === 'instruction') {
             const pairIndex = pairsByAsmLine.get(lineNo);
-            const paired =
-              pairIndex !== undefined ? disasm.instructions[pairIndex] : undefined;
+            const paired = pairIndex !== undefined ? disasm.instructions[pairIndex] : undefined;
             const sourceLine = paired?.sourceLine ?? asmSourceLine(line);
             const active = pairIndex !== undefined && pairIndex === selectedDisasmIndex;
             const related = relatedLineNumbers.has(lineNo);
             const inlineContext =
-              paired?.contextLabel && paired.symbolLabel && paired.contextLabel !== paired.symbolLabel
+              paired?.contextLabel &&
+              paired.symbolLabel &&
+              paired.contextLabel !== paired.symbolLabel
                 ? paired.contextLabel
                 : undefined;
             return (
@@ -726,7 +739,8 @@ function AssemblyColumn({
         })}
         {!showDebug && hiddenCount > 0 && (
           <p className="mt-1.5 border-t border-line/50 px-1.5 pt-2 text-[10px] leading-5 text-muted/80">
-            已折叠 {hiddenCount} 行调试伪指令（.loc / .cfi / .debug_* 等）；勾选上方开关可查看原始全部汇编。
+            已折叠 {hiddenCount} 行调试伪指令（.loc / .cfi / .debug_*
+            等）；勾选上方开关可查看原始全部汇编。
           </p>
         )}
       </div>
@@ -761,7 +775,11 @@ function ObjectColumn({
   }, [selectedDisasmIndex, relatedIndices, focusTick]);
 
   return (
-    <section className="panel flex min-w-0 flex-col overflow-hidden" data-testid="col-object" aria-label="目标文件 .o">
+    <section
+      className="panel flex min-w-0 flex-col overflow-hidden"
+      data-testid="col-object"
+      aria-label="目标文件 .o"
+    >
       <header className="border-b border-line/70 bg-surface-2/60 px-3 py-2.5">
         <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">汇编 .o</p>
         <p className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-muted">
@@ -784,7 +802,9 @@ function ObjectColumn({
       </div>
 
       <div className="border-b border-line/60 bg-ink/35 px-3 py-2 text-[10.5px] leading-5">
-        <p className="font-mono text-[9.5px] uppercase tracking-wider text-muted">函数符号（.symtab）</p>
+        <p className="font-mono text-[9.5px] uppercase tracking-wider text-muted">
+          函数符号（.symtab）
+        </p>
         <div className="mt-1 flex flex-wrap gap-1">
           {stats.functionSymbols.map((fn) => (
             <span
@@ -797,7 +817,8 @@ function ObjectColumn({
           ))}
         </div>
         <p className="mt-1.5 font-mono text-[9.5px] text-muted">
-          {stats.textSectionNames.join(' + ')} · 共 {stats.textSize.toString()} B · 重定位 {stats.relocationCount} 条
+          {stats.textSectionNames.join(' + ')} · 共 {stats.textSize.toString()} B · 重定位{' '}
+          {stats.relocationCount} 条
           {stats.inlinedContexts.length > 0 && (
             <span className="text-bss"> · 内联 {stats.inlinedContexts.join(' / ')}</span>
           )}
@@ -858,9 +879,7 @@ function ObjectColumn({
                           key={item.index}
                           className={clsx(
                             'mr-1 inline-block',
-                            item.relocation
-                              ? 'rounded bg-dyn/20 px-0.5 text-dyn'
-                              : 'text-code/70',
+                            item.relocation ? 'rounded bg-dyn/20 px-0.5 text-dyn' : 'text-code/70',
                           )}
                           title={item.relocation ? '重定位占位字节（链接前为 0）' : undefined}
                         >
@@ -898,321 +917,5 @@ function ObjectColumn({
         ))}
       </div>
     </section>
-  );
-}
-
-function SelectionPanel({
-  opt,
-  selectedLine,
-  selectedSource,
-  expandedLines,
-  selectedInstruction,
-  relatedInstructions,
-  onSelectInstruction,
-  asmRelatedCount,
-  objRelatedCount,
-}: {
-  opt: PipelineOpt;
-  selectedLine: number;
-  selectedSource?: SourceLineMapping;
-  expandedLines: SourceLineMapping[];
-  selectedInstruction?: DisasmInstruction;
-  relatedInstructions: DisasmInstruction[];
-  onSelectInstruction: (instruction: DisasmInstruction) => void;
-  asmRelatedCount: number;
-  objRelatedCount: number;
-}) {
-  return (
-    <section className="panel p-4 sm:p-5" aria-label="当前选择" data-testid="pipeline-selection">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">联动选择</p>
-          <h3 className="mt-1 text-[17px] font-semibold tracking-tight text-paper">
-            当前选择：从源码行到机器码字节
-          </h3>
-          <p className="mt-1 max-w-3xl text-[12.5px] leading-6 text-muted">
-            C 行、.i 行、.s 指令与 .o 指令共享同一份行号 / 字节映射；点击任意一栏都会同步其余三栏，并把选中项滚入各列视野。
-          </p>
-        </div>
-        <span className="mono-chip">
-          <MousePointerClick className="h-3 w-3" aria-hidden="true" />
-          -{opt} · L{selectedLine}
-        </span>
-      </div>
-
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        <div className="rounded-xl border border-line/80 bg-ink/45 p-3.5" data-testid="source-selection">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">源码行 L{selectedLine}</p>
-          {selectedSource ? (
-            <>
-              <p className="mt-2 whitespace-pre-wrap break-all font-mono text-[12px] text-paper">
-                {selectedSource.sourceText.trim() || '（空行）'}
-              </p>
-              <p className="mt-2 whitespace-pre-wrap break-all font-mono text-[11.5px] text-data">
-                → .i: {selectedSource.preprocessedText.trim() || '（无输出行：宏定义 / 条件编译指令已处理）'}
-              </p>
-              <p className="mt-2.5 text-[12px] leading-5 text-muted">
-                -{opt} 中：这段源码对应 <span className="font-mono text-paper/85">{asmRelatedCount}</span> 条 .s 指令、{' '}
-                <span className="font-mono text-paper/85">{objRelatedCount}</span> 条 .o 指令
-                {selectedInstruction ? '（当前已锁定其中一条）' : '（点击 .s 或 .o 指令可锁定单条）'}。
-              </p>
-              {expandedLines.length > 0 && (
-                <p className="mt-2 font-mono text-[10.5px] text-muted">
-                  预处理发生文本变化的行：{expandedLines.map((item) => `L${item.lineNumber}`).join('、')}
-                </p>
-              )}
-            </>
-          ) : (
-            <p className="mt-2 text-[12px] text-muted">未选择源码行。</p>
-          )}
-        </div>
-
-        <div className="rounded-xl border border-line/80 bg-ink/45 p-3.5" data-testid="instruction-detail">
-          <p className="font-mono text-[10px] uppercase tracking-wider text-muted">.o 指令详情</p>
-          {selectedInstruction ? (
-            <>
-              <p className="mt-2 flex flex-wrap items-baseline gap-2 font-mono text-[12px]">
-                <span className="text-code">
-                  {selectedInstruction.section} @ {hexPad(selectedInstruction.address, 4)}
-                </span>
-                <span className="text-paper">{selectedInstruction.asm}</span>
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-1 font-mono text-[11px]">
-                {instructionDisplayBytes(selectedInstruction).map((item) => (
-                  <span key={item.index} className="contents">
-                    <span
-                      className={clsx(
-                        'rounded border px-1.5 py-0.5',
-                        item.relocation
-                          ? 'border-dyn/40 bg-dyn/15 text-dyn'
-                          : 'border-code/25 bg-code/10 text-code',
-                      )}
-                    >
-                      {item.byte}
-                    </span>{' '}
-                  </span>
-                ))}
-                <span className="ml-1 text-muted">
-                  {selectedInstruction.bytes.length} 字节
-                  {selectedInstruction.sourceLine !== undefined
-                    ? ` · 源码 L${selectedInstruction.sourceLine}`
-                    : ''}
-                  {selectedInstruction.contextLabel &&
-                  selectedInstruction.symbolLabel &&
-                  selectedInstruction.contextLabel !== selectedInstruction.symbolLabel
-                    ? ` · 内联自 ${selectedInstruction.contextLabel}`
-                    : ''}
-                </span>
-              </div>
-              {selectedInstruction.relocations.length > 0 ? (
-                <div className="mt-3 space-y-2">
-                  {selectedInstruction.relocations.map((relocation, index) => {
-                    const start = relocation.offset - selectedInstruction.address;
-                    const placeholder = selectedInstruction.bytes
-                      .slice(start, start + relocationWidth(relocation.type))
-                      .join(' ');
-                    return (
-                      <div
-                        key={`${relocation.type}-${index}`}
-                        className="rounded-lg border border-dyn/30 bg-dyn/10 px-3 py-2 font-mono text-[11px] leading-5 text-dyn"
-                      >
-                        <p className="font-semibold">
-                          {relocation.type} · {relocation.symbol}
-                          {relocation.addend !== 0
-                            ? ` ${relocation.addend > 0 ? '+' : '−'} 0x${Math.abs(relocation.addend).toString(16)}`
-                            : ''}
-                        </p>
-                        <p className="mt-0.5 text-muted">
-                          节内偏移 0x{relocation.offset.toString(16)}（指令内 +0x
-                          {(relocation.offset - selectedInstruction.address).toString(16)}）· 占位字节{' '}
-                          <span className="text-paper/90">{placeholder}</span>
-                        </p>
-                      </div>
-                    );
-                  })}
-                  <p className="text-[12px] leading-5 text-muted">
-                    这些 0 不是最终地址。链接器在第 4 章会按重定位类型把 <span className="font-mono">S + A − P</span>{' '}
-                    写进这些占位字节（PC32 / PLT32 写 4 字节，R_X86_64_64 写 8 字节）。
-                  </p>
-                </div>
-              ) : (
-                <p className="mt-2.5 text-[12px] leading-5 text-muted">
-                  这条指令没有重定位：目标地址已在本节内确定，或完全由立即数 / 寄存器给出。
-                </p>
-              )}
-            </>
-          ) : (
-            <>
-              <p className="mt-2 text-[12px] leading-6 text-muted">
-                点击左侧 .s 指令或任意 .o 指令行，查看它的机器码字节、对应的源码行，以及（如果有）留在指令中的重定位占位。
-              </p>
-              {relatedInstructions.length > 0 ? (
-                <div className="mt-2.5" data-testid="related-instructions">
-                  <p className="font-mono text-[10px] text-muted">
-                    本行对应 {relatedInstructions.length} 条 .o 指令（点击锁定单条）：
-                  </p>
-                  <div className="mt-1 flex flex-col gap-1">
-                    {relatedInstructions.map((instruction) => (
-                      <button
-                        key={instruction.index}
-                        type="button"
-                        data-related-instruction={instruction.index}
-                        onClick={() => onSelectInstruction(instruction)}
-                        className="flex items-center gap-2 rounded-md border border-line/70 bg-ink/50 px-2 py-1 text-left font-mono text-[10.5px] text-paper/85 transition-colors hover:border-code/40 hover:text-code"
-                      >
-                        <span className="shrink-0 text-muted">{hexRaw(instruction.address, 2)}</span>
-                        <span className="min-w-0 flex-1 truncate">{instruction.asm}</span>
-                        <span className="shrink-0 text-code/80">{instruction.bytes.join(' ')}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 text-[11.5px] leading-5 text-muted">
-                  这一行没有对应的 .text 指令：数据定义会进入 .rodata / .data 等数据节；宏定义、条件编译指令与空行也不会生成机器码。
-                </p>
-              )}
-            </>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-function ComparePanel({ data }: { data: PipelineData }) {
-  const objects = data.objects;
-  const o0 = objects.O0.stats;
-  const o2 = objects.O2.stats;
-  const s0 = data.sample.artifacts.find((artifact) => artifact.path === 'pipeline/pipeline_O0.s');
-  const s2 = data.sample.artifacts.find((artifact) => artifact.path === 'pipeline/pipeline_O2.s');
-
-  const fnNames = (stats: typeof o0) => stats.functionSymbols.map((fn) => fn.name).join(' / ');
-  const textBreakdown = (stats: typeof o0) =>
-    stats.textSectionSizes.map((item) => `${item.name} ${item.size} B`).join(' + ');
-  const textSizeLabel = (stats: typeof o0) =>
-    stats.textSectionSizes.length > 1
-      ? `${stats.textSize.toString()} B（${textBreakdown(stats)}）`
-      : `${stats.textSize.toString()} B`;
-  const describeRelocs = (stats: typeof o0) => {
-    const counts = new Map<string, number>();
-    for (const entry of stats.relocationDetails) {
-      const addend =
-        entry.addend === 0
-          ? ''
-          : entry.addend > 0
-            ? ` + 0x${entry.addend.toString(16)}`
-            : ` − 0x${Math.abs(entry.addend).toString(16)}`;
-      const key = `${entry.typeName} → ${entry.symbolName}${addend}`;
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
-    return Array.from(counts.entries())
-      .map(([key, count]) => (count > 1 ? `${key} × ${count}` : key))
-      .join('、');
-  };
-  const o2Inlined = o2.inlinedContexts;
-  const plt32Gone = o0.relocationTypes.includes('R_X86_64_PLT32') && !o2.relocationTypes.includes('R_X86_64_PLT32');
-
-  return (
-    <section className="panel p-5 sm:p-6" aria-label="-O0 与 -O2 对比" data-testid="compare-panel">
-      <SectionHeading
-        eyebrow="04 · -O0 vs -O2"
-        title="-O0 与 -O2：同一份源码，不同的 .s / .o"
-        description="下面每个数字都来自当前样本的真实产物（解析后的 ELF 节、符号与重定位，以及 objdump 反汇编），不是预先写死的对比表。"
-        right={
-          <span className="mono-chip">
-            <GitCompareArrows className="h-3 w-3" aria-hidden="true" />
-            真实产物对照
-          </span>
-        }
-      />
-      <div className="mt-4 grid gap-3 lg:grid-cols-2">
-        {(['O0', 'O2'] as const).map((level) => (
-          <OptCard key={level} opt={level} object={objects[level]} />
-        ))}
-      </div>
-      <p
-        className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line/70 bg-ink/45 px-3.5 py-2.5 text-[12px] leading-5 text-muted"
-        data-testid="compare-facts"
-      >
-        <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-wider text-code">
-          <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-          读出的事实
-        </span>
-        <span>
-          -O0 有 {o0.functionSymbols.length} 个函数符号（{fnNames(o0)}）、{o0.instructionCount} 条指令、文本节{' '}
-          {textSizeLabel(o0)}、{o0.relocationCount} 条重定位（{describeRelocs(o0)}）。
-          -O2 有 {o2.functionSymbols.length} 个函数符号（{fnNames(o2)}）、{o2.instructionCount} 条指令、文本节{' '}
-          {textSizeLabel(o2)}、{o2.relocationCount} 条重定位（{describeRelocs(o2)}）。
-          {o2Inlined.length > 0 &&
-            ` objdump 在 -O2 中把 ${o2Inlined.join('、')} 标为内联上下文，因此它们不再拥有独立的函数符号与栈帧。`}
-          {plt32Gone &&
-            ' call compute 的 PLT32 消失，两条重定位都变成 global_seed 的 PC32（main 进入 .text.startup）。'}
-        </span>
-      </p>
-      <p
-        className="mt-2 rounded-xl border border-line/70 bg-ink/45 px-3.5 py-2.5 text-[12px] leading-5 text-muted"
-        data-testid="compare-s-line-note"
-      >
-        <span className="font-mono text-[10px] uppercase tracking-wider text-rodata">别被 .s 行数骗了</span>{' '}
-        .s 行数不等于代码大小：-O0 的 .s {objects.O0.assembly.lines.length} 行 / {s0?.size ?? 0} B，-O2 的 .s{' '}
-        {objects.O2.assembly.lines.length} 行 / {s2?.size ?? 0} B（-O2 带更多 .loc 与调试信息）；真正编码进 ELF 的可执行代码从{' '}
-        {textSizeLabel(o0)} 缩到 {textSizeLabel(o2)}。.s 是文本，.text 才是机器码字节。
-      </p>
-    </section>
-  );
-}
-
-function OptCard({ opt, object }: { opt: PipelineOpt; object: PipelineObjectData }) {
-  const { stats } = object;
-  return (
-    <div
-      className={clsx(
-        'rounded-xl border p-4',
-        opt === 'O0' ? 'border-line/80 bg-ink/45' : 'border-code/30 bg-code/5',
-      )}
-      data-testid={`compare-${opt}`}
-    >
-      <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[12px] font-semibold text-paper">-{opt}</p>
-        <span className="font-mono text-[10px] text-muted">
-          .s {object.assembly.lines.length} 行 · .o {object.artifact.size} B
-        </span>
-      </div>
-      <dl className="mt-3 grid grid-cols-2 gap-2 font-mono text-[11px]">
-        <div className="rounded-lg border border-line/70 bg-ink/40 px-2.5 py-2">
-          <dt className="text-[9.5px] tracking-wider text-muted">文本节</dt>
-          <dd className="mt-0.5 text-paper">{stats.textSize.toString()} B</dd>
-          <dd className="text-[10px] text-muted">
-            {stats.textSectionSizes.map((item) => `${item.name} ${item.size} B`).join(' + ')}
-          </dd>
-        </div>
-        <div className="rounded-lg border border-line/70 bg-ink/40 px-2.5 py-2">
-          <dt className="text-[9.5px] tracking-wider text-muted">指令 / 重定位</dt>
-          <dd className="mt-0.5 text-paper">
-            {stats.instructionCount} 条 / {stats.relocationCount} 条
-          </dd>
-          <dd className="text-[10px] text-muted">{stats.relocationTypes.join(' · ') || '无文本重定位'}</dd>
-        </div>
-      </dl>
-      <div className="mt-3">
-        <p className="font-mono text-[9.5px] tracking-wider text-muted">函数符号</p>
-        <div className="mt-1 flex flex-wrap gap-1.5">
-          {stats.functionSymbols.map((fn) => (
-            <span
-              key={fn.name}
-              className="rounded border border-line bg-ink/50 px-1.5 py-0.5 font-mono text-[10px] text-paper/85"
-            >
-              {fn.name} · {fn.section} · {fn.size.toString()} B
-            </span>
-          ))}
-        </div>
-        {stats.inlinedContexts.length > 0 && (
-          <p className="mt-2 font-mono text-[10.5px] text-bss">
-            内联上下文：{stats.inlinedContexts.join(' / ')}（代码被并入调用者）
-          </p>
-        )}
-      </div>
-    </div>
   );
 }

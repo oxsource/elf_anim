@@ -332,7 +332,7 @@ export function LoadWalkthrough({
       data-testid="load-walkthrough"
     >
       <SectionHeading
-        eyebrow="02 · 逐行走查"
+        eyebrow="02 · Walkthrough"
         title="跟着 tiny_flat 走一遍：从 ELF 到第一次取指"
         description="以真实 tiny_flat 为主角、hello_pie 作对照：内核校验 ELF 头、决定 load_bias、按 PT_LOAD 建立 VMA、建立初始栈与 auxv、跳到 e_entry，再跟随第一次取指走一遍缺页与 TLB。每一步的数值来自真实 ELF 与页内模型，并会同步 03 的样本与时间线步骤。"
         right={

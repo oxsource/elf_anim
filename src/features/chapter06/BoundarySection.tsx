@@ -68,7 +68,7 @@ export function BoundarySection({ data }: { data: LoaderData }) {
       data-testid="load-boundary"
     >
       <SectionHeading
-        eyebrow="09 · 数据与边界"
+        eyebrow="09 · Data & boundaries"
         title="真实产物、教学模拟与复验命令"
         description="程序头、权限、e_entry、PT_INTERP、节与入口指令字节都来自真实 ELF 与 readelf / objdump 记录；load_bias、初始栈、页表、物理帧与 TLB 是页内教学模拟。下面把来源、边界与复验方式一次说清。"
         right={

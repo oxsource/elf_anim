@@ -48,11 +48,11 @@ export const chapters: ChapterDefinition[] = [
   },
   {
     id: '03',
-    shortTitle: '编译流水线',
-    title: '从 C 到机器码：编译流水线',
+    shortTitle: '编译',
+    title: '从 C 到机器码：编译',
     question: '一行 C 如何变成带重定位的 .o？',
     summary:
-      '沿着预处理、编译、汇编、目标文件四栏，观察宏消失、字符串进入 .rodata、call 指令留下重定位占位；对比 -O0 与 -O2。',
+      '沿着预处理、编译、汇编、目标文件四栏，观察宏消失、字符串进入 .rodata、call 指令留下重定位占位；对比 -O0 与 -O2，并用完整 ELF 布局图收束。',
     highlights: ['四栏流水线', '-O0 / -O2 对比', '指令字节联动'],
     topic: '生成、链接与布局',
     lens: '编译器 / 链接器',

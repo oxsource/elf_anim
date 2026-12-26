@@ -149,11 +149,9 @@ export function PageTableLab({ layout, initialState }: Props) {
     setAccess(targets[0]?.defaultAccess ?? 'exec');
   }, [initialState, targets]);
 
-  const target: PageLabTarget = targets.find((candidate) => candidate.id === targetId) ?? targets[0];
-  const previewWalk = useMemo(
-    () => walkPageTable(state.root, target.va),
-    [state.root, target.va],
-  );
+  const target: PageLabTarget =
+    targets.find((candidate) => candidate.id === targetId) ?? targets[0];
+  const previewWalk = useMemo(() => walkPageTable(state.root, target.va), [state.root, target.va]);
   const displayWalk = last ? (last.walkAfter ?? last.walkBefore) : previewWalk;
   const walkLabel = last
     ? last.outcome === 'tlb-hit'
@@ -190,11 +188,15 @@ export function PageTableLab({ layout, initialState }: Props) {
   const outcomeMeta = last ? OUTCOME_META[last.outcome] : undefined;
 
   return (
-    <section className="panel overflow-hidden" data-testid="page-lab" aria-labelledby="page-lab-title">
+    <section
+      className="panel overflow-hidden"
+      data-testid="page-lab"
+      aria-labelledby="page-lab-title"
+    >
       <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3.5 sm:px-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <p className="eyebrow">04 · 页表走查与 TLB</p>
+            <p className="eyebrow">04 · Page table & TLB</p>
             <h2 id="page-lab-title" className="mt-1 text-[17px] font-semibold text-paper">
               页表走查与 TLB 实验室
             </h2>
@@ -226,7 +228,7 @@ export function PageTableLab({ layout, initialState }: Props) {
       <div className="grid gap-4 p-4 sm:p-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
         <div className="space-y-3">
           <div>
-            <p className="eyebrow text-[10px]">1 · 选择目标页</p>
+            <p className="eyebrow text-[10px]">1 · Target page</p>
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {targets.map((item) => (
                 <button
@@ -254,7 +256,7 @@ export function PageTableLab({ layout, initialState }: Props) {
 
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
             <div>
-              <p className="eyebrow text-[10px]">2 · 访问类型</p>
+              <p className="eyebrow text-[10px]">2 · Access type</p>
               <div
                 role="group"
                 aria-label="访问类型"
@@ -291,7 +293,9 @@ export function PageTableLab({ layout, initialState }: Props) {
 
           <p className="rounded-xl border border-line/80 bg-ink/45 px-3 py-2.5 text-[11.5px] leading-5 text-muted">
             <span className="text-paper/85">动手试试：</span>
-            对“入口代码页”再点一次取指 → TLB 命中；对“只读数据页”选择写入 → 先缺页装入只读页，再触发保护错误（P=1）；对“数据页”选择取指 → NX 拒绝执行；对“初始栈页”写入 → PTE 已存在，TLB 未命中但无需补页。
+            对“入口代码页”再点一次取指 → TLB 命中；对“只读数据页”选择写入 →
+            先缺页装入只读页，再触发保护错误（P=1）；对“数据页”选择取指 → NX
+            拒绝执行；对“初始栈页”写入 → PTE 已存在，TLB 未命中但无需补页。
           </p>
         </div>
 
@@ -326,7 +330,9 @@ export function PageTableLab({ layout, initialState }: Props) {
                   {last.frame && (
                     <div>
                       <dt className="inline text-muted">新帧 </dt>
-                      <dd className="inline">#{last.frame.index} · {hexPad(last.frame.physBase, 12)}</dd>
+                      <dd className="inline">
+                        #{last.frame.index} · {hexPad(last.frame.physBase, 12)}
+                      </dd>
                     </div>
                   )}
                   {last.physAddr !== undefined && (
@@ -352,15 +358,20 @@ export function PageTableLab({ layout, initialState }: Props) {
 
           <div className="grid gap-2 sm:grid-cols-2">
             <div className="rounded-xl border border-line/80 bg-ink/45 px-3 py-2">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">CPU 页表根</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                CPU 页表根
+              </p>
               <p className="mt-1 font-mono text-[11.5px] text-paper">
                 cr3 = {hexPad(state.root.physBase)} · PML4 项 {state.root.entries.length}
               </p>
             </div>
             <div className="rounded-xl border border-line/80 bg-ink/45 px-3 py-2">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">已分配页表 / 物理帧</p>
+              <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+                已分配页表 / 物理帧
+              </p>
               <p className="mt-1 font-mono text-[11.5px] text-paper">
-                表页 {Number((state.nextTablePhys - state.root.physBase) / 0x1000n)} · 帧 {state.frames.length} · TLB {state.tlb.length}/{TLB_CAPACITY}
+                表页 {Number((state.nextTablePhys - state.root.physBase) / 0x1000n)} · 帧{' '}
+                {state.frames.length} · TLB {state.tlb.length}/{TLB_CAPACITY}
               </p>
             </div>
           </div>
@@ -386,13 +397,20 @@ export function PageTableLab({ layout, initialState }: Props) {
         </div>
         {last && last.outcome === 'demand-fault' && (
           <p className="mt-2 font-mono text-[10.5px] text-muted" data-testid="walk-before-summary">
-            缺页前走查：{last.walkBefore.failedAt ?? 'PT'} 处表项不存在（P=0）→ 内核分配 {last.frame ? '物理帧 #' + last.frame.index : '页面'} 并补齐页表 → 重试走查（上方 4 级全部 Present）。
+            缺页前走查：{last.walkBefore.failedAt ?? 'PT'} 处表项不存在（P=0）→ 内核分配{' '}
+            {last.frame ? '物理帧 #' + last.frame.index : '页面'} 并补齐页表 → 重试走查（上方 4
+            级全部 Present）。
           </p>
         )}
         {last && last.outcome === 'protection-fault' && (
           <p className="mt-2 font-mono text-[10.5px] text-danger" data-testid="walk-before-summary">
-            访问前走查：{last.walkBefore.present ? `PTE 已存在（帧 #${last.walkBefore.frameIndex ?? '?'}）` : `${last.walkBefore.failedAt ?? 'PT'} 处表项缺失（P=0）`}
-            {last.walkAfter ? ' → 缺页处理已补齐页表与物理帧，但权限位仍不允许本次访问。' : ' → 权限位不允许本次访问，TLB 与页表不变。'}
+            访问前走查：
+            {last.walkBefore.present
+              ? `PTE 已存在（帧 #${last.walkBefore.frameIndex ?? '?'}）`
+              : `${last.walkBefore.failedAt ?? 'PT'} 处表项缺失（P=0）`}
+            {last.walkAfter
+              ? ' → 缺页处理已补齐页表与物理帧，但权限位仍不允许本次访问。'
+              : ' → 权限位不允许本次访问，TLB 与页表不变。'}
           </p>
         )}
       </div>
@@ -406,7 +424,10 @@ export function PageTableLab({ layout, initialState }: Props) {
             </span>
           </h3>
           <div className="mt-2 overflow-x-auto rounded-xl border border-line/70 bg-ink/45">
-            <table className="w-full border-collapse text-left font-mono text-[10.5px]" data-testid="tlb-table">
+            <table
+              className="w-full border-collapse text-left font-mono text-[10.5px]"
+              data-testid="tlb-table"
+            >
               <thead className="bg-surface-2/70 text-[9.5px] uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">页 VA（VPN）</th>
@@ -448,7 +469,10 @@ export function PageTableLab({ layout, initialState }: Props) {
             </span>
           </h3>
           <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line/70 bg-ink/45">
-            <table className="w-full border-collapse text-left font-mono text-[10.5px]" data-testid="frames-table">
+            <table
+              className="w-full border-collapse text-left font-mono text-[10.5px]"
+              data-testid="frames-table"
+            >
               <thead className="sticky top-0 bg-surface-2/90 text-[9.5px] uppercase tracking-wider text-muted">
                 <tr>
                   <th className="px-3 py-2 font-medium">帧</th>
@@ -483,10 +507,12 @@ export function PageTableLab({ layout, initialState }: Props) {
       </div>
 
       <p className="border-t border-line/70 px-4 py-3 text-[11px] leading-5 text-muted sm:px-5">
-        边界说明：TLB 在这里被简化为一个 8 项统一缓存（真实 CPU 有分开的 iTLB / dTLB、多级结构与替换策略）；
+        边界说明：TLB 在这里被简化为一个 8 项统一缓存（真实 CPU 有分开的 iTLB /
+        dTLB、多级结构与替换策略）；
         页表页与物理帧地址是教学编号，不对应真实机器物理内存；缺页处理一步完成，不逐行复刻内核源码。可用
-        <span className="font-mono text-paper/80"> readelf -l</span> 与{" "}
-        <span className="font-mono text-paper/80">/proc/&lt;pid&gt;/maps</span> 观察真实系统的权限与偏移。
+        <span className="font-mono text-paper/80"> readelf -l</span> 与{' '}
+        <span className="font-mono text-paper/80">/proc/&lt;pid&gt;/maps</span>{' '}
+        观察真实系统的权限与偏移。
       </p>
     </section>
   );

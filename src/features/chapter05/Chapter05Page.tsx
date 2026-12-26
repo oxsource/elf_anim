@@ -95,7 +95,7 @@ function LayoutSandboxSection({
     <div className="space-y-4" data-testid="layout-sandbox">
       <section className="panel overflow-hidden p-5 sm:p-6" aria-label="布局沙盘：一份真实脚本">
         <SectionHeading
-          eyebrow="03 · 布局沙盘"
+          eyebrow="03 · Layout sandbox"
           title="一份 link_flat.ld：变量、对齐与段逐条看"
           description="不再并列多份脚本：把这一份真实 link_flat.ld 拆成五组语句，点击脚本行或特性卡片，对照它写入 tiny_flat 的节地址、文件偏移、权限与入口；下方布局流程会按脚本顺序逐步放置输出节。"
           right={
@@ -113,8 +113,11 @@ function LayoutSandboxSection({
           真实产物：<span className="font-mono text-paper/85">tiny.S</span>、
           <span className="font-mono text-paper/85">tiny.o</span>、{' '}
           <span className="font-mono text-paper/85">link_flat.ld</span> 与{' '}
-          <span className="font-mono text-paper/85">tiny_flat</span> 的节头 / 程序头、真实运行输出。教学模拟：按{' '}
-          <span className="font-mono text-paper/85">MEMORY / SECTIONS / PHDRS / . / ALIGN / NOLOAD</span>{' '}
+          <span className="font-mono text-paper/85">tiny_flat</span> 的节头 /
+          程序头、真实运行输出。教学模拟：按{' '}
+          <span className="font-mono text-paper/85">
+            MEMORY / SECTIONS / PHDRS / . / ALIGN / NOLOAD
+          </span>{' '}
           的教学子集预测，并与真实 <span className="font-mono text-paper/85">readelf -S -l</span>{' '}
           逐字段一致；页面不在浏览器里运行 GNU ld。
         </p>
@@ -145,9 +148,12 @@ function LayoutSandboxSection({
 
       <section className="panel overflow-hidden" aria-label="输出节与程序头表">
         <div className="border-b border-line/70 bg-surface-2/60 px-4 py-3">
-          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">输出节与程序头表</p>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-code">
+            输出节与程序头表
+          </p>
           <p className="mt-0.5 text-[12px] text-muted">
-            教学模拟输出节（VMA / LMA / 大小 / 权限 / 偏移）与程序头表；用于和真实 readelf -S -l 对照。
+            教学模拟输出节（VMA / LMA / 大小 / 权限 / 偏移）与程序头表；用于和真实 readelf -S -l
+            对照。
           </p>
         </div>
         <div className="space-y-4 p-4">
@@ -159,7 +165,8 @@ function LayoutSandboxSection({
             data-testid="comparison-details"
           >
             <summary className="cursor-pointer select-none px-3.5 py-2.5 text-[12px] font-medium text-paper marker:text-code">
-              逐字段对照：{comparison.matched} / {comparison.total} 项一致（{data.reals.flat.artifact.path}）
+              逐字段对照：{comparison.matched} / {comparison.total} 项一致（
+              {data.reals.flat.artifact.path}）
             </summary>
             <div className="max-h-72 overflow-auto border-t border-line/60">
               <table className="w-full border-collapse text-left font-mono text-[10.5px]">
@@ -174,12 +181,17 @@ function LayoutSandboxSection({
                 </thead>
                 <tbody>
                   {comparison.checks.map((check, index) => (
-                    <tr key={`${check.group}-${check.label}-${index}`} className="border-t border-line/40">
+                    <tr
+                      key={`${check.group}-${check.label}-${index}`}
+                      className="border-t border-line/40"
+                    >
                       <td className="px-3 py-1.5 text-muted">{check.group}</td>
                       <td className="px-3 py-1.5 text-paper/85">{check.label}</td>
                       <td className="px-3 py-1.5 text-code">{check.simulated}</td>
                       <td className="px-3 py-1.5 text-rodata">{check.real}</td>
-                      <td className={clsx('px-3 py-1.5', check.match ? 'text-rodata' : 'text-danger')}>
+                      <td
+                        className={clsx('px-3 py-1.5', check.match ? 'text-rodata' : 'text-danger')}
+                      >
                         {check.match ? '✓' : '✗'}
                       </td>
                     </tr>
@@ -234,8 +246,8 @@ function SimulationSummary({
           </span>
         </div>
         <p className="mt-1.5 text-[12px] leading-5 text-muted">
-          MEMORY + SECTIONS + 显式 PHDRS：.text（R-E）/ .rodata（R--）/ .data + .bss（RW-）三个 PT_LOAD
-          各自按页对齐；变量 . 与 ALIGN(0x1000) 决定地址，PHDRS 决定权限。
+          MEMORY + SECTIONS + 显式 PHDRS：.text（R-E）/ .rodata（R--）/ .data + .bss（RW-）三个
+          PT_LOAD 各自按页对齐；变量 . 与 ALIGN(0x1000) 决定地址，PHDRS 决定权限。
         </p>
       </div>
 
@@ -257,7 +269,10 @@ function SimulationSummary({
       </div>
 
       {command && (
-        <details className="rounded-xl border border-line/70 bg-ink/45" data-testid="sandbox-command">
+        <details
+          className="rounded-xl border border-line/70 bg-ink/45"
+          data-testid="sandbox-command"
+        >
           <summary className="cursor-pointer select-none px-3.5 py-2.5 text-[12px] font-medium text-paper/90">
             真实链接命令
           </summary>
@@ -273,7 +288,9 @@ function SimulationSummary({
 function SectionsTable({ simulation }: { simulation: SimulationResult }) {
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-wider text-muted">输出节（教学模拟）</p>
+      <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+        输出节（教学模拟）
+      </p>
       <div className="mt-1.5 overflow-x-auto rounded-xl border border-line/70">
         <table
           className="w-full min-w-[640px] border-collapse text-left font-mono text-[10.5px]"
@@ -309,7 +326,8 @@ function SectionsTable({ simulation }: { simulation: SimulationResult }) {
                 </td>
                 <td className="px-3 py-2 text-paper/85">{hexPad(section.size)}</td>
                 <td className="px-3 py-2 text-muted">
-                  <span className="text-paper/85">{pfLabel(section.pfFlags)}</span> · {section.pfFlags}
+                  <span className="text-paper/85">{pfLabel(section.pfFlags)}</span> ·{' '}
+                  {section.pfFlags}
                 </td>
                 <td className="px-3 py-2 text-muted">
                   {section.nobits ? '—（NOBITS 不占文件）' : hexPad(section.offset, 8)}
@@ -326,7 +344,9 @@ function SectionsTable({ simulation }: { simulation: SimulationResult }) {
         </table>
       </div>
       <p className="mt-1.5 font-mono text-[9.5px] leading-4 text-muted">
-        注意：对照逐项检查输出节的 addr / size / offset 与程序头全部字段（p_paddr 即 LMA，p_flags 即权限）；.bss 的 sh_offset 在 GNU ld 中只是占位值（不占文件字节），tiny_flat 与模拟一致，但它的语义不是文件内容偏移。
+        注意：对照逐项检查输出节的 addr / size / offset 与程序头全部字段（p_paddr 即 LMA，p_flags
+        即权限）；.bss 的 sh_offset 在 GNU ld 中只是占位值（不占文件字节），tiny_flat
+        与模拟一致，但它的语义不是文件内容偏移。
       </p>
     </div>
   );
@@ -335,7 +355,9 @@ function SectionsTable({ simulation }: { simulation: SimulationResult }) {
 function SegmentsTable({ simulation }: { simulation: SimulationResult }) {
   return (
     <div>
-      <p className="font-mono text-[10px] uppercase tracking-wider text-muted">程序头表（教学模拟）</p>
+      <p className="font-mono text-[10px] uppercase tracking-wider text-muted">
+        程序头表（教学模拟）
+      </p>
       <div className="mt-1.5 overflow-x-auto rounded-xl border border-line/70">
         <table
           className="w-full min-w-[700px] border-collapse text-left font-mono text-[10.5px]"
@@ -368,7 +390,9 @@ function SegmentsTable({ simulation }: { simulation: SimulationResult }) {
                     {segment.typeName}
                   </span>
                   {segment.note && (
-                    <span className="mt-0.5 block text-[9px] font-sans text-muted">{segment.note}</span>
+                    <span className="mt-0.5 block text-[9px] font-sans text-muted">
+                      {segment.note}
+                    </span>
                   )}
                 </td>
                 <td className="px-2.5 py-2">
@@ -450,7 +474,7 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
   return (
     <section className="panel p-5 sm:p-6" aria-label="链接脚本与版本脚本对照">
       <SectionHeading
-        eyebrow="04 · 链接脚本 ≠ 版本脚本"
+        eyebrow="04 · Linker script vs version script"
         title="链接控制脚本 ≠ 版本脚本：一张表看清区别"
         description="两者都交给 GNU ld，但一个用 -T 决定地址与段，一个用 --version-script 决定共享库导出哪些符号、带什么版本名。"
         right={<span className="mono-chip">真实文件对照</span>}
@@ -474,7 +498,10 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
           <tbody>
             {VERSION_TABLE_ROWS.map((row) => (
               <tr key={row.label} className="border-t border-line/50 align-top">
-                <th scope="row" className="px-3 py-2 font-mono text-[10.5px] font-medium text-muted">
+                <th
+                  scope="row"
+                  className="px-3 py-2 font-mono text-[10.5px] font-medium text-muted"
+                >
                   {row.label}
                 </th>
                 <td className="px-3 py-2 break-words leading-5 text-paper/85">{row.control}</td>
@@ -501,7 +528,10 @@ function VersionScriptContrast({ versionScript }: { versionScript?: string }) {
         </Link>
       </div>
       {versionScript && (
-        <details className="mt-3 rounded-xl border border-line/70 bg-ink/45" data-testid="version-script-source">
+        <details
+          className="mt-3 rounded-xl border border-line/70 bg-ink/45"
+          data-testid="version-script-source"
+        >
           <summary className="cursor-pointer select-none px-3.5 py-2.5 text-[12px] font-medium text-paper/90">
             真实版本脚本原文（src/greet/greet.map）
           </summary>

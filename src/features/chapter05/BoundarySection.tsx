@@ -51,7 +51,7 @@ export function BoundarySection({ data }: { data: TinyScriptData }) {
       data-testid="layout-boundary"
     >
       <SectionHeading
-        eyebrow="05 · 数据与边界"
+        eyebrow="05 · Data & boundaries"
         title="真实产物、教学模拟与复验命令"
         description="本章只用一组真实案例：tiny.S + tiny.o + link_flat.ld → tiny_flat。源码、脚本、产物、运行输出与 readelf 记录都来自固定 Ubuntu 24.04 容器里的真实构建；布局沙盘按教学子集预测，并逐字段与真实 readelf -S -l 对照。"
         right={

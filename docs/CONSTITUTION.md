@@ -50,7 +50,7 @@
 
 **编号与标题**：
 
-- 章节内小节统一用 `01 · Overview`、`02 · 逐行走查`、`03 · 四栏联动`、`04 · ...`、`05 · 数据与边界`、`06 · Wrap-up` 这类 `SectionHeading` 结构（eyebrow + 标题 + 描述 + 右侧 chip）；同一页不出现重复编号，列 / 阶段标签使用阶段名（如“预处理 .i”“编译 .s”“汇编 .o”），不与章节小节编号冲突。
+- 章节内小节统一用 `01 · Overview`、`02 · Module puzzle`、`03 · Source to ELF`、`04 · ...`、`05 · Wrap-up` 这类 `SectionHeading` 结构（eyebrow + 标题 + 描述 + 右侧 chip）；一级小节 eyebrow 统一使用英文（编号 + 简短英文标题），标题 / 描述 / 正文保持中文；同一页不出现重复编号，列 / 阶段标签使用阶段名（如“预处理 .i”“编译 .s”“汇编 .o”），不与章节小节编号冲突。
 - 中文为主，必要时保留精确英文术语（section / segment / relocation / linemarker 等）；标题简洁、问题导向，避免堆砌内部实现词。
 - 每章开头回答“这一章解决什么问题”，每章结尾回答“下一步是什么”。不要把章节写成孤立工具页。
 
@@ -82,19 +82,29 @@
 - `.bss` 为只读真实数据说明：真实磁盘 / 内存 / `PT_LOAD` 组成条、历史（IBM 704 `Block Started by Symbol` → ELF `SHT_NOBITS`）与作用；不提供模拟滑杆。
 - 符号与重定位面板、数据与边界、双路线小结 + 三条清单 + 下一章 CTA（`/ch/03`）。
 
-### 第 3 章（编译流水线）
+### 第 3 章（编译）
 
-- 小节顺序：`01 Overview → 02 逐行走查 → 03 四栏联动 → 04 -O0 vs -O2 → 05 数据与边界 → 06 Wrap-up`（引导走查在自由联动之前）。
-- 总览用四阶段卡（预处理 → 编译 → 汇编 → 链接留给第 4 章）+ 真实 `pipeline_O0.o` 的“C 里的东西 → ELF 落点”卡片；明确 `.o` 是 `ET_REL`、无程序头、`sh_addr = 0`。
-- 六步走查（C 源码 → `.i` → `.s` → `.o` → 数据 → 重定位）使用真实 helper L20、数据落点与 `global_seed` / `compute` 重定位；步骤卡高度固定（≥1280px 460px、768–1279px 540px、640–767px 590px、<640px 820px）；切换步骤同步四栏并切回 `-O0`。
-- 四栏联动列标题使用阶段名（C 源码 / 预处理 .i / 编译 .s / 汇编 .o）；默认锁定 L20 首条真实指令；取消锁定时列出该行关联 `.o` 指令；原始 `.i` 模式解释 linemarkers；选中项在各列内自动居中滚动；`.o` 列可跳转第 2 章对照节与符号。
-- `-O0 / -O2` 对比必须给出真实重定位明细、文本节拆分与 `.s` 行数提醒；数据与边界提供 5 条真实构建命令与 `__OPTIMIZE__` 共用 `.i` 前提；小结包含链路卡、落点汇总、三条清单与 `/ch/04` CTA。
+- 小节顺序：`01 · Overview → 02 · Source linkage → 03 · ELF layout → 04 · Wrap-up`；一级小节 eyebrow 使用英文。不再单设独立的 `-O0 vs -O2`、`Data & boundaries` 小节与 `当前选择` 面板。
+- 总览用四阶段卡（预处理 → 编译 → 汇编 → 链接留给第 4 章）+ 真实 `pipeline_O0.o` 的 `ET_REL` 事实条；明确 `.o` 是 `ET_REL`、无程序头、`sh_addr = 0`、22 个有效节。不再单设“C 里的东西 → ELF 落点”卡片或 `pipeline.c` Source map 面板。
+- `02 · Source linkage` 标题 `点一行 C，追到 .s 与 .o 字节`，描述不点明“四栏联动”，由用户点击后自行观察各列同步；移除独立 `SelectionPanel`（当前选择 / 源码行详情 / .o 指令详情面板）。点击源码行或 `.s` / `.o` 指令直接在四列中同步高亮、标记关联指令并滚动到视野；`.o` 列可跳第 2 章文件地图。列标题使用阶段名（C 源码 / 预处理 .i / 编译 .s / 汇编 .o）；默认锁定 L20 首条真实指令；取消锁定时以 `data-related` 高亮相关指令；原始 `.i` 模式解释 linemarkers；`-O0 / -O2` 在 02 内切换并在 `.s` / `.o` 列直接对照。
+- `03 · ELF layout` 是真实编译产物布局总览 `ElfLayoutSection`：左侧 `文件布局` 按文件偏移列出 ELF 头（64 B）、真实 `pipeline_O0.o` 的全部 22 个节（含 `.text` / `.rodata` / `.data` / `.bss` / `.rela.text` / `.symtab` / `.strtab` / `.debug_*` 等，标出偏移 / 大小 / 类型 / 权限 / NOBITS，必要时补对齐间隙）与节头表（23 项 × 64 B，位于 `e_shoff`），覆盖从 0 到文件末尾的完整字节范围；右侧 `内存视图` 标明 `ET_REL`、`e_phoff = 0` / 无程序头 / 无 PT_LOAD、所有节 `sh_addr = 0`，列出 5 个 `SHF_ALLOC` 节（`.text` / `.rodata` / `.data` / `.bss` / `.note.gnu.property`）的大小条与真实符号节内偏移（`helper @ 0x0`、`compute @ 0x19`、`main @ 0x56`、`banner @ 0x0`、`global_seed @ 0x0`），并列出不进入内存的节；底部总结链接器后续接管。所有数字来自真实 ELF 解析。
+- `04 · Wrap-up` 精简为三张阶段总结卡（预处理 / 编译 / 汇编）与 `/ch/04` CTA；不展示“代码与数据在 ELF 里的落点”六张卡、三条清单或单独数据边界小节。
+
+### 第 4 章（静态链接）
+
+- 小节顺序：`01 · Overview → 02 · Module puzzle（静态三栏拼接流程） → 03 · Source to ELF → 04 · Symbol resolution（并列三列流程动画） → 05 · Relocation（三种经典类型流程） → 06 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；先整体（模块如何拼成 calc）再细节（源码到 ELF 四栏、符号决议与重定位）。不再单设“合并输入节与布局”“数据与边界”“输出 ELF 落点”小节。
+- `01 Overview` 用承接第 3 章的桥接、输出 `calc` 真实事实条（大小 / `ET_EXEC` / `e_entry` / 程序头 / 退出码 / RW PT_LOAD 尾部）与“链接器读什么 / 写什么”卡建立全貌；不再把源码去向或源码到 ELF 对照塞进 Overview。
+- `02 · Module puzzle` 是 `ModuleFlow` 静态三栏拼接流程图（`buildModulePuzzle` 纯函数派生，不使用分步按钮 / 播放 / 自动切换 / 同步状态，也不再加独立的“归档抽取与输入顺序”实验模块）：左栏是真实输入模块（`start.o` / `main.o` / `add.o` 与 `libcalc.a` 抽取 `mul.o`、跳过 `log.o`）及其贡献的节拼图片段（`_start 15 B` / `main 83 B` / `calc_add 24 B` / `calc_mul 53 B`、`"zero" / "one" / "two" 13 B`、`names 24 B`、`calc_accumulator 4 B`）；中栏是链接器处理结果——符号决议唯一提供者、同名输入节合并（地址 / 大小 / 来自哪些模块）与重定位校验（8 条、真实 8/8、教学 6/8）；右栏是最终 `calc` 的输出节（`.text` / `.rodata` / `.data` / `.bss`，带地址、大小、类型与拼图片段）与 ELF 事实（12136 B、`ET_EXEC`、`e_entry 0x401000`、4 个 `PT_LOAD`、退出码 126）。不使用 `@framer-motion` 位移动画，所有关系同时可见；归档只作为流程图中的事实“抽取 `mul.o` / 跳过 `log.o`”。模块拼图已直观呈现同名节合并，因此不再单设布局对照实验区。
+- `03 · Source to ELF` 是细节工作台 `CalcLineageWorkbench`（小节 eyebrow 为 `03 · Source to ELF`，标题 `源码到 ELF：calc 静态链接四栏对照`，不另设 SourceMap 标签页与静态四步卡片）：四栏为 `01 源码与输入对象` → `02 归档与符号决议` → `03 合并输入节与布局` → `04 应用重定位`；不用箭头 / 序号 / 缩进，改用共享节色左条（`.text` / `.rodata` / `.data` / `.bss`）、同名符号 chip 与相同字段值表达关联；上方文件标签切换真实 `src/calc/*.c|*.S`，点源码行或文件标签四栏同步；第 1 栏保留真实源码与行号、.o 对象定义 / 引用摘要；第 2 栏以 ELF 结构字段展示归档与符号（`ar` + 输入 / 输出 `Elf64_Sym` 的 `st_name / st_info / st_shndx / st_value / st_size / defined_in / reloc_from`）；第 3 栏以 `Elf64_Shdr`（`sh_type / sh_flags / sh_addr / sh_offset / sh_size / sh_addralign`，标题带教学基址与差值）+ `Elf64_Phdr` + `calc.map` 贡献行展示布局；第 4 栏展示输出符号真实字节与每条 `Elf64_Rela`（`r_offset（含 P）/ r_info（含符号名与类型）/ r_addend / placeholder / teaching / real`，`log.c` 显示归档跳过、无输出节与字节）。数据来自 `calcLineage.ts` 纯函数。
+- `04 · Symbol resolution` 是 `SymbolResolutionFlow`：三种情况**并列三列**（`xl:grid-cols-3`，更窄堆叠），不在三者间切换；每列是一张竖向流程卡片“输入定义（真实对象与 `calc_pick = WEAK/GLOBAL`）→ 连接线 → 链接器选择（强定义获胜 / 弱定义被选中 / 多个强定义冲突）→ 连接线 → 最终输出（真实 `calc_weak` / `calc_strong` 符号绑定与退出码，或真实 `ld` 报错）”，卡片内给出对应真实产物校验与命令；使用 `@framer-motion` 小圆点沿连接线循环移动演示流向，连接延迟随列错开，`prefers-reduced-motion` 下不渲染移动圆点，仅保留静态流程图与文本；数据来自 `simulateSymbolResolution` 与真实 `.symtab` / 运行记录。
+- `05 · Relocation` 是 `RelocationFlow`：以 `R_X86_64_PLT32`（`start.o` 的 `main − 0x4`）、`R_X86_64_PC32`（`main.o` 的 `calc_accumulator − 0x4`）、`R_X86_64_64`（`main.o` 的 `.data` 绝对地址）三种经典类型各一条为例，三列并列；每列只保留 `汇编片段` 与 `代入公式` 两块，两块均使用 `rounded-xl border border-line/70 bg-ink/50` 内层框以保持清晰区分：① `汇编片段` 只显示附近 4 行真实汇编 / `.quad` 伪指令（地址 + 字节 + 指令，目标行整行背景高亮，`.text` 用 `bg-code/10`、`.data` 用 `bg-data/10`，目标字节同节色高亮），不显示对象 / 节 / 占位 / 说明；② `代入公式` 先显示单色规则 `S + A − P`（或 `S + A`），再用一行具体数值代入，最终结果用 `text-rodata` 独立颜色突出；S / A / P 不再分色。不再保留第三条结果块、逐条列表、应用按钮或单条补丁面板；顶部 `patch-summary` 汇总真实字节校验 8 / 8。数据来自 `data` / `patches` / `realChecks`。
+- `06 · Wrap-up` 只保留两张总结卡：`符号决议`（强覆盖弱、只有弱定义、重复强定义三类结果与真实退出码）与`重定位`（两种公式、8 条数量、`start.o` / `main.o` 的关键写入字节与 `8 / 8` 真实字节校验），并给出 `/ch/05` CTA；不再展示“输出 ELF 里的落点”六张卡、三条清单或旧布局对照数字。
 
 ### 通用交互与响应式
 
 - **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。
 - 桌面宽度 1440 / 1280 / 1024 / 768px 必须无页面级横向溢出，面板、列、图例与卡片均无横向溢出；500px 等窄屏至少不横向溢出（专项移动端交互可按用户要求暂缓，但不能破坏布局）。标签背景必须完整包住文字。
-- **源码映射组件**：优先复用 `src/components/SourceMap.tsx`（文件标签页 + 行号源码 + 落点卡片 + 行 / 卡片双向选中）；源码文本经 `loadSourceText()` / `useSampleSource()` 从 `public/samples/src/...` 读取，真实地址、大小、段字段由 ELF 解析结果或 manifest 推导，禁止把源码写死在组件里。
+- **源码映射组件**：优先复用 `src/components/SourceMap.tsx`（文件标签页 + 行号源码 + 落点卡片 + 行 / 卡片双向选中）；第 4 章 `03 · Source to ELF` 使用 `CalcLineageWorkbench`（按第 3 章联动形式，四栏为源码与输入对象 / 归档与符号决议 / 合并输入节与布局 / 应用重定位，数据由 `calcLineage.ts` 从真实产物与纯函数推导）；源码文本经 `loadSourceText()` / `useSampleSource()` 从 `public/samples/src/...` 读取，真实地址、大小、段字段由 ELF 解析结果或 manifest 推导，禁止把源码写死在组件里。
 - 键盘可达：按钮可聚焦、焦点样式可见、步骤按钮带 `aria-current`，滚动区域 / 地图带 `aria-label`；输入框、下拉框、文本域内不拦截全局按键。
 - 自动滚动只滚动所在列 / 容器，不滚动页面；选择变化时可居中显示选中行，避免“高亮了但看不见”。
 - `prefers-reduced-motion` 下禁用自动播放与平滑滚动，仍可手动操作。

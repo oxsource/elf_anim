@@ -435,7 +435,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     id: 'source',
     phase: 'source',
     chapterId: '03',
-    chapterLabel: '第 3 章 · 编译流水线',
+    chapterLabel: '第 3 章 · 编译',
     chapterHref: '/ch/03',
     title: '一行 C：puts("Hello from ELF!")',
     layer: 'real',
@@ -444,7 +444,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     realBasis:
       'src/hello/hello.c 的真实源码；manifest 中 hello 的构建命令（gcc -g -O0 … -Wl,--build-id=sha1）',
     chapterPrompt:
-      '第 3 章用独立样本 src/pipeline/pipeline.c 展示四栏编译流水线；hello 源码 src/hello/hello.c 的编译产物是 hello/hello.o。',
+      '第 3 章用独立样本 src/pipeline/pipeline.c 展示四栏编译对照；hello 源码 src/hello/hello.c 的编译产物是 hello/hello.o。',
     file: {
       heading: '文件面板 · 源码文本',
       subtitle: 'src/hello/hello.c',
@@ -488,7 +488,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     id: 'compile',
     phase: 'compile',
     chapterId: '03',
-    chapterLabel: '第 3 章 · 编译流水线',
+    chapterLabel: '第 3 章 · 编译',
     chapterHref: '/ch/03?artifact=pipeline%2Fpipeline_O0.s',
     title: '预处理与汇编：宏消失，call 留下占位',
     layer: 'real',
@@ -543,7 +543,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     id: 'object',
     phase: 'compile',
     chapterId: '03',
-    chapterLabel: '第 3 章 · 编译流水线',
+    chapterLabel: '第 3 章 · 编译',
     chapterHref: '/ch/03?artifact=hello%2Fhello.o',
     title: 'hello.o：ET_REL 与 .rela.text 两条重定位',
     layer: 'real',

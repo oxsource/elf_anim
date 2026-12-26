@@ -51,7 +51,7 @@ export type SourceMapFile = {
  * cards stay in sync when either side is clicked.
  */
 export function SourceMap({
-  eyebrow = '源码去向',
+  eyebrow = 'Source map',
   title,
   description,
   files,
@@ -69,12 +69,12 @@ export function SourceMap({
     () => files.find((file) => file.id === defaultFileId)?.id ?? files[0]?.id ?? '',
   );
   const [selectedId, setSelectedId] = useState(
-    () => files.find((file) => file.id === defaultFileId)?.items[0]?.id ?? files[0]?.items[0]?.id ?? '',
+    () =>
+      files.find((file) => file.id === defaultFileId)?.items[0]?.id ?? files[0]?.items[0]?.id ?? '',
   );
   const activeFile = files.find((file) => file.id === activeFileId) ?? files[0];
   if (!activeFile) return null;
-  const activeItem =
-    activeFile.items.find((item) => item.id === selectedId) ?? activeFile.items[0];
+  const activeItem = activeFile.items.find((item) => item.id === selectedId) ?? activeFile.items[0];
 
   const chooseFile = (file: SourceMapFile) => {
     setActiveFileId(file.id);
@@ -85,9 +85,7 @@ export function SourceMap({
     activeFile.items
       .filter((item) => lineNumber >= item.lineStart && lineNumber <= item.lineEnd)
       .sort(
-        (a, b) =>
-          a.lineEnd - a.lineStart - (b.lineEnd - b.lineStart) ||
-          a.lineStart - b.lineStart,
+        (a, b) => a.lineEnd - a.lineStart - (b.lineEnd - b.lineStart) || a.lineStart - b.lineStart,
       )[0];
 
   const body = activeFile.source.replace(/\n$/, '').split('\n');
@@ -184,7 +182,9 @@ export function SourceMap({
                   <span
                     className={clsx(
                       'min-w-0 flex-1 whitespace-pre-wrap break-words',
-                      active ? TONE_CHIP[owner.tone].split(' ').slice(2).join(' ') : 'text-paper/85',
+                      active
+                        ? TONE_CHIP[owner.tone].split(' ').slice(2).join(' ')
+                        : 'text-paper/85',
                     )}
                   >
                     {line.length > 0 ? line : ' '}
@@ -219,7 +219,15 @@ export function SourceMap({
                       TONE_CHIP[item.tone],
                     )}
                   >
-                    {item.tone === 'code' ? '.text' : item.tone === 'symbols' ? '符号' : item.tone === 'dyn' ? '重定位' : item.tone === 'debug' ? '调试' : `.${item.tone}`}
+                    {item.tone === 'code'
+                      ? '.text'
+                      : item.tone === 'symbols'
+                        ? '符号'
+                        : item.tone === 'dyn'
+                          ? '重定位'
+                          : item.tone === 'debug'
+                            ? '调试'
+                            : `.${item.tone}`}
                   </span>
                   <span className="min-w-0 font-mono text-[11px] font-semibold text-paper">
                     {item.title}
@@ -243,7 +251,9 @@ export function SourceMap({
               className="rounded-xl border border-line/70 bg-ink/45 px-3 py-2 text-[11.5px] leading-5 text-muted"
               data-testid={`${testId}-detail`}
             >
-              <span className="font-mono text-[10px] text-code">L{activeItem.lineStart}–L{activeItem.lineEnd}</span>{' '}
+              <span className="font-mono text-[10px] text-code">
+                L{activeItem.lineStart}–L{activeItem.lineEnd}
+              </span>{' '}
               {activeItem.note}
             </div>
           )}

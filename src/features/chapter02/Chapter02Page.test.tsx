@@ -596,7 +596,7 @@ describe('Chapter 02 · file map, symbols and perspective lens', () => {
     );
     expect(within(summary).getByTestId('summary-to-ch03')).toHaveAttribute('href', '/ch/03');
     expect(within(summary).getByTestId('summary-to-ch03')).toHaveTextContent(
-      '下一章：从 C 到机器码 · 编译流水线',
+      '下一章：从 C 到机器码 · 编译',
     );
   });
 

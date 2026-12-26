@@ -22,7 +22,7 @@ export const SAMPLE_PACKAGE = {
     '├─ README.md                       固定目录说明、构建与章节对应',
     '├─ manifest.json                   sources[].path / artifacts[].path 的解析基准',
     '├─ src/hello/hello.c               第 1、2、10 章 · Hello 的一生',
-    '├─ src/pipeline/pipeline.c         第 3 章 · 编译流水线（独立样本）',
+    '├─ src/pipeline/pipeline.c         第 3 章 · 编译（独立样本）',
     '├─ src/calc/                       9 个文件 · 第 4 章静态链接',
     '├─ src/tiny/                       5 个文件 · 第 5、6 章链接脚本',
     '├─ src/greet/                      10 个文件 · 第 7 章动态链接 / 版本',

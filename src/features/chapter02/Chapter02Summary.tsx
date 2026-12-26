@@ -110,7 +110,7 @@ export function Chapter02Summary() {
           data-testid="summary-to-ch03"
           className="inline-flex items-center gap-1.5 rounded-xl bg-code px-3.5 py-2 text-[12.5px] font-semibold text-ink transition-colors hover:bg-[#6ad4f5]"
         >
-          下一章：从 C 到机器码 · 编译流水线
+          下一章：从 C 到机器码 · 编译
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
         </Link>
       </div>
