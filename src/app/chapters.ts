@@ -134,8 +134,8 @@ export const chapters: ChapterDefinition[] = [
     title: '综合实验室',
     question: '我能不能独立读懂一个 ELF？',
     summary:
-      '把整条链路串成“Hello 的一生”，用视角透镜自由探索上传的本地 ELF，并在挑战模式中检验自己是否真的读懂了。',
-    highlights: ['Hello 的一生', '上传本地 ELF', '视角透镜', '挑战模式'],
+      '把前九章接成“Hello 的一生”15 站总时间线，用视角透镜自由探索本地 ELF，再用挑战模式与命令速查检验和收束。',
+    highlights: ['先看全貌', 'Hello 的一生', '自由探索', '挑战模式', '命令速查'],
     topic: '综合与发布',
     lens: '全视角',
   },

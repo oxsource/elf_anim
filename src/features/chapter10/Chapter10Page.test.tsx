@@ -84,8 +84,8 @@ describe('Chapter 10 · “Hello 的一生” capstone timeline', () => {
     await waitForTimeline();
 
     expect(screen.getByRole('heading', { level: 1, name: /综合实验室/ })).toBeInTheDocument();
-    expect(text('chapter10-intro')).toContain('15 站总时间线');
-    expect(text('chapter10-intro')).toContain('46 个 ELF');
+    expect(text('capstone-overview')).toContain('15 站');
+    expect(text('capstone-overview')).toContain('46 个 ELF');
     expect(text('life-step-counter')).toBe('步骤 1 / 15');
     expect(text('life-step-title')).toContain('一行 C');
     expect(screen.getByTestId('life-step-layer')).toHaveAttribute('data-layer', 'real');
@@ -552,5 +552,50 @@ describe('Chapter 10 · challenge mode, persistence and cheat sheet', () => {
       specs.querySelector('a[href="https://refspecs.linuxfoundation.org/elf/gabi4+/contents.html"]'),
     ).not.toBeNull();
     expect(screen.getByTestId('chapter10-page').textContent).toContain('第 9 章 · 安全、调试与 ELF 家族');
+  });
+
+  it('shows numbering, overview and wrap-up built from real artifacts', async () => {
+    renderAt('/ch/10');
+    await waitForTimeline();
+
+    expect(screen.getByRole('heading', { name: '先看全貌' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '“Hello 的一生”总时间线' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '自由探索' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '挑战模式' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '命令速查与规范链接' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: '小结' })).toBeInTheDocument();
+    expect(screen.getByText('01 · Overview')).toBeInTheDocument();
+    expect(screen.getByText('02 · Life timeline')).toBeInTheDocument();
+    expect(screen.getByText('03 · Free explorer')).toBeInTheDocument();
+    expect(screen.getByText('04 · Challenge mode')).toBeInTheDocument();
+    expect(screen.getByText('05 · Cheat sheet')).toBeInTheDocument();
+    expect(screen.getByText('06 · Wrap-up')).toBeInTheDocument();
+
+    const overview = text('capstone-overview');
+    expect(overview).toContain('6 个样本家族 · 52 个真实产物');
+    expect(text('overview-bridge')).toContain('承接第 9 章');
+    expect(screen.getByTestId('overview-ch09-link')).toHaveAttribute('href', '/ch/09');
+    expect(screen.getByTestId('overview-ch08-link')).toHaveAttribute('href', '/ch/08');
+    expect(text('overview-global-flow')).toContain('从源码到自由探索的整条链路');
+    expect(text('flow-source')).toContain('hello/hello_pie');
+    expect(text('flow-source')).toContain('Hello from ELF!');
+    expect(text('flow-timeline')).toContain('15 站 · 6 透镜');
+    expect(text('flow-timeline')).toContain('execve');
+    expect(text('overview-global-flow')).toContain('10 真实 ELF 数据 / 5 真实 + 参考 / 模拟');
+    expect(text('flow-explorer')).toContain('13 道选择题 + 2 个操作任务');
+    expect(text('overview-read')).toContain('Hello 的一生');
+    expect(text('overview-samples')).toContain('教学模拟');
+    expect(text('overview-facts')).toContain('6 个样本家族');
+    expect(text('overview-facts')).toContain('挑战 13 题 + 2 任务 = 15 项');
+
+    const summary = text('chapter-summary');
+    expect(summary).toContain('15 站');
+    expect(summary).toContain('Hello from ELF!');
+    expect(screen.getByTestId('summary-verify')).toHaveTextContent('readelf -hW hello/hello_pie');
+    expect(text('summary-chain')).toContain('10 真实 ELF 数据 / 5 真实 + 参考 / 模拟');
+    expect(screen.getByTestId('build-commands')).toHaveTextContent('3 条');
+    expect(screen.getByTestId('build-commands')).toHaveTextContent('gcc -g -O0');
+    expect(screen.getByTestId('summary-to-ch09')).toHaveAttribute('href', '/ch/09');
+    expect(screen.getByTestId('summary-to-home')).toHaveAttribute('href', '/');
   });
 });

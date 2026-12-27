@@ -51,7 +51,7 @@ export function ChallengeMode({
       aria-label="挑战模式"
     >
       <SectionHeading
-        eyebrow="Challenge mode"
+        eyebrow="04 · Challenge mode"
         title="挑战模式"
         description="题目全部基于本仓库真实样本、真实字节与前面九章的交互。答错时不仅给出解释，还可以一键回到对应章节，或直接跳到“Hello 的一生”里的相关步骤；进度保存在本机 localStorage，刷新页面也不会丢。"
         right={

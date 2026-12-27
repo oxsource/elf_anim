@@ -148,6 +148,18 @@
 - `05 · Tool safety` 标题 `工具安全提醒`：`readelf / objdump / nm` 静态读取、`ldd` 在 glibc 上的执行风险与 `readelf -d` 替代、不可信样本处理顺序。
 - `06 · Wrap-up` 标题 `小结`：三张链路卡（HARDENING / STRIP / FAMILY）、真实产物与参考实现边界、复验命令、可折叠的真实构建命令与 `/ch/10` CTA；加深链页脚已移除，由 Overview 回链承担。
 
+### 第 10 章（综合实验室）
+
+- 小节顺序：`01 · Overview → 02 · Life timeline → 03 · Free explorer → 04 · Challenge mode → 05 · Cheat sheet → 06 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再保留顶部独立说明面板（`chapter10-intro`）与页脚深链导航。
+- 全章继续使用 manifest 中的真实样本（6 个家族、52 个产物、46 个 ELF、1 个 ar 归档），不新增样本或 manifest 字段；时间线分层固定为 `真实 ELF 数据` / `真实 + 参考` / `模拟`，`真实 ELF 数据` 站点展示真实字段、字节、符号、重定位与运行输出，参考 / 教学模拟的简化逐站标注。
+- `01 · Overview` 标题 `先看全貌`（testid `capstone-overview`）：承接第 9 章并回链 `/ch/09`、`/ch/08`，三卡全局概念图（源码与产物 → Hello 的一生 → 自由探索 / 挑战 / 速查，testid `flow-source` / `flow-timeline` / `flow-explorer`）显示从真实数据推导的数量与字段，下方读面板卡（`overview-read`）、样本分工与边界卡（`overview-samples`）、事实 chip（`overview-facts`）。
+- `02 · Life timeline` 标题 `“Hello 的一生”总时间线`：15 站总览与播放，每站同步更新文件 / 地址空间 / 调用栈三联面板，6 个视角透镜切换聚焦；键盘 ← / → 单步，步骤卡固定高度，选择变化只在列 / 容器内滚动。
+- `03 · Free explorer` 标题 `自由探索`：本地 ELF 上传或内置真实样本，只在本机内存解析（上限 64 MB，超过 1 MB 交给 Web Worker），不上传、不发网络请求、不执行机器码；仅支持 Linux x86-64 ELF64 小端。
+- `04 · Challenge mode` 标题 `挑战模式`：13 道选择题 + 2 个操作任务，答错回跳对应章节或时间线步骤；`localStorage` 仅使用挑战进度键 `elf-anim:challenge:v1`，可随时重置。
+- `05 · Cheat sheet` 标题 `命令速查与规范链接`：6 组常用命令（`readelf` / `objdump` / `nm` / `ldd` 安全提醒 / `strace` / `strip` / `objcopy`）与规范 / 手册链接，供复验与延伸阅读。
+- `06 · Wrap-up` 标题 `小结`（testid `chapter-summary`）：三张链路卡（ONE LIFE / FREE EXPLORER / CHALLENGE & CHEAT）、真实产物与参考实现的边界、复验命令（`summary-verify`）、可折叠的 `hello` 真实构建命令（`build-commands`）与双 CTA（回看第 9 章 `summary-to-ch09`、回到课程地图 `summary-to-home`）；终章不虚构下一章。
+- 所有数字、路径、输出与命令由 `overviewModel.ts` 纯函数从 `CapstoneData`（manifest / 时间线 / 关键 artifacts）、挑战定义与速查数据推导，不在 JSX 手写字面计数或地址。
+
 ### 通用交互与响应式
 
 - **2D 优先，3D 仅第 6 章**：Three.js 只在第 6 章、且仅在读者主动切换时懒加载；默认 2D SVG 视图不依赖 WebGL；无 WebGL、减少动效或 3D 加载失败时保持或回退 2D；第 7–10 章无 3D。3D 场景支持鼠标自由视角（左键拖动旋转、滚轮缩放、右键 / Shift 拖动平移、方向键旋转与复位视角），相机变化时投影标签同步更新。
