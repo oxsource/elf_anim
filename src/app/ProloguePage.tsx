@@ -136,8 +136,8 @@ const JOURNEY_STAGES = [
     phase: 'observe',
     step: '10',
     title: '综合实验室',
-    sub: 'Hello 的一生 · 自由探索 · 挑战',
-    detail: '把九章串成 15 站总时间线；上传本地 ELF 用视角透镜自由探索，再用 13+2 道挑战检验。',
+    sub: 'Hello 的一生 · 命令速查',
+    detail: '把九章串成 15 站总时间线；再用命令速查与规范链接在本地终端逐项复验。',
     chapter: '10',
     link: '/ch/10',
     tone: 'text-code',
@@ -255,7 +255,7 @@ export function ProloguePage() {
               一行 C 代码的一生
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供本地 ELF 自由探索与挑战模式。
+              点击任意站点跳到对应章节。每个站点都由真实产物驱动；第 10 章综合实验室把这条线串成“Hello 的一生”总时间线，并提供命令速查与规范链接。
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[10px] text-muted">

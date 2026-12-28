@@ -206,7 +206,7 @@ describe('chapter 10 capstone model · “Hello 的一生”', () => {
 
     const review = byId.review;
     expect(review.title).toContain('一生回放');
-    expect(review.summary).toContain('挑战模式');
-    expect(review.stack.note).toContain('自由探索');
+    expect(review.summary).toContain('命令速查');
+    expect(review.stack.note).toContain('readelf');
   });
 });

@@ -1,77 +1,19 @@
-import { useCallback, useEffect, useState } from 'react';
 import { ChapterHeader } from '../../app/ChapterHeader';
 import { ErrorPanel, LoadingPanel } from '../../components/Feedback';
-import { ChallengeMode } from './ChallengeMode';
 import { Chapter10Summary } from './Chapter10Summary';
 import { CheatSheet } from './CheatSheet';
-import { FreeExplorer } from './FreeExplorer';
+import { LifeTimeline } from './LifeTimeline';
 import { OverviewSection } from './OverviewSection';
-import { LifeTimeline, type TimelineJumpRequest } from './LifeTimeline';
-import { scrollToSection } from './navigation';
-import {
-  loadChallengeProgress,
-  resetChallengeProgress,
-  saveChallengeProgress,
-  type ChallengeProgress,
-  type ChallengeTask,
-} from './challengeModel';
 import { useCapstoneData } from './useCapstoneData';
-
-const CHALLENGE_TASK_BY_EVENT: Record<string, ChallengeTask['id']> = {
-  load: 'timeline-load',
-};
 
 export function Chapter10Page() {
   const state = useCapstoneData();
-  const [progress, setProgress] = useState<ChallengeProgress>(() => loadChallengeProgress());
-  const [jumpRequest, setJumpRequest] = useState<TimelineJumpRequest>(null);
-
-  useEffect(() => {
-    saveChallengeProgress(progress);
-  }, [progress]);
-
-  const markTask = useCallback((taskId: ChallengeTask['id']) => {
-    setProgress((previous) =>
-      previous.tasks.includes(taskId) ? previous : { ...previous, tasks: [...previous.tasks, taskId] },
-    );
-  }, []);
-
-  const handleEventVisit = useCallback(
-    (eventId: string) => {
-      const taskId = CHALLENGE_TASK_BY_EVENT[eventId];
-      if (taskId) markTask(taskId);
-    },
-    [markTask],
-  );
-
-  const handleSecurityViewed = useCallback(() => {
-    markTask('explorer-security');
-  }, [markTask]);
-
-  const handleAnswer = useCallback((questionId: string, choice: number) => {
-    setProgress((previous) => ({
-      ...previous,
-      answers: { ...previous.answers, [questionId]: choice },
-    }));
-  }, []);
-
-  const handleReset = useCallback(() => {
-    setProgress(resetChallengeProgress());
-  }, []);
-
-  const handleJumpToEvent = useCallback((eventId: string) => {
-    setJumpRequest((previous) => ({ eventId, nonce: (previous?.nonce ?? 0) + 1 }));
-  }, []);
-
-  const handleTaskAction = useCallback((action: ChallengeTask['action']) => {
-    scrollToSection(action === 'timeline' ? 'life-timeline' : 'free-explorer');
-  }, []);
 
   return (
     <article className="mx-auto max-w-6xl" data-testid="chapter10-page">
       <ChapterHeader
         chapterId="10"
-        note="总时间线由前九章的真实产物与运行记录拼成；PIE 演示基址、内核与 glibc 内部流程、双线程 TLS 等教学模拟 / 参考实现继续逐项标注。自由探索只在本机浏览器解析，不上传任何文件；仅支持 Linux x86-64 ELF64 小端。"
+        note="总时间线由前九章的真实产物与运行记录拼成；PIE 演示基址、内核与 glibc 内部流程等教学模拟 / 参考实现继续逐项标注。页面只读取真实样本，不编译、不运行 ELF；文中的数字可用命令速查在本地逐项复验。"
       />
 
       {state.status === 'ready' && (
@@ -99,27 +41,7 @@ export function Chapter10Page() {
             }
           />
         )}
-        {state.status === 'ready' && (
-          <LifeTimeline
-            data={state.data}
-            onEventVisit={handleEventVisit}
-            jumpRequest={jumpRequest}
-          />
-        )}
-      </div>
-
-      <div className="mt-5">
-        <FreeExplorer onSecurityViewed={handleSecurityViewed} />
-      </div>
-
-      <div className="mt-5">
-        <ChallengeMode
-          progress={progress}
-          onAnswer={handleAnswer}
-          onReset={handleReset}
-          onJumpToEvent={handleJumpToEvent}
-          onTaskAction={handleTaskAction}
-        />
+        {state.status === 'ready' && <LifeTimeline data={state.data} />}
       </div>
 
       <div className="mt-5">

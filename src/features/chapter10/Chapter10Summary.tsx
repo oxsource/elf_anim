@@ -8,7 +8,7 @@ import type { CapstoneData } from './useCapstoneData';
 
 export function Chapter10Summary({ data }: { data: CapstoneData }) {
   const summary = buildCapstoneOverviewSummary(data);
-  const { timeline, samples, challenge, explorer, linkedChapterRange, firstMixedStation } = summary;
+  const { timeline, samples, cheat, linkedChapterRange, firstMixedStation } = summary;
   const helloBuild = data.manifest.samples.find((sample) => sample.id === 'hello');
   const buildCommands = helloBuild?.build.commands ?? [];
 
@@ -24,23 +24,13 @@ export function Chapter10Summary({ data }: { data: CapstoneData }) {
       ],
     },
     {
-      tag: 'FREE EXPLORER · 本地解析',
-      tone: 'text-data',
-      title: '换一个 ELF 也能用同一套透镜读',
-      facts: [
-        `${explorer.lensCount} 个透镜：file / linker / loader / dynamic / security；文件名、头部、节、段、符号、重定位、动态段、版本、notes 与加固启发式`,
-        `${samples.familyCount} 个家族 ${samples.artifactCount} 个真实产物 · ${samples.elfCount} 个 ELF 可选（hello_pie / greet_hardened / libtls.so.1 / runtime.debug / tiny_flat / hello.o…）`,
-        `本地文件只在本页内存解析：上限 ${explorer.maxUploadLabel}，超过 ${explorer.workerThresholdLabel} 交给 Web Worker；不上传、不执行`,
-      ],
-    },
-    {
-      tag: 'CHALLENGE & CHEAT · 检验与速查',
+      tag: 'CHEAT SHEET · 命令行复验',
       tone: 'text-rodata',
-      title: '题目、任务与命令都落在真实样本上',
+      title: '把页面上的字段、字节与运行输出带回终端',
       facts: [
-        `${challenge.questionCount} 道选择题 + ${challenge.taskCount} 个操作任务 = ${challenge.total} 项（任务：${challenge.timelineTaskLabel} / ${challenge.explorerTaskLabel}）`,
-        `${explorer.cheatGroupCount} 组命令（${explorer.cheatCommandCount} 条）· ${explorer.specLinkCount} 条规范 / 手册 · ${explorer.cautionCommandCount} 条安全提醒`,
-        `进度只保存在本机 localStorage（挑战模式可随时重置）`,
+        `${cheat.groupCount} 组命令（${cheat.commandCount} 条）· ${cheat.specLinkCount} 条规范 / 手册 · ${cheat.cautionCommandCount} 条安全提醒`,
+        'readelf / objdump / nm 静态读取，不执行样本；ldd 在 glibc 上可能执行目标，不可信样本改用 readelf -d',
+        `命令以示例工程根目录 elf-anim-samples/ 为基准（与站内 samples/ 同构），覆盖 ${samples.familyCount} 个家族的真实产物`,
       ],
     },
   ];
@@ -48,16 +38,16 @@ export function Chapter10Summary({ data }: { data: CapstoneData }) {
   return (
     <section
       className="panel p-5 sm:p-6"
-      aria-label="小结：Hello 的一生、自由探索、挑战与速查"
+      aria-label="小结：Hello 的一生与命令行复验"
       data-testid="chapter-summary"
     >
       <SectionHeading
-        eyebrow="06 · Wrap-up"
+        eyebrow="04 · Wrap-up"
         title="小结"
-        description={`第 10 章把前九章接成「Hello 的一生」：用 ${samples.helloPie.path} 的真实字段与字节走完 ${timeline.stationCount} 站，再让你把一个本地 ELF 放进同一套透镜，最后用挑战模式与速查表检验和收束。`}
+        description={`第 10 章把前九章接成「Hello 的一生」：用 ${samples.helloPie.path} 的真实字段与字节走完 ${timeline.stationCount} 站，再用命令速查把页面上的数字带回自己的终端复验。`}
       />
 
-      <div className="mt-4 grid gap-3 lg:grid-cols-3" data-testid="summary-chain">
+      <div className="mt-4 grid gap-3 lg:grid-cols-2" data-testid="summary-chain">
         {chain.map((item) => (
           <article
             key={item.tag}
@@ -104,7 +94,7 @@ export function Chapter10Summary({ data }: { data: CapstoneData }) {
               站 {timeline.load.title.split('：')[0]} 是其中第一站。
             </li>
             <li>
-              <span className="text-paper/85">浏览器边界：</span>自由探索只在本机内存读取文件字节，不上传、不发起网络请求、不执行 ELF 中的任何机器码；仅支持 Linux x86-64 ELF64 小端。
+              <span className="text-paper/85">复验边界：</span>页面只读取真实样本、不编译也不运行 ELF；文中的字段、字节与 stdout 都可用下方命令在示例包上逐项复现，固定演示基址与 glibc / 内核内部流程属于教学模拟或参考实现。
             </li>
           </ul>
         </article>
@@ -165,7 +155,7 @@ export function Chapter10Summary({ data }: { data: CapstoneData }) {
 
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-code/25 bg-code/5 px-4 py-3">
         <p className="max-w-2xl text-[12px] leading-5 text-paper/90">
-          到这里，前十章的链路已经闭合：从一行 C 到退出码 0，每个动作都能落回真实的节、段、符号、重定位、字节与地址。可以回到课程地图挑一章重读，或带着自己的 ELF 回到自由探索再实践一次。
+          到这里，前十章的链路已经闭合：从一行 C 到退出码 0，每个动作都能落回真实的节、段、符号、重定位、字节与地址。可以回到课程地图挑一章重读，或用命令速查在示例包上把自己关心的数字再核对一遍。
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <Link

@@ -2,16 +2,14 @@ import { getChapter } from '../../app/chapters';
 import { describeElfType, describeMachine } from '../../core/elf';
 import { hexPad } from '../../lib/format';
 import { CAPSTONE_LENSES, type CapstoneEvent, type CapstoneTimeline } from './capstoneModel';
-import { CHALLENGE_QUESTIONS, CHALLENGE_TASKS, CHALLENGE_TOTAL } from './challengeModel';
 import { CHEAT_GROUPS, SPEC_LINKS } from './cheatData';
-import { MAX_UPLOAD_BYTES, WORKER_THRESHOLD_BYTES } from './uploadModel';
 import type { CapstoneData } from './useCapstoneData';
 
 /**
  * Pure derivations for the CH10 overview and wrap-up. Every number, path and
  * station fact here is computed from the real manifest, the 15-station
- * timeline, challenge definitions and cheat sheet data; components only
- * render the result (no literal addresses or counts in JSX).
+ * timeline and cheat sheet data; components only render the result (no
+ * literal addresses or counts in JSX).
  */
 
 export type StationSummary = {
@@ -78,24 +76,14 @@ export type SampleFamilySummary = {
   tinyFlat: { path: string; size: number };
 };
 
-export type ChallengeSummary = {
-  questionCount: number;
-  taskCount: number;
-  total: number;
-  timelineTaskLabel: string;
-  explorerTaskLabel: string;
-};
-
-export type ExplorerSummary = {
+export type CheatSummary = {
   lensCount: number;
   lensIds: string[];
-  cheatGroupCount: number;
-  cheatCommandCount: number;
+  groupCount: number;
+  commandCount: number;
   specLinkCount: number;
   cautionGroupIds: string[];
   cautionCommandCount: number;
-  maxUploadLabel: string;
-  workerThresholdLabel: string;
 };
 
 export type TimelineRangeSummary = {
@@ -107,8 +95,7 @@ export type TimelineRangeSummary = {
 export type CapstoneOverviewSummary = {
   timeline: TimelineSummary;
   samples: SampleFamilySummary;
-  challenge: ChallengeSummary;
-  explorer: ExplorerSummary;
+  cheat: CheatSummary;
   linkedChapterRange: TimelineRangeSummary;
   firstMixedStation: number;
 };
@@ -249,37 +236,19 @@ export function summarizeSamples(data: CapstoneData): SampleFamilySummary {
   };
 }
 
-export function summarizeChallenge(): ChallengeSummary {
-  const timelineTask = CHALLENGE_TASKS.find((task) => task.action === 'timeline');
-  const explorerTask = CHALLENGE_TASKS.find((task) => task.action === 'explorer');
-  return {
-    questionCount: CHALLENGE_QUESTIONS.length,
-    taskCount: CHALLENGE_TASKS.length,
-    total: CHALLENGE_TOTAL,
-    timelineTaskLabel: timelineTask?.title ?? '—',
-    explorerTaskLabel: explorerTask?.title ?? '—',
-  };
-}
-
-export function summarizeExplorer(): ExplorerSummary {
+export function summarizeCheat(): CheatSummary {
   const allCommands = CHEAT_GROUPS.flatMap((group) => group.commands);
   return {
     lensCount: CAPSTONE_LENSES.length,
     lensIds: CAPSTONE_LENSES.map((lens) => lens.id),
-    cheatGroupCount: CHEAT_GROUPS.length,
-    cheatCommandCount: allCommands.length,
+    groupCount: CHEAT_GROUPS.length,
+    commandCount: allCommands.length,
     specLinkCount: SPEC_LINKS.length,
     cautionGroupIds: CHEAT_GROUPS.filter((group) =>
       group.commands.some((command) => command.caution !== undefined),
     ).map((group) => group.id),
     cautionCommandCount: allCommands.filter((command) => command.caution !== undefined).length,
-    maxUploadLabel: formatUploadLimit(MAX_UPLOAD_BYTES),
-    workerThresholdLabel: formatUploadLimit(WORKER_THRESHOLD_BYTES),
   };
-}
-
-function formatUploadLimit(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`;
 }
 
 export function summarizeChapterRange(chapterIds: number[]): TimelineRangeSummary {
@@ -306,8 +275,7 @@ export function buildCapstoneOverviewSummary(data: CapstoneData): CapstoneOvervi
   return {
     timeline,
     samples: summarizeSamples(data),
-    challenge: summarizeChallenge(),
-    explorer: summarizeExplorer(),
+    cheat: summarizeCheat(),
     linkedChapterRange: summarizeChapterRange(linkedIds),
     firstMixedStation: firstMixedEvent ? firstMixedEvent.index + 1 : 0,
   };

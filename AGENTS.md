@@ -8,7 +8,7 @@
 - **真实与边界**：显式标注 `真实产物` / `参考实现` / `教学模拟`；不伪造样本、输出或内核 / glibc 行为；浏览器不编译、不运行 ELF；`public/samples/manifest.json` 是样本权威，不手改样本或 manifest。
 - **章节风格（总—分—总）**：承接上一章 → 总览 → 引导走查（真实样本、1–2 个例子、其余指向规范 / readelf）→ 自由实操 → 数据与边界（真实构建命令、前提、复验方式）→ 小结 + 下一章 CTA。小节编号 `01 · ...` 不重复。
 - **已确立细节**：走查步骤卡各断点固定高度；选择变化时只在列 / 容器内自动滚动；地图键盘交互（如 CH02 的 `W/S/A/D`）；标签背景完整包住文字；PT_LOAD 叠层无文字、图例卡片承载标签；`.bss` 只读说明；移动端专项暂缓但不得横向溢出。
-- **UI 与 README 禁忌**：不出现内部开发标记（M0–M6、里程碑、可交互、规划中、计划中、全部上线、内部 review 记录等）与 “Your route” / 探索进度；不持久化章节进度；`localStorage` 仅限第 10 章挑战模式 `elf-anim:challenge:v1`。根 `README.md` 只写读者向内容；内部记录写 `docs/PLAN.md`。
+- **UI 与 README 禁忌**：不出现内部开发标记（M0–M6、里程碑、可交互、规划中、计划中、全部上线、内部 review 记录等）与 “Your route” / 探索进度；不持久化任何章节或交互状态，不使用 `localStorage` / `sessionStorage`。根 `README.md` 只写读者向内容；内部记录写 `docs/PLAN.md`。
 - **2D 优先**：Three.js 仅第 6 章且懒加载 + 2D 回退；第 7–10 章无 3D。
 - **样本布局**：`public/samples/` 与 `elf-anim-samples/` 同构（`src/<family>/...`、`<family>/...`）；序章提供示例包与三份规范 PDF；区分独立样本（如 CH03 `pipeline.c` 与 CH10 `hello.c`）。
 

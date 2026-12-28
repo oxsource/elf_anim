@@ -19,7 +19,7 @@
 
 ## 二、真实性与数据边界
 
-- **浏览器里不编译、不运行 ELF**：章节交互只读取、解析真实产物并回放工具文本与运行记录。第 10 章自由探索只读取本地文件字节，不上传、不执行；超过 1 MB 的文件交给 Web Worker，解析后立即终止 Worker。
+- **浏览器里不编译、不运行 ELF**：章节交互只读取、解析真实产物并回放工具文本与运行记录；第 10 章同样只读取真实样本，不编译、不执行 ELF。
 - **样本契约**：
   - 站内 `public/samples/` 与下载包 `elf-anim-samples/` 目录同构：源码在 `src/<family>/...`，产物在 `<family>/...`；README、manifest 与示例包内容保持可复现。
   - 序章提供示例包 `elf-anim-samples.zip` 与三份规范附件（gABI 4.1、x86-64 psABI、TIS ELF 1.2），来源、版本与哈希写入附件说明。
@@ -150,15 +150,13 @@
 
 ### 第 10 章（综合实验室）
 
-- 小节顺序：`01 · Overview → 02 · Life timeline → 03 · Free explorer → 04 · Challenge mode → 05 · Cheat sheet → 06 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不再保留顶部独立说明面板（`chapter10-intro`）与页脚深链导航。
+- 小节顺序：`01 · Overview → 02 · Life timeline → 03 · Cheat sheet → 04 · Wrap-up`；一级小节 eyebrow 统一英文，标题 / 描述 / 正文中文；不保留顶部独立说明面板（`chapter10-intro`）与页脚深链导航；不设自由探索（本地 ELF 上传 / Web Worker）与挑战模式（含 `localStorage` 进度），它们在复审中移除，命令行复验由命令速查承担。
 - 全章继续使用 manifest 中的真实样本（6 个家族、52 个产物、46 个 ELF、1 个 ar 归档），不新增样本或 manifest 字段；时间线分层固定为 `真实 ELF 数据` / `真实 + 参考` / `模拟`，`真实 ELF 数据` 站点展示真实字段、字节、符号、重定位与运行输出，参考 / 教学模拟的简化逐站标注。
-- `01 · Overview` 标题 `先看全貌`（testid `capstone-overview`）：承接第 9 章并回链 `/ch/09`、`/ch/08`，三卡全局概念图（源码与产物 → Hello 的一生 → 自由探索 / 挑战 / 速查，testid `flow-source` / `flow-timeline` / `flow-explorer`）显示从真实数据推导的数量与字段，下方读面板卡（`overview-read`）、样本分工与边界卡（`overview-samples`）、事实 chip（`overview-facts`）。
-- `02 · Life timeline` 标题 `“Hello 的一生”总时间线`：15 站总览与播放，每站同步更新文件 / 地址空间 / 调用栈三联面板，6 个视角透镜切换聚焦；键盘 ← / → 单步，步骤卡固定高度，选择变化只在列 / 容器内滚动。
-- `03 · Free explorer` 标题 `自由探索`：本地 ELF 上传或内置真实样本，只在本机内存解析（上限 64 MB，超过 1 MB 交给 Web Worker），不上传、不发网络请求、不执行机器码；仅支持 Linux x86-64 ELF64 小端。
-- `04 · Challenge mode` 标题 `挑战模式`：13 道选择题 + 2 个操作任务，答错回跳对应章节或时间线步骤；`localStorage` 仅使用挑战进度键 `elf-anim:challenge:v1`，可随时重置。
-- `05 · Cheat sheet` 标题 `命令速查与规范链接`：6 组常用命令（`readelf` / `objdump` / `nm` / `ldd` 安全提醒 / `strace` / `strip` / `objcopy`）与规范 / 手册链接，供复验与延伸阅读。
-- `06 · Wrap-up` 标题 `小结`（testid `chapter-summary`）：三张链路卡（ONE LIFE / FREE EXPLORER / CHALLENGE & CHEAT）、真实产物与参考实现的边界、复验命令（`summary-verify`）、可折叠的 `hello` 真实构建命令（`build-commands`）与双 CTA（回看第 9 章 `summary-to-ch09`、回到课程地图 `summary-to-home`）；终章不虚构下一章。
-- 所有数字、路径、输出与命令由 `overviewModel.ts` 纯函数从 `CapstoneData`（manifest / 时间线 / 关键 artifacts）、挑战定义与速查数据推导，不在 JSX 手写字面计数或地址。
+- `01 · Overview` 标题 `先看全貌`（testid `capstone-overview`）：承接第 9 章并回链 `/ch/09`、`/ch/08`，三卡全局概念图（源码与产物 → Hello 的一生 → 命令速查与规范，testid `flow-source` / `flow-timeline` / `flow-cheatsheet`）显示从真实数据推导的数量与字段，下方读面板卡（`overview-read`）、样本分工与边界卡（`overview-samples`）、事实 chip（`overview-facts`）。
+- `02 · Life timeline` 标题 `“Hello 的一生”总时间线`：15 站总览与播放，每站同步更新文件 / 地址空间 / 调用栈三联面板，6 个视角透镜切换聚焦；顶部工具栏集中阶段 / 步骤点 / 上一步 / 下一步 / 播放 / 重置，紧接下方左右两栏（左：当前步骤卡与透镜条；右：三联面板、透镜摘要与累计 stdout），在桌面宽度让控制与内容同屏可见；桌面步骤卡固定高度，键盘 ← / → 单步，选择变化只在列 / 容器内滚动。
+- `03 · Cheat sheet` 标题 `命令速查与规范链接`：6 组常用命令（`readelf` / `objdump` / `nm` / `ldd` 安全提醒 / `strace` / `strip` / `objcopy`）与规范 / 手册链接，供走完时间线后在本地终端复验与延伸阅读。
+- `04 · Wrap-up` 标题 `小结`（testid `chapter-summary`）：两张链路卡（ONE LIFE / CHEAT SHEET）、真实产物与参考实现的边界、复验命令（`summary-verify`）、可折叠的 `hello` 真实构建命令（`build-commands`）与双 CTA（回看第 9 章 `summary-to-ch09`、回到课程地图 `summary-to-home`）；终章不虚构下一章。
+- 所有数字、路径、输出与命令由 `overviewModel.ts` 纯函数从 `CapstoneData`（manifest / 时间线 / 关键 artifacts）与速查数据推导，不在 JSX 手写字面计数或地址。
 
 ### 通用交互与响应式
 
@@ -175,7 +173,7 @@
 ## 五、文案与界面禁忌
 
 - **网站 UI 与根 `README.md` 禁止出现内部开发标记与过程状态**：包括但不限于 M0–M6、里程碑、可交互 / 已可交互、规划中 / 计划中、全部上线、待办、下一里程碑、内部 review 记录、实测流水账。UI 面向读者，只呈现完成后的产品与知识内容。
-- **不显示、不持久化章节探索进度**：删除 / 禁止 “Your route”、课程探索进度条、已读章节等；`localStorage` 仅允许第 10 章挑战模式使用 `elf-anim:challenge:v1`（可随时重置），不得新增其他进度存储。
+- **不显示、不持久化任何进度与交互状态**：禁止 “Your route”、课程探索进度条、已读章节、答题进度等；不使用 `localStorage` / `sessionStorage` 保存挑战或学习状态（第 10 章挑战模式已移除）。
 - **根 README 只做读者向介绍**：项目意图、内容结构、样本与下载、项目结构、设计约定、运行 / 部署、样本重建、延伸阅读。内部设计推导、实现备注、历史评审记录只写入 `docs/PLAN.md`；README 不出现内部流程与状态。
 - **文案准确克制**：不把未来章节能做的事写成当前章节已经完成；跨章引用要说明对方实际使用的样本 / 实验（例如第 4 章用真实 `calc` 链接实验演示重定位，而不是重新链接 `pipeline.o`）；不把 `manifest` 等内部文件名直接暴露给读者（可写“样本清单”）。
 - 格式统一：十六进制小写 `0x...`；负数加数写作 `− 0x4` 并说明是 addend；字节序列小写空格分隔；文件大小用 B / KiB；中英文与数字之间保持可读空格；CTA 使用 `下一章：<章节名>`。

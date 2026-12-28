@@ -6,10 +6,8 @@ import {
   BookOpen,
   Compass,
   FileCode2,
-  FlaskConical,
   Layers,
   Link2,
-  ShieldCheck,
   TerminalSquare,
 } from 'lucide-react';
 import { DemoBadge, RealBadge, SectionHeading } from '../../components/Feedback';
@@ -38,18 +36,18 @@ function Tag({ tone, children }: { tone: string; children: ReactNode }) {
 
 export function OverviewSection({ data }: { data: CapstoneData }) {
   const summary: CapstoneOverviewSummary = buildCapstoneOverviewSummary(data);
-  const { timeline, samples, challenge, explorer } = summary;
+  const { timeline, samples, cheat } = summary;
 
   return (
     <section
       className="panel p-5 sm:p-6"
-      aria-label="总览：从 Hello 的一生、自由探索到挑战与速查"
+      aria-label="总览：从 Hello 的一生到命令行复验"
       data-testid="capstone-overview"
     >
       <SectionHeading
         eyebrow="01 · Overview"
         title="先看全貌"
-        description={`前九章各自对着一份 ELF 的一个切面。这一章把它们接起来：先沿真实构建的 hello 样本走完 ${summary.timeline.stationCount} 站，再用同样的透镜解析任意本地 ELF，最后用挑战模式与速查表检验和收束。`}
+        description={`前九章各自对着一份 ELF 的一个切面。这一章把它们接起来：先沿真实构建的 hello 样本走完 ${summary.timeline.stationCount} 站，再用命令速查回到终端复验和收束。`}
         right={
           <span className="mono-chip">
             <BookOpen className="h-3 w-3" aria-hidden="true" />
@@ -85,8 +83,7 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
           <span className="font-mono text-paper/85">“Hello 的一生”</span>：从{' '}
           <span className="font-mono text-paper/85">src/hello/hello.c</span> 到{' '}
           <span className="font-mono text-paper/85">{samples.helloPie.path}</span>，共 {timeline.stationCount} 站、
-          {timeline.lensCount} 个视角透镜；再把同样的透镜交给本地 ELF 自由探索，最后用 {challenge.questionCount}{' '}
-          道选择题 + {challenge.taskCount} 个操作任务检验自己是否真的读懂。
+          {timeline.lensCount} 个视角透镜；走完后用命令速查把页面上的字段、字节与运行输出带回自己的终端逐项复验。
         </p>
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">
           <Link
@@ -107,11 +104,11 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
       <div
         className="mt-4 rounded-2xl border border-line/75 bg-ink/40 p-3.5"
         data-testid="overview-global-flow"
-        aria-label="全局概念：源码与产物、时间线、自由探索、挑战与速查"
+        aria-label="全局概念：源码与产物、时间线、命令行复验"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-[13.5px] font-semibold text-paper">从源码到自由探索的整条链路</h3>
-          <span className="font-mono text-[10px] text-muted">谁串起前九章 · 谁检验 · 谁速查</span>
+          <h3 className="text-[13.5px] font-semibold text-paper">从源码到命令行复验的整条链路</h3>
+          <span className="font-mono text-[10px] text-muted">谁串起前九章 · 怎么复验</span>
         </div>
 
         <div className="mt-3 grid items-stretch gap-2 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_96px_minmax(0,1fr)_96px_minmax(0,1fr)]">
@@ -183,36 +180,35 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
           </article>
 
           <FlowArrow
-            title="② 换成你的 ELF"
-            detail={`本地解析 · ${explorer.lensCount} 个透镜 · 不执行、不上传`}
+            title="② 回到终端复验"
+            detail={`${cheat.groupCount} 组命令 · ${cheat.specLinkCount} 条规范 / 手册`}
             tone="text-data"
           />
 
-          <article data-testid="flow-explorer" className="min-w-0 rounded-xl border border-line/70 bg-ink/50 p-3">
+          <article data-testid="flow-cheatsheet" className="min-w-0 rounded-xl border border-line/70 bg-ink/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-1.5">
               <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold text-rodata">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                自由探索 / 挑战 / 速查
+                <TerminalSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                命令速查与规范
               </p>
-              <Tag tone="border-rodata/35 bg-rodata/10 text-rodata">本地解析</Tag>
+              <Tag tone="border-rodata/35 bg-rodata/10 text-rodata">真实命令</Tag>
             </div>
             <p className="mt-1.5 break-words font-mono text-[10px] leading-4 text-paper/85">
-              {challenge.questionCount} 道选择题 + {challenge.taskCount} 个操作任务 · {explorer.cheatGroupCount}{' '}
-              组命令 · {explorer.specLinkCount} 条规范
+              {cheat.groupCount} 组命令（{cheat.commandCount} 条）· {cheat.specLinkCount} 条规范 / 手册
             </p>
             <ul className="mt-2 space-y-1.5 text-[10px] leading-4 text-paper/80">
               <li className="break-words rounded border border-line/45 px-1.5 py-1">
-                任务 1：{challenge.timelineTaskLabel}
+                readelf / objdump / nm：静态读取，不执行样本
               </li>
               <li className="break-words rounded border border-line/45 px-1.5 py-1">
-                任务 2：{challenge.explorerTaskLabel}
+                ldd 安全提醒：不可信样本改用 readelf -d
               </li>
               <li className="break-words rounded border border-line/45 px-1.5 py-1">
-                命令速查：{explorer.cheatCommandCount} 条命令（{explorer.cheatGroupCount} 组）
+                规范与手册：gABI、x86-64 psABI、man-pages、GNU binutils
               </li>
             </ul>
             <p className="mt-1.5 break-words font-mono text-[9px] leading-4 text-muted">
-              最多 {explorer.maxUploadLabel} · 超过 {explorer.workerThresholdLabel} 交给 Web Worker · {explorer.cautionCommandCount} 条安全提醒
+              {cheat.cautionCommandCount} 条安全提醒 · 以示例工程根目录为基准
             </p>
           </article>
         </div>
@@ -221,8 +217,8 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
       <div className="mt-4 grid gap-3 lg:grid-cols-2">
         <article className="rounded-xl border border-line/80 bg-ink/50 p-3.5" data-testid="overview-read">
           <p className="flex items-center gap-1.5 font-mono text-[10.5px] font-semibold tracking-wider text-code">
-            <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-            读：四个面板各做什么
+            <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
+            读：两块内容各做什么
           </p>
           <ul className="mt-2 space-y-1.5 text-[11.5px] leading-5 text-muted">
             <li>
@@ -231,15 +227,9 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
               个视角透镜切换聚焦。
             </li>
             <li>
-              <span className="text-paper/85">自由探索：</span>上传本地 ELF 或点内置真实样本，用同一套解析器看头部、节、段、符号、重定位、动态段、版本与加固启发式；只在浏览器内解析。
-            </li>
-            <li>
-              <span className="text-paper/85">挑战模式：</span>{challenge.questionCount} 道选择题 + {challenge.taskCount}{' '}
-              个操作任务，答错可回跳对应章节或时间线步骤；进度只写入本机 localStorage。
-            </li>
-            <li>
-              <span className="text-paper/85">命令速查：</span>{explorer.cheatGroupCount} 组命令（readelf / objdump / nm / ldd / strace / strip-objcopy）与{' '}
-              {explorer.specLinkCount} 条规范 / 手册链接，供复验与延伸阅读。
+              <span className="text-paper/85">命令速查：</span>
+              {cheat.groupCount} 组命令（{cheat.commandCount} 条，覆盖 readelf / objdump / nm / ldd / strace / strip /
+              objcopy）与 {cheat.specLinkCount} 条规范 / 手册链接，供在本地终端逐项复验与延伸阅读；ldd 条目附安全提醒。
             </li>
           </ul>
         </article>
@@ -256,13 +246,15 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
             </li>
             <li>
               <span className="font-mono text-paper/85">greet / runtime / calc</span> ·
-              自由探索的内置样本与挑战题来源：共享库 SONAME 链、TLS 与 atexit 顺序、归档和多种链接选项。
+              前九章的其余真实样本：共享库 SONAME 链、TLS 与 atexit 顺序、归档和多种链接选项；命令速查给出复验它们的入口。
             </li>
             <li>
-              <span className="text-paper/85">边界：</span>固定演示基址（PIE）、内核装载与 glibc 内部流程、双线程 TLS 副本都是教学模拟 / 参考实现，在页面上逐项标注；浏览器不编译、不运行任何 ELF。
+              <span className="text-paper/85">边界：</span>
+              固定演示基址（PIE）、内核装载与 glibc 内部流程、双线程 TLS 副本都是教学模拟 / 参考实现，在页面上逐项标注；浏览器不编译、不运行任何 ELF。
             </li>
             <li>
-              <span className="text-paper/85">隐私：</span>自由探索只在本机内存读取文件字节，不上传、不发网络请求、不执行其中的机器码。
+              <span className="text-paper/85">复验：</span>
+              所有命令以示例工程根目录 elf-anim-samples/（与站内 samples/ 同构）为基准，可在固定 Ubuntu 24.04 工具链环境里直接复现。
             </li>
           </ul>
         </article>
@@ -278,17 +270,17 @@ export function OverviewSection({ data }: { data: CapstoneData }) {
         <span className="rounded-md border border-data/35 bg-data/10 px-2 py-0.5 text-data">
           {samples.familyCount} 个样本家族 · {samples.artifactCount} 个产物 · {samples.elfCount} 个 ELF
         </span>
-        <span className="rounded-md border border-rodata/35 bg-rodata/10 px-2 py-0.5 text-rodata">
-          挑战 {challenge.questionCount} 题 + {challenge.taskCount} 任务 = {challenge.total} 项
-        </span>
         <span className="rounded-md border border-line bg-ink/60 px-2 py-0.5 text-paper/85">
-          速查 {explorer.cheatGroupCount} 组 · {explorer.cheatCommandCount} 条命令 · {explorer.specLinkCount} 条规范
+          分层 {timeline.layerLabel}
+        </span>
+        <span className="rounded-md border border-rodata/35 bg-rodata/10 px-2 py-0.5 text-rodata">
+          速查 {cheat.groupCount} 组 · {cheat.commandCount} 条命令 · {cheat.specLinkCount} 条规范
         </span>
       </div>
 
       <p className="mt-3 flex items-start gap-1.5 text-[11.5px] leading-5 text-muted">
         <TerminalSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-code" aria-hidden="true" />
-        建议路线：先走完总时间线（可播放，或用键盘 ← / → 单步）→ 自由探索一个内置样本 → 挑战模式 → 卡住时查速查表或回跳对应章节。
+        建议路线：先走完总时间线（可播放，或用键盘 ← / → 单步）→ 卡住时回跳对应章节 → 走完用命令速查在本地终端复验。
       </p>
     </section>
   );

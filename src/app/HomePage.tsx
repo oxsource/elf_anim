@@ -265,7 +265,7 @@ export function HomePage() {
           </h1>
           <p className="mt-5 max-w-xl text-pretty text-[15px] leading-7 text-muted">
             沿着一行 C 代码的旅程，逐层拆开编译、静态链接、链接控制脚本、装载、动态链接（PLT/GOT、SONAME 与符号版本）、
-            运行时接力（TLS、init_array、atexit）与安全加固（RELRO/NX/PIE、strip 与调试信息），最后在综合实验室的“Hello 的一生”、本地 ELF 自由探索与挑战模式里收束。
+            运行时接力（TLS、init_array、atexit）与安全加固（RELRO/NX/PIE、strip 与调试信息），最后在综合实验室的“Hello 的一生”和命令速查里收束。
             同一个 ELF，用链接器、内核、动态链接器、运行时与安全分析的不同视角反复阅读。
           </p>
 
@@ -383,7 +383,7 @@ export function HomePage() {
             </h2>
           </div>
           <p className="max-w-md text-[12px] leading-5 text-muted">
-            从序章到第 10 章，11 个单元都由真实产物驱动：ELF 头字节显微镜、文件地图与视角透镜、编译、静态链接工作台、链接脚本布局沙盘、装载单图与内存剧场、PLT/GOT 单样本连线与 SONAME 链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线、本地 ELF 自由探索与挑战模式。
+            从序章到第 10 章，11 个单元都由真实产物驱动：ELF 头字节显微镜、文件地图与视角透镜、编译、静态链接工作台、链接脚本布局沙盘、装载单图与内存剧场、PLT/GOT 单样本连线与 SONAME 链、运行时接力与 TLS 实验室、加固仪表盘与 strip 实验室，以及第 10 章的“Hello 的一生”总时间线与命令速查。
           </p>
         </div>
 
@@ -402,7 +402,7 @@ export function HomePage() {
               真实产物保证“讲的是真的”，确定性快照保证“动画讲得准”
             </h2>
             <p className="mt-2 text-[13px] leading-6 text-muted">
-              所有示例由 Linux / Ubuntu 24.04 工具链真实生成并确定性校验；内核与 glibc 内部流程、物理页帧等教学模拟会明确标注。自由探索只在本机浏览器解析上传的 ELF，不上传服务器。
+              所有示例由 Linux / Ubuntu 24.04 工具链真实生成并确定性校验；内核与 glibc 内部流程、物理页帧等教学模拟会明确标注。页面只读取真实样本与运行记录，不编译、不运行 ELF。
             </p>
           </div>
           <Link

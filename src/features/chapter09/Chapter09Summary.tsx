@@ -174,7 +174,7 @@ export function Chapter09Summary({ data }: { data: SecData }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-code/25 bg-code/5 px-4 py-3">
         <p className="max-w-2xl text-[12px] leading-5 text-paper/90">
           到这里，我们已经能从 ELF 字段看懂加固徽章、从 strip 变体看懂调试信息的去向、从家族图鉴分清
-          ET_REL / ET_EXEC / ET_DYN。下一章把这些线索合起来，用「Hello 的一生」和挑战模式检验自己是否真的读懂了。
+          ET_REL / ET_EXEC / ET_DYN。下一章把这些线索合起来，用「Hello 的一生」总时间线和命令速查做一次完整回读。
         </p>
         <Link
           to="/ch/10"

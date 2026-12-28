@@ -1370,10 +1370,10 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
     title: '一生回放：同一个 ELF，六种读法对上了',
     layer: 'real',
     summary:
-      '从 hello.c 到退出码 0，每个阶段都留下了可验证的痕迹：hello.o 的 .rela.text、tiny_flat 的脚本布局、hello_pie 的 4 个 PT_LOAD、.plt.sec 0x1050 与 GOT 0x3fd0、_start 0x1060 的 lea rdi→main 0x1149、.init_array 0x3db8→frame_dummy 0x1140、8 项加固证据与 .symtab/.debug_* 的取舍。接下来用自由探索打开任意本地 ELF，用挑战模式检验自己是否真的读懂。',
+      '从 hello.c 到退出码 0，每个阶段都留下了可验证的痕迹：hello.o 的 .rela.text、tiny_flat 的脚本布局、hello_pie 的 4 个 PT_LOAD、.plt.sec 0x1050 与 GOT 0x3fd0、_start 0x1060 的 lea rdi→main 0x1149、.init_array 0x3db8→frame_dummy 0x1140、8 项加固证据与 .symtab/.debug_* 的取舍。接下来把这一路上的命令收进命令速查，在自己的终端里逐项复验。',
     realBasis:
       '整条时间线的事实均来自同一批真实产物：hello.c、hello.o、hello_pie、tiny_flat、pipeline.i / pipeline_O0.s，以及第 6–9 章的真实实验与样本；固定基址与 glibc 流程已逐项标注。',
-    chapterPrompt: '想回看某一站？每个事件卡片都有对应章节链接；也可以继续往下进入自由探索与挑战模式。',
+    chapterPrompt: '想回看某一站？每个事件卡片都有对应章节链接；也可以继续往下用命令速查在本地复验。',
     file: {
       heading: '文件面板 · 15 站留下的坐标',
       subtitle: 'hello 家族为主角，tiny / pipeline 为对照样本',
@@ -1386,7 +1386,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         { label: 'runtime', value: `_start ${hexPad(startVa)} → main ${hexPad(mainVa)} → .init_array ${hexPad(initEntry?.slot ?? 0x3db8)} → exit ${helloRun.exitCode}`, tone: 'bss' },
         { label: 'security / debug', value: `加固 ${hardening.counts.pass}✓ ${hardening.counts.warn}! ${hardening.counts.info}i · symtab ${symbolCount(elf, 'symtab')} · dynsym ${symbolCount(elf, 'dynsym')} · debug ${debugSections(elf).length}`, tone: 'muted' },
       ],
-      chips: ['15 站', '真实字段可追溯', '参考 / 模拟已标注', '继续：自由探索'],
+      chips: ['15 站', '真实字段可追溯', '参考 / 模拟已标注', '继续：命令速查'],
     },
     address: {
       heading: '地址空间 · 演示基址下的一生',
@@ -1409,7 +1409,7 @@ export function buildCapstoneTimeline(inputs: CapstoneInputs): CapstoneTimeline 
         { fn: 'exit → __do_global_dtors_aux → _fini', kind: 'binary', addr: hexPad(finiSym?.value ?? 0x1168), note: '.fini_array → DT_FINI' },
       ],
       registers: [{ reg: 'exit', value: String(helloRun.exitCode) }, { reg: 'stdout', value: `${stdoutLines.length} 行` }],
-      note: '现在轮到你：在自由探索里打开任意 ELF 或上传自己的文件，再去挑战模式检验。',
+      note: '现在轮到你：下载示例包，用命令速查里的 readelf / objdump / nm 逐项复验。',
     },
     lens: {
       file: '文件视角：从源码文本到 ELF 字节流；节头、符号表与调试节让文件可读，程序头让文件可装载。',

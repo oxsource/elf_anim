@@ -76,16 +76,16 @@ describe('App shell', () => {
     expect(screen.getByText(/真实产物 · hello\/hello_pie/)).toBeInTheDocument();
   });
 
-  it('renders the interactive capstone chapter with timeline, explorer and challenge', async () => {
+  it('renders the interactive capstone chapter with timeline and cheat sheet', async () => {
     renderAt('/ch/10');
     expect(await screen.findByTestId('chapter10-page', {}, { timeout: 8000 })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 1, name: /综合实验室/ }),
     ).toBeInTheDocument();
     expect(await screen.findByTestId('life-timeline', {}, { timeout: 8000 })).toBeInTheDocument();
-    expect(screen.getByTestId('free-explorer')).toBeInTheDocument();
-    expect(screen.getByTestId('challenge-mode')).toBeInTheDocument();
     expect(screen.getByTestId('cheatsheet')).toBeInTheDocument();
+    expect(screen.queryByTestId('free-explorer')).toBeNull();
+    expect(screen.queryByTestId('challenge-mode')).toBeNull();
     // Internal plan codenames and development-progress status never reach the UI.
     expect(document.body.textContent).not.toMatch(
       /\bM[0-6]\b|现在可交互|已可交互|可交互|规划中|计划中|里程碑|全部上线|已上线|探索进度|已探索章节|Your route|课程地图与本地进度/,

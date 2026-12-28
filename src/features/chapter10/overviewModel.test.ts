@@ -12,12 +12,10 @@ import {
   buildCapstoneTimeline,
   type CapstoneElfInput,
 } from './capstoneModel';
-import { CHALLENGE_QUESTIONS, CHALLENGE_TASKS, CHALLENGE_TOTAL } from './challengeModel';
 import { CHEAT_GROUPS, SPEC_LINKS } from './cheatData';
 import {
   buildCapstoneOverviewSummary,
-  summarizeChallenge,
-  summarizeExplorer,
+  summarizeCheat,
   summarizeLayers,
   summarizeSamples,
   summarizeTimeline,
@@ -120,34 +118,25 @@ describe('CH10 overview / wrap-up summary model', () => {
     expect(summary.newOutputIds).toEqual(['main']);
   });
 
-  it('summarizes the challenge and cheat sheet counts from their definitions', () => {
-    const challenge = summarizeChallenge();
-    expect(challenge.questionCount).toBe(CHALLENGE_QUESTIONS.length);
-    expect(challenge.taskCount).toBe(CHALLENGE_TASKS.length);
-    expect(challenge.total).toBe(CHALLENGE_TOTAL);
-    expect(challenge.timelineTaskLabel).toContain('装载');
-    expect(challenge.explorerTaskLabel).toContain('自由探索');
-
-    const explorer = summarizeExplorer();
-    expect(explorer.lensCount).toBe(CAPSTONE_LENSES.length);
-    expect(explorer.cheatGroupCount).toBe(CHEAT_GROUPS.length);
-    expect(explorer.cheatCommandCount).toBe(
+  it('summarizes the cheat sheet counts from its definitions', () => {
+    const cheat = summarizeCheat();
+    expect(cheat.lensCount).toBe(CAPSTONE_LENSES.length);
+    expect(cheat.groupCount).toBe(CHEAT_GROUPS.length);
+    expect(cheat.commandCount).toBe(
       CHEAT_GROUPS.reduce((sum, group) => sum + group.commands.length, 0),
     );
-    expect(explorer.specLinkCount).toBe(SPEC_LINKS.length);
-    expect(explorer.cautionGroupIds).toContain('ldd');
-    expect(explorer.cautionCommandCount).toBeGreaterThanOrEqual(1);
-    expect(explorer.lensIds).toEqual(CAPSTONE_LENSES.map((lens) => lens.id));
-    expect(explorer.maxUploadLabel).toBe('64 MB');
-    expect(explorer.workerThresholdLabel).toBe('1 MB');
+    expect(cheat.specLinkCount).toBe(SPEC_LINKS.length);
+    expect(cheat.cautionGroupIds).toContain('ldd');
+    expect(cheat.cautionCommandCount).toBeGreaterThanOrEqual(1);
+    expect(cheat.lensIds).toEqual(CAPSTONE_LENSES.map((lens) => lens.id));
   });
 
   it('aggregates the full overview summary from CapstoneData without touching the network', () => {
     const summary = buildCapstoneOverviewSummary(data);
     expect(summary.timeline.stationCount).toBe(15);
     expect(summary.samples.elfCount).toBe(46);
-    expect(summary.challenge.total).toBe(15);
-    expect(summary.explorer.specLinkCount).toBe(SPEC_LINKS.length);
+    expect(summary.cheat.groupCount).toBe(CHEAT_GROUPS.length);
+    expect(summary.cheat.specLinkCount).toBe(SPEC_LINKS.length);
     expect(summary.samples.helloPie.label).toBe('hello_pie');
     expect(summary.linkedChapterRange).toEqual({ firstIndex: 2, lastIndex: 9, label: '第 2–9 章' });
     expect(summary.firstMixedStation).toBe(7);
