@@ -1,20 +1,21 @@
-name: Release
+name: Release & Pages
 
 on:
   push:
+    branches:
+      - main
     tags:
       - '*'
+  workflow_dispatch:
 
 permissions:
   contents: write
-
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
+  pages: write
+  id-token: write
 
 jobs:
-  release:
-    name: Build and publish release
+  build:
+    name: Verify and build
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout
@@ -41,6 +42,11 @@ jobs:
       - name: Production build
         run: npm run build
 
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
       - name: Package static build
         shell: bash
         run: |
@@ -55,7 +61,7 @@ jobs:
             echo "RELEASE_ZIP=${zip_name}"
           } >> "$GITHUB_ENV"
 
-      - name: Upload workflow artifact
+      - name: Upload release artifact
         uses: actions/upload-artifact@v4
         with:
           name: elf-anim-release
@@ -64,14 +70,67 @@ jobs:
             ${{ env.RELEASE_ZIP }}.sha256
           if-no-files-found: error
 
+  samples:
+    name: Reproducible Linux samples
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Ubuntu 24.04 samples image
+        run: bash tools/samples/docker.sh image
+
+      - name: Rebuild samples in the pinned container
+        run: bash tools/samples/docker.sh build
+
+      - name: Verify manifest, golden facts and runtime outputs
+        run: bash tools/samples/docker.sh verify
+
+      - name: Ensure rebuilt samples are reproducible
+        run: git diff --exit-code -- public/samples
+
+  deploy-pages:
+    name: Deploy GitHub Pages
+    needs: [build, samples]
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v6
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
+
+  release:
+    name: Publish GitHub Release
+    needs: [build, samples]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download release artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: elf-anim-release
+
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$RELEASE_ZIP" "${RELEASE_ZIP}.sha256" --clobber
+          safe_tag="${TAG//\//-}"
+          zip_name="elf-anim-${safe_tag}.zip"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip_name" "${zip_name}.sha256" --clobber
           else
-            gh release create "$RELEASE_TAG" "$RELEASE_ZIP" "${RELEASE_ZIP}.sha256" \
-              --title "$RELEASE_TAG" --generate-notes
+            gh release create "$TAG" "$zip_name" "${zip_name}.sha256" \
+              --title "$TAG" --generate-notes
           fi

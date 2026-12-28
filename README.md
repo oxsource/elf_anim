@@ -108,7 +108,9 @@ npm run preview    # 本地预览生产构建（默认 http://127.0.0.1:4173）
 
 ## 发布版本
 
-推送任意标签（例如 `git tag v1.0.0 && git push origin v1.0.0`）会触发 `.github/workflows/release.yml`：在 Ubuntu 24.04 / Node.js 20 上执行 `npm ci`、`lint`、`typecheck`、`test`、`build`，然后把 `dist/` 根目录打包为 `elf-anim-<tag>.zip` 与对应的 `.sha256` 校验文件，上传为工作流 artifact 并创建（或更新）同名 GitHub Release。压缩包内直接包含 `index.html`、`assets/`、`samples/` 与 `downloads/`，解压后即可部署到任意静态站点。
+站点通过 GitHub Pages 发布：推送到 `main` 或推送任意标签时，`.github/workflows/release.yml` 会在 Ubuntu 24.04 / Node.js 20 上执行 `npm ci`、`lint`、`typecheck`、`test`、`build` 与样本复现校验，然后把 `dist/` 部署到 GitHub Pages，页面地址为 <https://oxsource.github.io/elf_anim/>。仓库首次使用需在 GitHub 的 `Settings → Pages → Build and deployment → Source` 中选择 `GitHub Actions`。
+
+推送标签（例如 `git tag v1.0.0 && git push origin v1.0.0`）时，工作流还会把 `dist/` 根目录打包为 `elf-anim-<tag>.zip` 与对应的 `.sha256` 校验文件，上传为工作流 artifact 并创建（或更新）同名 GitHub Release。压缩包内直接包含 `index.html`、`assets/`、`samples/` 与 `downloads/`，解压后也可部署到任意静态站点。
 
 ## 重新生成与校验样本
 
