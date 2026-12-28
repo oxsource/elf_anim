@@ -106,6 +106,10 @@ npm run preview    # 本地预览生产构建（默认 http://127.0.0.1:4173）
 - `dist/samples/` 与 `dist/downloads/` 需要和 `assets/` 一起发布，分别提供真实样本与下载附件。
 - 建议对带内容哈希的 `assets/*` 设置长缓存，对 `samples/manifest.json` 使用较短缓存或随版本刷新。
 
+## 发布版本
+
+推送任意标签（例如 `git tag v1.0.0 && git push origin v1.0.0`）会触发 `.github/workflows/release.yml`：在 Ubuntu 24.04 / Node.js 20 上执行 `npm ci`、`lint`、`typecheck`、`test`、`build`，然后把 `dist/` 根目录打包为 `elf-anim-<tag>.zip` 与对应的 `.sha256` 校验文件，上传为工作流 artifact 并创建（或更新）同名 GitHub Release。压缩包内直接包含 `index.html`、`assets/`、`samples/` 与 `downloads/`，解压后即可部署到任意静态站点。
+
 ## 重新生成与校验样本
 
 样本的重建与验证在固定 Ubuntu 24.04 容器中完成（Docker 或 Colima）：

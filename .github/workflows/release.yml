@@ -1,0 +1,77 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit + golden tests
+        run: npm test
+
+      - name: Production build
+        run: npm run build
+
+      - name: Package static build
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          safe_tag="${tag//\//-}"
+          zip_name="elf-anim-${safe_tag}.zip"
+          (cd dist && zip -qr "../${zip_name}" .)
+          sha256sum "${zip_name}" > "${zip_name}.sha256"
+          {
+            echo "RELEASE_TAG=${tag}"
+            echo "RELEASE_ZIP=${zip_name}"
+          } >> "$GITHUB_ENV"
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: elf-anim-release
+          path: |
+            ${{ env.RELEASE_ZIP }}
+            ${{ env.RELEASE_ZIP }}.sha256
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RELEASE_ZIP" "${RELEASE_ZIP}.sha256" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$RELEASE_ZIP" "${RELEASE_ZIP}.sha256" \
+              --title "$RELEASE_TAG" --generate-notes
+          fi
